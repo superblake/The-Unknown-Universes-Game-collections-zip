@@ -36,6 +36,7 @@ import com.example.data.model.MultiverseArsenalCatalog
 import com.example.data.model.MultiverseMatchListing
 import com.example.data.model.NewGamePlusVersion
 import com.example.data.model.OperatorProfile
+import com.example.data.model.DestinyGhostShellKind
 import com.example.data.model.OperatorProgressionState
 import com.example.data.model.PowerTier
 import com.example.data.model.PrivateMatchRules
@@ -1684,6 +1685,28 @@ class UniverseViewModel(
       val bot = progressionState.value.vacuumBot
       "Vacuum Bot -> Lv.${bot.level} • Tier ${bot.tier}/${PowerTier.MAX_TIER} (-$cost Blue Essence)"
     }
+  }
+
+  fun upgradeRobotGhost(currentBlueEssence: Long) {
+    val store = progressionStore ?: return
+    runEssenceUpgrade(store.upgradeRobotGhost(currentBlueEssence), "Robot Ghost upgrade failed") { cost ->
+      val ghost = progressionState.value.robotGhost
+      "Destiny Robot Ghost -> Lv.${ghost.level} • Tier ${ghost.tier} (-$cost Blue Essence)"
+    }
+  }
+
+  fun upgradeRobotGhostStar(currentBlueEssence: Long) {
+    val store = progressionStore ?: return
+    runEssenceUpgrade(store.upgradeRobotGhostStar(currentBlueEssence), "Robot Ghost Star upgrade failed") { cost ->
+      val ghost = progressionState.value.robotGhost
+      "Destiny Robot Ghost Star -> ${ghost.starLevel}★ (-$cost Blue Essence)"
+    }
+  }
+
+  fun selectRobotGhostShell(shellId: String) {
+    progressionStore?.selectRobotGhostShell(shellId)
+    val shell = DestinyGhostShellKind.entries.firstOrNull { it.id == shellId }?.displayName ?: shellId
+    _statusBanner.value = "Equipped Ghost Shell: $shell"
   }
 
   fun toggleVacuumAutoUpgrade() {

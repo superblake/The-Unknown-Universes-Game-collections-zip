@@ -51,6 +51,7 @@ import com.example.data.model.ArmoryItem
 import com.example.data.model.BlastCoreColor
 import com.example.data.model.CharacterRarity
 import com.example.data.model.CharacterUniverseGroup
+import com.example.data.model.DestinyGhostShellKind
 import com.example.data.model.EssenceColor
 import com.example.data.model.EssenceResonanceBonuses
 import com.example.data.model.HeroOutfitSpec
@@ -508,6 +509,9 @@ fun ShardsPerksAndCoresTab(
   onUpgradeVacuumBotStar: () -> Unit = {},
   onUpgradeCustomPerkTier: (String) -> Unit = {},
   onUpgradeCustomPerkStar: (String) -> Unit = {},
+  onUpgradeRobotGhost: () -> Unit = {},
+  onUpgradeRobotGhostStar: () -> Unit = {},
+  onSelectRobotGhostShell: (String) -> Unit = {},
   armoryItems: List<ArmoryItem> = emptyList(),
   region: WorldRegion = WorldRegion.NA_EAST,
   server: RegionalServerSpec? = null,
@@ -662,6 +666,73 @@ fun ShardsPerksAndCoresTab(
               modifier = Modifier.weight(1f).height(48.dp).testTag("upgrade_vac_bot_star_btn"),
             ) {
               Text(if (bot.starLevel >= StarRankMeta.MAX_STARS) "10★" else "★+1 ($botStarCost B)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+          }
+        }
+      }
+    }
+
+    item {
+      val ghost = progression.robotGhost
+      val activeShell = DestinyGhostShellKind.entries.firstOrNull { it.id == ghost.activeShellId } ?: DestinyGhostShellKind.GENERAL_SHELL
+      val ghostCost = 300L + (ghost.tier * 180L)
+      val ghostStarCost = 500L * ghost.starLevel
+      Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().border(1.5.dp, Color(0xFFFFD54F).copy(alpha = 0.75f), RoundedCornerShape(16.dp)),
+      ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text("DESTINY ROBOT GHOST & SHELLS", style = MaterialTheme.typography.titleMedium, color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold)
+              Text(
+                text = "Floating Companion • Lv.${ghost.level} • T${ghost.tier} • ${ghost.starLevel}★ • Shell: ${activeShell.displayName}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFD54F).copy(alpha = 0.2f)) {
+              Text(
+                text = activeShell.perkSummary,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFFD54F),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp).testTag("ghost_shell_perk_label"),
+              )
+            }
+          }
+          Text("Select Ghost Shell:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (shell in DestinyGhostShellKind.entries) {
+              val selected = shell.id == ghost.activeShellId
+              val shellCol = Color(shell.accentHex)
+              Button(
+                onClick = { onSelectRobotGhostShell(shell.id) },
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = if (selected) shellCol else shellCol.copy(alpha = 0.3f)),
+                modifier = Modifier.weight(1f).height(38.dp).testTag("shell_btn_${shell.id}"),
+              ) {
+                Text(shell.displayName.substringBefore(" Shell"), style = MaterialTheme.typography.labelSmall, color = if (selected) Color.Black else Color.White, fontWeight = FontWeight.Bold)
+              }
+            }
+          }
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+              onClick = onUpgradeRobotGhost,
+              enabled = totalBlueEssence >= ghostCost,
+              shape = RoundedCornerShape(10.dp),
+              modifier = Modifier.weight(1f).height(48.dp).testTag("upgrade_robot_ghost_btn"),
+            ) {
+              Text("Ghost +Lv ($ghostCost B)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+              onClick = onUpgradeRobotGhostStar,
+              enabled = ghost.starLevel < StarRankMeta.MAX_STARS && totalBlueEssence >= ghostStarCost,
+              shape = RoundedCornerShape(10.dp),
+              modifier = Modifier.weight(1f).height(48.dp).testTag("upgrade_robot_ghost_star_btn"),
+            ) {
+              Text(if (ghost.starLevel >= StarRankMeta.MAX_STARS) "10★" else "★+1 ($ghostStarCost B)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             }
           }
         }

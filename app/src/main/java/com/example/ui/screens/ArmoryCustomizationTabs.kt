@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CharacterCustomization
 import com.example.data.model.CollectionDifficulty
+import com.example.data.model.DestinyGhostShellKind
 import com.example.data.model.GearSlot
 import com.example.data.model.GearState
 import com.example.data.model.LevelCustomization
@@ -708,6 +709,15 @@ fun CharacterCustomizationTab(
                   auraTrailId = cc.auraTrailId,
                   outfitId = activeSpec.id,
                 )
+                // Draw hovering Destiny Robot Ghost Companion over shoulder
+                val ghostState = progression.robotGhost
+                val ghostShell = DestinyGhostShellKind.entries.firstOrNull { it.id == ghostState.activeShellId } ?: DestinyGhostShellKind.GENERAL_SHELL
+                val gCenter = Offset(size.width * 0.82f, size.height * 0.22f)
+                val gRad = 11f
+                val gCol = Color(ghostShell.accentHex)
+                drawCircle(gCol, radius = gRad, center = gCenter, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2f))
+                drawCircle(Color(0xFF00E5FF), radius = 4.2f, center = gCenter)
+                drawCircle(Color.White, radius = 1.6f, center = gCenter)
               }
             }
 
@@ -729,6 +739,21 @@ fun CharacterCustomizationTab(
                   fontWeight = FontWeight.Bold,
                   color = Color(0xFFFFD54F),
                   modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).testTag("character_power_light_badge"),
+                )
+              }
+              // Destiny Robot Ghost Companion quick status badge
+              val ghost = progression.robotGhost
+              val activeGhostShell = DestinyGhostShellKind.entries.firstOrNull { it.id == ghost.activeShellId } ?: DestinyGhostShellKind.GENERAL_SHELL
+              Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = Color(activeGhostShell.accentHex).copy(alpha = 0.20f),
+              ) {
+                Text(
+                  text = "COMPANION: ${activeGhostShell.displayName} • Lv.${ghost.level} (${ghost.starLevel}★)",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = Color(activeGhostShell.accentHex),
+                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).testTag("character_robot_ghost_badge"),
                 )
               }
               if (activeSpec.isOriginalCharacter) {

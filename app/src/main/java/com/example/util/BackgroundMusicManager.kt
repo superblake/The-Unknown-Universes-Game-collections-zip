@@ -142,6 +142,37 @@ object BackgroundMusicManager {
     }
   }
 
+  fun playMusicSting(context: Context, trackNumber: Int = 1) {
+    val ctx = context.applicationContext
+    if (!musicEnabled) return
+    val spec = tracks.firstOrNull { it.index == trackNumber } ?: tracks.first()
+    try {
+      val stingPlayer = MediaPlayer()
+      ctx.assets.openFd(spec.assetPath).use { afd ->
+        stingPlayer.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+      }
+      val stingVol = (currentVolume * 1.5f).coerceAtMost(0.70f)
+      stingPlayer.setVolume(stingVol, stingVol)
+      stingPlayer.setOnPreparedListener { mp ->
+        mp.start()
+        // Auto-release after 2.5 seconds for sound effect sting feel
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+          try {
+            if (mp.isPlaying) mp.stop()
+            mp.release()
+          } catch (_: Exception) {}
+        }, 2500L)
+      }
+      stingPlayer.setOnErrorListener { mp, _, _ ->
+        try { mp.release() } catch (_: Exception) {}
+        true
+      }
+      stingPlayer.prepareAsync()
+    } catch (e: Exception) {
+      Log.w("BackgroundMusicManager", "Music sting cue unavailable (${e.localizedMessage})")
+    }
+  }
+
   fun stopAmbientMusic() {
     try {
       mediaPlayer?.stop()

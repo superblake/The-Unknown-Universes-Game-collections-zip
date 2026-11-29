@@ -1589,6 +1589,45 @@ fun DrawScope.drawVacuumAndCollectibles(
   drawCircle(Color(0xFF0C1A24), radius = 9.5f * botScale, center = botPos)
   drawCircle(vacCol, radius = 9.5f * botScale, center = botPos, style = Stroke(width = 2.5f * botScale))
   drawCircle(Color(0xFF00E5FF), radius = 3.5f * botScale, center = botPos)
+
+  // Destiny Floating Robot Ghost Companion Orbiting Player's Shoulder
+  val ghostPos = worldToPerspectiveScreen(sim.robotGhostX, sim.robotGhostY, camX, camY, w, h)
+  val ghostScale = perspectiveScaleForRelY(sim.robotGhostY - camY, w, h)
+  val ghostShellHex = com.example.data.model.DestinyGhostShellKind.entries
+    .firstOrNull { it.id == sim.progression.robotGhost.activeShellId }?.accentHex ?: 0xFFFFD54FL
+  val ghostCol = Color(ghostShellHex)
+  val ghostEyeCol = Color(0xFF00E5FF)
+  val gRad = 11f * ghostScale
+  if (glowOn) {
+    drawCircle(ghostEyeCol.copy(alpha = 0.26f + pulse * 0.18f), radius = 18f * ghostScale, center = ghostPos)
+  }
+  // Floating 4-prong / 8-pointed geometric Ghost Shell facets
+  val shellAngleOffset = sim.elapsedTicks * 0.03f
+  for (i in 0..3) {
+    val a = shellAngleOffset + i * (PI.toFloat() / 2f)
+    val tipX = ghostPos.x + cos(a) * (gRad * 1.35f)
+    val tipY = ghostPos.y + sin(a) * (gRad * 1.35f)
+    val leftA = a + 0.5f
+    val rightA = a - 0.5f
+    val lx = ghostPos.x + cos(leftA) * (gRad * 0.65f)
+    val ly = ghostPos.y + sin(leftA) * (gRad * 0.65f)
+    val rx = ghostPos.x + cos(rightA) * (gRad * 0.65f)
+    val ry = ghostPos.y + sin(rightA) * (gRad * 0.65f)
+    val shardPath = Path().apply {
+      moveTo(tipX, tipY)
+      lineTo(lx, ly)
+      lineTo(ghostPos.x, ghostPos.y)
+      lineTo(rx, ry)
+      close()
+    }
+    drawPath(shardPath, color = ghostCol)
+    drawPath(shardPath, color = Color(0xFF0B1422), style = Stroke(width = 1.4f * ghostScale))
+  }
+  // Central core sphere & glowing Traveler Light eye
+  drawCircle(Color(0xFF0A101C), radius = gRad * 0.55f, center = ghostPos)
+  drawCircle(ghostCol, radius = gRad * 0.55f, center = ghostPos, style = Stroke(width = 1.8f * ghostScale))
+  drawCircle(ghostEyeCol, radius = gRad * 0.28f, center = ghostPos)
+  drawCircle(Color.White, radius = gRad * 0.12f, center = ghostPos)
 }
 
 fun DrawScope.drawPlayerProtectionAndCompanions(

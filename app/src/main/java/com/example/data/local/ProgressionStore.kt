@@ -1600,6 +1600,43 @@ class ProgressionStore(
     save(cur.copy(vacuumBot = cur.vacuumBot.copy(autoUpgradeEnabled = !cur.vacuumBot.autoUpgradeEnabled)))
   }
 
+  fun upgradeRobotGhost(currentBlueEssence: Long): Result<Long> {
+    val cur = current
+    val ghost = cur.robotGhost
+    val cost = 300L + (ghost.tier * 180L)
+    if (currentBlueEssence < cost) {
+      return Result.failure(IllegalStateException("Need $cost Blue Essence"))
+    }
+    save(
+      cur.copy(
+        robotGhost = ghost.copy(level = ghost.level + 1, tier = ghost.tier + 1),
+        totalBlueEssenceSpent = cur.totalBlueEssenceSpent + cost,
+      )
+    )
+    return Result.success(cost)
+  }
+
+  fun upgradeRobotGhostStar(currentBlueEssence: Long): Result<Long> {
+    val cur = current
+    val ghost = cur.robotGhost
+    val cost = 500L * ghost.starLevel
+    if (currentBlueEssence < cost) {
+      return Result.failure(IllegalStateException("Need $cost Blue Essence"))
+    }
+    save(
+      cur.copy(
+        robotGhost = ghost.copy(starLevel = (ghost.starLevel + 1).coerceAtMost(StarRankMeta.MAX_STARS)),
+        totalBlueEssenceSpent = cur.totalBlueEssenceSpent + cost,
+      )
+    )
+    return Result.success(cost)
+  }
+
+  fun selectRobotGhostShell(shellId: String) {
+    val cur = current
+    save(cur.copy(robotGhost = cur.robotGhost.copy(activeShellId = shellId)))
+  }
+
   /**
    * Executes a Trade Post transaction. Returns net Blue Essence change (negative = spent, positive = gained).
    */

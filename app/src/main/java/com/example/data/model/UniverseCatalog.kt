@@ -345,6 +345,22 @@ object UniverseCatalog {
       interactActionLabel = "GRAPPLE SLING",
       platformBadges = "MOBILE • iOS • ANDROID • PC • STEAM DECK",
     ),
+    UniverseWorld(
+      id = "destiny_guardians",
+      title = "Destiny: Guardians & Traveler Light",
+      subtitle = "Spiritual Remake Inspired by Guardian & Traveler Sketches",
+      inspirations = "Destiny 1/2 • Tower Last City • Vault of Glass • Gjallarhorn • Traveler Light & Darkness",
+      description = "Spiritual remake of Destiny inspired by your Guardian and Traveler drawings: wield Gjallarhorn rocket launchers, Ace of Spades hand cannons, and Super abilities across the Last City Tower, Vault of Glass, Moon Hellmouth, and Cosmodrome Wall.",
+      signatureMechanic = "Light Super Ability Charge + Gjallarhorn Wolfpack Rounds",
+      defaultModeId = "campaign",
+      accentHex = 0xFFFFD54F,
+      secondaryHex = 0xFF00E5FF,
+      bannerRes = R.drawable.tuu_chrono_aegis_drawn_1795681705351,
+      supportedModes = allModeIds,
+      mapSectors = listOf("The Last City Tower", "Vault of Glass Spire", "Cosmodrome Wall & Sepiks", "Moon Hellmouth Hive"),
+      interactActionLabel = "LIGHT SUPER",
+      platformBadges = "PS5/4 • XBOX • PC • STEAM DECK • MOBILE",
+    ),
   )
 
   val modes: List<GameModeSpec> = listOf(

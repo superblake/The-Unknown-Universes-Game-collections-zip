@@ -99,6 +99,7 @@ import com.example.ui.rig.drawArenaHostile
 import com.example.ui.rig.drawRigCharacter
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import com.example.data.model.ChatChannel
 import com.example.data.model.SocialCatalog
@@ -1577,6 +1578,13 @@ fun ArenaScreen(
                   Text("🎲 Reroll", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD54F))
                 }
                 TextButton(
+                  onClick = { sim.toggleAutoOpenXpModal() },
+                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                  modifier = Modifier.height(32.dp).testTag("toggle_auto_modal_btn"),
+                ) {
+                  Text(if (sim.autoOpenXpModalOnLevelUp) "Auto: ON" else "Auto: OFF", style = MaterialTheme.typography.labelSmall, color = if (sim.autoOpenXpModalOnLevelUp) Color(0xFFFFD54F) else Color(0xFF90CAF9))
+                }
+                TextButton(
                   onClick = {
                     sim.openInGameXpMenu()
                     showFieldUpgradesDialog = true
@@ -2321,6 +2329,38 @@ fun ArenaScreen(
               .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
+            // Auto-open modal toggle
+            Surface(
+              shape = RoundedCornerShape(8.dp),
+              color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = "Auto-Popup Menu on Level Up",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                  Text(
+                    text = if (sim.autoOpenXpModalOnLevelUp) "ON • Modal dialog opens automatically" else "OFF • Unobtrusive bottom bar draft (no popup interruptions)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+                Switch(
+                  checked = sim.autoOpenXpModalOnLevelUp,
+                  onCheckedChange = { sim.toggleAutoOpenXpModal() },
+                  modifier = Modifier.testTag("auto_open_xp_modal_switch"),
+                )
+              }
+            }
+
             // Stats summary card
             Surface(
               shape = RoundedCornerShape(8.dp),

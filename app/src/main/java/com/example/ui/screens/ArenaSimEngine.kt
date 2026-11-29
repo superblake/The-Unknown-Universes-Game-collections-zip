@@ -1021,6 +1021,11 @@ data class ArenaLoadoutStats(
   }
 }
 
+fun calculateMatchXpRequired(level: Int): Long {
+  val l = level.coerceAtLeast(1).toLong()
+  return 650L + ((l - 1L) * 450L) + ((l - 1L) * (l - 1L) * 125L) + ((l - 1L) * (l - 1L) * (l - 1L) * 8L)
+}
+
 @Stable
 class ArenaSimState(
   val world: UniverseWorld,
@@ -1065,6 +1070,10 @@ class ArenaSimState(
   var vacuumBotX = ARENA_CENTER + 0.055f
   var vacuumBotY = ARENA_CENTER - 0.055f
   var vacuumChargeFloat = 0f
+
+  // Destiny Floating Robot Ghost live companion coordinates
+  var robotGhostX = ARENA_CENTER - 0.055f
+  var robotGhostY = ARENA_CENTER - 0.055f
 
   var elapsedTicks = 0L
   var frameTick = 0f
@@ -1195,7 +1204,13 @@ class ArenaSimState(
     (progression.protectionRank("prot_emergency_dome") / 12)).coerceIn(1, 6)
   var hudMatchLevel by mutableIntStateOf(1)
   var hudMatchXp by mutableLongStateOf(0L)
-  var hudMatchXpNext by mutableLongStateOf(100L)
+  var hudMatchXpNext by mutableLongStateOf(calculateMatchXpRequired(1))
+  var autoOpenXpModalOnLevelUp by mutableStateOf(false)
+
+  fun toggleAutoOpenXpModal() {
+    autoOpenXpModalOnLevelUp = !autoOpenXpModalOnLevelUp
+    postCallout("AUTO-OPEN UPGRADE MENU ON LEVEL UP: ${if (autoOpenXpModalOnLevelUp) "ON" else "OFF (USE DRAFT BAR)"}")
+  }
   var hudDoaMultiplier by mutableFloatStateOf(1.0f)
   private var doaStreakTicks = 0f
   var hudEpoch by mutableStateOf(SurvivalEpoch.DARK_AGE)
@@ -4717,13 +4732,15 @@ class ArenaSimState(
     while (hudMatchXp >= hudMatchXpNext) {
       hudMatchXp -= hudMatchXpNext
       hudMatchLevel++
-      hudMatchXpNext = (100L + hudMatchLevel * 65L)
+      hudMatchXpNext = calculateMatchXpRequired(hudMatchLevel)
       hudArmorPlates = (hudArmorPlates + 1).coerceAtMost(hudMaxArmorPlates)
       hudShield = (hudShield + 28).coerceAtMost(effectiveMaxShield())
       hudPendingDraftCount++
       rollInGameUpgradeDraft()
-      hudShowXpSelectionMenu = true
-      postCallout("SURVIVAL LV.$hudMatchLevel! XP UPGRADE SELECTION READY & +1 ARMOR PLATE")
+      if (autoOpenXpModalOnLevelUp) {
+        hudShowXpSelectionMenu = true
+      }
+      postCallout("SURVIVAL LV.$hudMatchLevel! XP UPGRADE READY (${hudPendingDraftCount}) & +1 ARMOR PLATE")
     }
   }
 
@@ -6374,6 +6391,11 @@ class ArenaSimState(
     val vacAngle = elapsedTicks * 0.055f
     vacuumBotX = playerX + cos(vacAngle) * 0.068f
     vacuumBotY = playerY + sin(vacAngle) * 0.068f
+
+    // Destiny Robot Ghost Companion hovering orbit on opposite shoulder
+    val ghostAngle = elapsedTicks * 0.042f + PI.toFloat()
+    robotGhostX = playerX + cos(ghostAngle) * 0.062f
+    robotGhostY = playerY + sin(ghostAngle) * 0.062f - 0.018f
 
     // Active Building Exploration & Timed Breaching (requires staying & holding/tapping inside rather than teleporting!)
     var insideBuilding: String? = null
