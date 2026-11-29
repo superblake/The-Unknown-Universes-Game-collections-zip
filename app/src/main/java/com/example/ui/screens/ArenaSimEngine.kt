@@ -122,6 +122,39 @@ enum class ArenaStationKind(val label: String, val color: Color) {
   PACK_A_PUNCH("PACK-A-PUNCH", Color(0xFFE040FB)),
   PERK_MACHINE("PERK MACHINE", Color(0xFF00E676)),
   AMMO_CRATE("AMMO CRATE", Color(0xFFFFD54F)),
+  MYSTERY_BOX("MYSTERY BOX", Color(0xFFFFAB40)),
+}
+
+enum class CompanionFurPattern {
+  SOLID,
+  SPOTTED,
+  STRIPED,
+  TUXEDO,
+  CALICO,
+  CYBER_RUNE,
+}
+
+enum class DrawingEasterEggKind(val displayName: String, val accentColor: Color) {
+  ORIGINS_CONTINUATION_WHEEL("Origins Continuation Wheel", Color(0xFFFFD54F)),
+  WATER_HYDRA_TRIDENT("Water Hydra Seal", Color(0xFF00E5FF)),
+  ORIGINS_PLASMA_CANISTER("Origins Plasma Canister", Color(0xFF00E676)),
+  PROTOTYPE_MUTANT_STAR("Prototype Blacklight Star", Color(0xFFFF3D71)),
+  ARKHAM_VAULT_CUBE("Arkham Iso Vault Cube", Color(0xFF40C4FF)),
+  TUU_DC_SHIELD_CREST("TUU Multiverse Crest", Color(0xFFFFAB40)),
+  DUP_CONDUIT_SLAB("DUP Concrete Conduit Slab", Color(0xFFFF9100)),
+  DEAD_SPACE_RIG_MARKER("Creator RIG 3-Bar & Marker", Color(0xFF00E5FF)),
+  MARVEL_GAMMA_TITAN("Gamma Mutant Crest", Color(0xFF00E676)),
+  COD_CIRCUIT_VANGUARD("Circuit Knight Wing Crest", Color(0xFFFF3D71)),
+  MK_DUAL_BLADE_CREST("Crimson-Ice Ninja Blade Crest", Color(0xFFFFD54F)),
+}
+
+enum class StructurePropKind {
+  WATCHTOWER,
+  BUNKER,
+  BARRICADE,
+  MONUMENT,
+  RADAR_DISH,
+  CUBE_STACK,
 }
 
 data class ArenaHazardZone(
@@ -166,7 +199,103 @@ data class ArenaCatEasterEgg(
   val x: Float,
   val y: Float,
   val name: String,
+  val pattern: CompanionFurPattern = CompanionFurPattern.CALICO,
+  val primaryHex: Long = 0xFFFFD54F,
+  val secondaryHex: Long = 0xFF263238,
+  val accentHex: Long = 0xFF00E5FF,
   var found: Boolean = false,
+)
+
+data class ArenaDogEasterEgg(
+  val id: String,
+  val x: Float,
+  val y: Float,
+  val name: String,
+  val pattern: CompanionFurPattern = CompanionFurPattern.SPOTTED,
+  val primaryHex: Long = 0xFFD7CCC8,
+  val secondaryHex: Long = 0xFF5D4037,
+  val accentHex: Long = 0xFFFFAB40,
+  var found: Boolean = false,
+)
+
+data class ArenaDrawingEasterEgg(
+  val id: String,
+  val x: Float,
+  val y: Float,
+  val kind: DrawingEasterEggKind,
+  val accentColor: Color = kind.accentColor,
+  var found: Boolean = false,
+)
+
+data class ArenaWaterZone(
+  val id: String,
+  val x: Float,
+  val y: Float,
+  val rx: Float,
+  val ry: Float,
+  val accentColor: Color = Color(0xFF00B0FF),
+  val isStream: Boolean = false,
+)
+
+data class ArenaLightNode(
+  val id: String,
+  val x: Float,
+  val y: Float,
+  val color: Color,
+  val radius: Float = 0.45f,
+  val isSearchlight: Boolean = false,
+)
+
+data class ArenaStructureProp(
+  val id: String,
+  val x: Float,
+  val y: Float,
+  val kind: StructurePropKind,
+  val accentColor: Color,
+  val label: String,
+)
+
+data class ArenaTeleporterPad(
+  val id: String,
+  val label: String,
+  val x: Float,
+  val y: Float,
+  val destX: Float,
+  val destY: Float,
+  val accentColor: Color = Color(0xFF00E5FF),
+  var cooldownTicks: Float = 0f,
+)
+
+data class ArenaPortalGate(
+  val id: String,
+  val label: String,
+  val x: Float,
+  val y: Float,
+  val destX: Float,
+  val destY: Float,
+  val accentColor: Color = Color(0xFFE040FB),
+  var cooldownTicks: Float = 0f,
+)
+
+data class ArenaZipLine(
+  val id: String,
+  val label: String,
+  val x1: Float,
+  val y1: Float,
+  val x2: Float,
+  val y2: Float,
+  val accentColor: Color = Color(0xFFFFD54F),
+)
+
+data class ArenaControlZone(
+  val id: String,
+  val label: String,
+  val x: Float,
+  val y: Float,
+  val radius: Float = 0.42f,
+  var ownerTeam: Int = 0, // 0 = neutral, 1 = ally, -1 = enemy
+  var captureProgress: Float = 0f,
+  var isActiveHardpoint: Boolean = true,
 )
 
 enum class ArenaCollectibleKind(val label: String, val color: Color) {
@@ -178,7 +307,12 @@ enum class ArenaCollectibleKind(val label: String, val color: Color) {
   BLAST_SHARD("Blast Shard", Color(0xFF40C4FF)),
   PERK_DRINK("Perk Can/Bottle", Color(0xFFFFAB40)),
   BLAST_CORE("Blast Core", Color(0xFFE040FB)),
-  CAT_EASTER_EGG("Golden Cat Easter Egg", Color(0xFFFFD54F)),
+  CAT_EASTER_EGG("Companion Cat Easter Egg", Color(0xFFFFD54F)),
+  DOG_EASTER_EGG("Companion Dog Easter Egg", Color(0xFFFFAB40)),
+  DRAWING_EASTER_EGG("Sketchbook Relic Easter Egg", Color(0xFFE040FB)),
+  DOG_TAG_ENEMY("Enemy Dog Tag", Color(0xFFFF5252)),
+  DOG_TAG_ALLY("Ally Dog Tag", Color(0xFF40C4FF)),
+  UNIVERSAL_RARITY_CACHE("Universal Everything Cache", Color(0xFFFFD54F)),
   CHARACTER_SHARD("Character Collection Shard", Color(0xFF00E5FF)),
   GOLD_COIN("Gold Coins", Color(0xFFFFD54F)),
   DIAMOND_GEM("Diamonds", Color(0xFF40C4FF)),
@@ -302,6 +436,9 @@ data class ArenaBuilding(
   val height: Float,
   val accentColor: Color,
   var explored: Boolean = false,
+  var breachProgress: Float = 0f,
+  var lootCachesRemaining: Int = 2,
+  var guardWaveSpawned: Boolean = false,
   var turretCooldownTicks: Float = 60f,
 )
 
@@ -351,6 +488,7 @@ data class ArenaWonderPickup(
   var x: Float,
   var y: Float,
   val kind: WonderWeaponKind,
+  val rarity: com.example.data.model.CharacterRarity = com.example.data.model.CharacterRarity.RARE,
   var life: Float = 960f,
 )
 
@@ -359,6 +497,7 @@ data class ArenaWeaponPickup(
   var y: Float,
   val weaponId: String,
   val weaponName: String,
+  val rarity: com.example.data.model.CharacterRarity = com.example.data.model.CharacterRarity.COMMON,
   var life: Float = 960f,
 )
 
@@ -966,14 +1105,23 @@ class ArenaSimState(
   val bolts = ArrayList<ArenaBolt>(180)
   val intels = ArrayList<ArenaIntel>(4)
   val drops = ArrayList<ArenaDrop>(16)
-  val collectibles = ArrayList<ArenaCollectible>(48)
-  val buildings = ArrayList<ArenaBuilding>(12)
+  val collectibles = ArrayList<ArenaCollectible>(64)
+  val buildings = ArrayList<ArenaBuilding>(18)
   val traps = ArrayList<ArenaTrap>(24)
   val hazards = ArrayList<ArenaHazardZone>(8)
   val restCamps = ArrayList<ArenaRestCamp>(6)
-  val worldStations = ArrayList<ArenaWorldStation>(16)
-  val lootCrates = ArrayList<ArenaLootCrate>(16)
-  val catEasterEggs = ArrayList<ArenaCatEasterEgg>(4)
+  val worldStations = ArrayList<ArenaWorldStation>(20)
+  val lootCrates = ArrayList<ArenaLootCrate>(20)
+  val catEasterEggs = ArrayList<ArenaCatEasterEgg>(6)
+  val dogEasterEggs = ArrayList<ArenaDogEasterEgg>(6)
+  val drawingEasterEggs = ArrayList<ArenaDrawingEasterEgg>(8)
+  val waterZones = ArrayList<ArenaWaterZone>(8)
+  val lightNodes = ArrayList<ArenaLightNode>(24)
+  val structureProps = ArrayList<ArenaStructureProp>(24)
+  val teleporters = ArrayList<ArenaTeleporterPad>(8)
+  val portals = ArrayList<ArenaPortalGate>(8)
+  val zipLines = ArrayList<ArenaZipLine>(6)
+  val controlZones = ArrayList<ArenaControlZone>(4)
   val wonderPickups = ArrayList<ArenaWonderPickup>(8)
   val weaponPickups = ArrayList<ArenaWeaponPickup>(8)
   val sparks = ArrayList<HitSpark>(48)
@@ -982,6 +1130,14 @@ class ArenaSimState(
   val defenseTurrets = ArrayList<ArenaDefenseTurret>(32)
   var hudTurretCount by mutableIntStateOf(0)
   var maxPackTierReached = loadout.initialPackTier
+
+  var activeZipLine: ArenaZipLine? = null
+  var zipProgress = 0f
+  var teleportCooldownTicks = 0f
+  var mpInfectTicksRemaining = 90f * 60f
+  var mpHardpointRotateTicks = 0f
+  var mpHardpointActiveIndex = 0
+  var mpBotScoreAccum = 0f
 
   // Multi-Equip cycling
   val equippedWeaponIds: List<String> = progression.effectiveWeaponList()
@@ -1001,6 +1157,8 @@ class ArenaSimState(
   var trapKillsCount by mutableIntStateOf(0)
   var characterShardsCollected by mutableLongStateOf(0L)
   var catsFoundCount by mutableIntStateOf(0)
+  var dogsFoundCount by mutableIntStateOf(0)
+  var drawingEggsFoundCount by mutableIntStateOf(0)
   var lootCratesOpenedCount by mutableIntStateOf(0)
   val recruitedOutfitIdsList = mutableListOf<String>()
   var goldEarned by mutableLongStateOf(0L)
@@ -1058,6 +1216,7 @@ class ArenaSimState(
   val inGameUpgradeRanks = mutableMapOf<String, Int>()
   var hudPendingDraftChoices by mutableStateOf<List<InGameUpgradeSpec>>(emptyList())
   var hudPendingDraftCount by mutableIntStateOf(0)
+  var hudShowXpSelectionMenu by mutableStateOf(false)
   var inGameBonusMaxShield by mutableIntStateOf(0)
   var inGameFireRateMult = 1.0f
   var inGameExtraShots = 0
@@ -1092,6 +1251,7 @@ class ArenaSimState(
   var hudBossElims by mutableLongStateOf(0L)
   var hudWonderPickedCount by mutableIntStateOf(0)
   var hudActiveWonder by mutableStateOf<WonderWeaponKind?>(null)
+  var hudWonderMapBoosted by mutableStateOf(false)
   var hudWonderSecLeft by mutableIntStateOf(0)
   var hudPackTier by mutableIntStateOf(loadout.initialPackTier)
   var hudBotCount by mutableIntStateOf(progression.lobbyConfig.activeBotCount)
@@ -1105,6 +1265,20 @@ class ArenaSimState(
   var hudVacuumChargePct by mutableIntStateOf(0)
   var hudActiveBuildingName by mutableStateOf<String?>(null)
   var hudActiveWeaponName by mutableStateOf(loadout.weaponSpec.name)
+  var hudActiveWeaponRarity by mutableStateOf(com.example.data.model.CharacterRarity.COMMON)
+  var hudActiveWonderRarity by mutableStateOf(com.example.data.model.CharacterRarity.RARE)
+  var hudDogsFoundCount by mutableIntStateOf(0)
+  var hudDrawingEggsFoundCount by mutableIntStateOf(0)
+  var hudInWater by mutableStateOf(false)
+  var hudOnZipline by mutableStateOf(false)
+  var hudMpScoreAlly by mutableIntStateOf(0)
+  var hudMpScoreEnemy by mutableIntStateOf(0)
+  var hudMpTargetScore by mutableIntStateOf(30)
+  var hudMpLivesLeft by mutableIntStateOf(3)
+  var hudMpOitcAmmo by mutableIntStateOf(1)
+  var hudMpGunGameTier by mutableIntStateOf(1)
+  var hudMpInfectSecLeft by mutableIntStateOf(90)
+  var hudMpZoneSummary by mutableStateOf<String?>(null)
   var hudInRestCamp by mutableStateOf(false)
   var hudActiveHazardLabel by mutableStateOf<String?>(null)
   var hudNearbyPrompt by mutableStateOf<String?>(null)
@@ -1166,6 +1340,32 @@ class ArenaSimState(
   private val isBo3Map = progression.activeAreaId.startsWith("area_bo3_") ||
     progression.activeAreaId == "area_zombies_der_riese" ||
     customAreaCategory == com.example.data.model.CustomMapGameCategory.BO3
+  private val isKillingFloorMap = customAreaCategory == com.example.data.model.CustomMapGameCategory.KILLING_FLOOR ||
+    progression.activeAreaId.contains("kf_biolab", ignoreCase = true) ||
+    progression.activeAreaId.contains("killing_floor", ignoreCase = true) ||
+    areaSpec.name.contains("Killing Floor", ignoreCase = true) ||
+    areaSpec.name.contains("Horzine", ignoreCase = true)
+  private val isMkOnslaughtMap = customAreaCategory == com.example.data.model.CustomMapGameCategory.MK_ONSLAUGHT ||
+    world.id == "mortal_kombat_onslaught" ||
+    progression.activeAreaId.contains("mk_onslaught", ignoreCase = true)
+  private val isSwPrequelsMap = customAreaCategory == com.example.data.model.CustomMapGameCategory.STAR_WARS_PREQUELS ||
+    progression.activeAreaId.contains("sw_prequels", ignoreCase = true)
+  private val isDeadSpace1v2 = progression.activeAreaId == "area_col_custom_dead_space_1_v2"
+  private val isDeadSpace2 = progression.activeAreaId == "area_col_custom_dead_space_2"
+  private val isDeadSpace3 = progression.activeAreaId == "area_col_custom_dead_space_3"
+  private val isDeadSpaceMap = customAreaCategory == com.example.data.model.CustomMapGameCategory.DEAD_SPACE ||
+    world.id == "dead_space_ishimura" ||
+    progression.activeAreaId.contains("dead_space", ignoreCase = true)
+  private val isCodSeriesMap = customAreaCategory == com.example.data.model.CustomMapGameCategory.COD_SERIES ||
+    progression.activeAreaId.contains("cod_waw", ignoreCase = true) ||
+    progression.activeAreaId.contains("cod_bo2", ignoreCase = true) ||
+    progression.activeAreaId.contains("cod_mw", ignoreCase = true)
+  private val isH1z1Map = customAreaCategory == com.example.data.model.CustomMapGameCategory.H1Z1 ||
+    world.id == "h1z1_outbreak" ||
+    progression.activeAreaId.contains("h1z1", ignoreCase = true)
+  private val isMarvelMap = customAreaCategory == com.example.data.model.CustomMapGameCategory.MARVEL ||
+    world.id == "marvel_multiverse_alliance" ||
+    progression.activeAreaId.contains("marvel", ignoreCase = true)
 
   val collectionDifficulty = progression.collectionDifficulty(world.id)
   val ngPlusSpec = progression.ngPlusSpec
@@ -1190,6 +1390,36 @@ class ArenaSimState(
     setupVerdanskInteractiveWorld()
     spawnLobbyBots()
     spawnAreaCollectibles()
+    // Configure Multiplayer Mode Specific Objectives
+    hudMpTargetScore = when (modeId) {
+      "mp_tdm" -> 30
+      "mp_kill_confirmed" -> 20
+      "mp_free_for_all" -> 20
+      "mp_domination" -> 100
+      "mp_hardpoint" -> 100
+      "mp_one_in_chamber" -> 15
+      "mp_attack_undead" -> 90
+      "mp_gun_game" -> 10
+      else -> 25
+    }
+    hudMpLivesLeft = if (modeId == "mp_one_in_chamber") 3 else 0
+    hudMpOitcAmmo = if (modeId == "mp_one_in_chamber") 1 else 0
+    hudMpGunGameTier = 1
+    if (modeId == "mp_gun_game") {
+      val gunList = ProgressionCatalog.weapons
+      val firstGun = gunList.firstOrNull()
+      if (firstGun != null) {
+        this.loadout = ArenaLoadoutStats.fromArmory(
+          armory = armoryItems,
+          fallbackAccent = accentColor,
+          progression = progression,
+          blueEssence = initialBlueEssence,
+          weaponOverrideId = firstGun.id,
+          activeModeId = modeId,
+        )
+        hudActiveWeaponName = this.loadout.weaponSpec.name
+      }
+    }
     val initialSection = sectionAt(playerX, playerY)
     hudCurrentSectionName = initialSection.name
     lastAnnouncedSectionId = initialSection.id
@@ -1222,22 +1452,31 @@ class ArenaSimState(
     }
   }
 
+  fun isWonderBoostedForCurrentMap(kind: WonderWeaponKind): Boolean {
+    return kind.isBoostedForMap(
+      areaId = progression.activeAreaId,
+      areaName = areaSpec.name,
+      worldId = world.id,
+      areaWonderName = customAreaSpec?.wonderWeapon.orEmpty(),
+    )
+  }
+
   fun activeWeaponDamageType(): ArenaDamageType {
     selectedElementOverride?.let { return it }
     val wonder = activeWonderWeapon
     if (wonder != null) {
       return when (wonder) {
-        WonderWeaponKind.STAFF_SAND -> ArenaDamageType.SAND
-        WonderWeaponKind.STAFF_CRYO -> ArenaDamageType.CRYO
-        WonderWeaponKind.STAFF_THERMAL -> ArenaDamageType.THERMAL
-        WonderWeaponKind.STAFF_BIO -> ArenaDamageType.BIO
-        WonderWeaponKind.STAFF_ARC -> ArenaDamageType.ENERGY
-        WonderWeaponKind.STAFF_KINETIC -> ArenaDamageType.KINETIC
-        WonderWeaponKind.STAFF_VOID -> ArenaDamageType.VOID
-        WonderWeaponKind.CRUCIBLE_BFG -> ArenaDamageType.THERMAL
-        WonderWeaponKind.CHRONO_ZAT, WonderWeaponKind.GATE_HORIZON_CANNON -> ArenaDamageType.CRYO
+        WonderWeaponKind.STAFF_SAND, WonderWeaponKind.STAFF_PAST_SAND -> ArenaDamageType.SAND
+        WonderWeaponKind.STAFF_CRYO, WonderWeaponKind.STAFF_PAST_ICE, WonderWeaponKind.BOW_WOLF_KINGS -> ArenaDamageType.CRYO
+        WonderWeaponKind.STAFF_THERMAL, WonderWeaponKind.STAFF_PAST_FIRE, WonderWeaponKind.BOW_FIRE_RUNE, WonderWeaponKind.SWORD_CRUCIBLE_BLADE, WonderWeaponKind.KF_MICROWAVE_RAIL, WonderWeaponKind.MK_SPEAR_KRAKEN -> ArenaDamageType.THERMAL
+        WonderWeaponKind.STAFF_BIO, WonderWeaponKind.H1Z1_AIRDROP_STRIKER -> ArenaDamageType.BIO
+        WonderWeaponKind.STAFF_ARC, WonderWeaponKind.STAFF_PAST_LIGHTNING, WonderWeaponKind.BOW_STORM_KREEMAHM, WonderWeaponKind.SWORD_FULGOR_RUNIC, WonderWeaponKind.MARVEL_MJOLNIR_SHIELD -> ArenaDamageType.ENERGY
+        WonderWeaponKind.STAFF_KINETIC, WonderWeaponKind.STAFF_PAST_WIND, WonderWeaponKind.BOW_WRATH_ANCIENTS, WonderWeaponKind.SWORD_KYBER_DUAL, WonderWeaponKind.MARVEL_ADAMANTIUM_CLAWS -> ArenaDamageType.KINETIC
+        WonderWeaponKind.STAFF_VOID, WonderWeaponKind.STAFF_PAST_VOID, WonderWeaponKind.BOW_VOID_DEMON, WonderWeaponKind.SWORD_APOTHICON -> ArenaDamageType.VOID
+        WonderWeaponKind.CRUCIBLE_BFG, WonderWeaponKind.SW_MAUL_DUAL_SABER -> ArenaDamageType.THERMAL
+        WonderWeaponKind.CHRONO_ZAT, WonderWeaponKind.GATE_HORIZON_CANNON, WonderWeaponKind.DS_PLASMA_CUTTER -> ArenaDamageType.CRYO
         WonderWeaponKind.BLACKLIGHT_WHIP, WonderWeaponKind.MERCER_BIOCLAW_SWARM -> ArenaDamageType.BIO
-        WonderWeaponKind.STARBLADE_BOOMERANG -> ArenaDamageType.KINETIC
+        WonderWeaponKind.STARBLADE_BOOMERANG, WonderWeaponKind.SWORD_KEEPER -> ArenaDamageType.KINETIC
         else -> ArenaDamageType.ENERGY
       }
     }
@@ -1250,11 +1489,11 @@ class ArenaSimState(
       loadout.ammoModId in setOf("void_singularity", "remedy_valve_abyss_sand", "staff_void") || loadout.ammoModId.contains("void") || loadout.ammoModId.contains("singularity") || loadout.ammoModId.contains("remedy") -> ArenaDamageType.VOID
       loadout.ammoModId in setOf("standard_core", "ap_sabot", "rocksteady_wb_arkham", "rock_slug", "staff_kinetic") || loadout.ammoModId.contains("kinetic") || loadout.ammoModId.contains("sabot") || loadout.ammoModId.contains("arkham") || loadout.ammoModId.contains("rock") || loadout.ammoModId.contains("rocksteady") -> ArenaDamageType.KINETIC
       loadout.ammoModId.contains("activision") || loadout.ammoModId.contains("omni") -> ArenaDamageType.entries.random()
-      loadout.weaponSpec.id in setOf("wpn_crucible_cannon", "wpn_hellbreaker_cannon", "wpn_olympian_spear") -> ArenaDamageType.THERMAL
-      loadout.weaponSpec.id == "wpn_blacklight_carbine" -> ArenaDamageType.BIO
-      loadout.weaponSpec.id == "wpn_chrono_repeater" -> ArenaDamageType.CRYO
-      loadout.weaponSpec.id == "wpn_starblade_lancer" -> ArenaDamageType.KINETIC
-      loadout.weaponSpec.id in setOf("wpn_pulse_carbine", "wpn_plasma_scatter", "wpn_arc_amp", "wpn_ship_phaser") -> ArenaDamageType.ENERGY
+      loadout.weaponSpec.id in setOf("wpn_crucible_cannon", "wpn_hellbreaker_cannon", "wpn_olympian_spear", "wpn_mk_kunai") -> ArenaDamageType.THERMAL
+      loadout.weaponSpec.id in setOf("wpn_blacklight_carbine", "wpn_h1z1_ar15") -> ArenaDamageType.BIO
+      loadout.weaponSpec.id in setOf("wpn_chrono_repeater", "wpn_ds_plasma_cutter") -> ArenaDamageType.CRYO
+      loadout.weaponSpec.id in setOf("wpn_starblade_lancer", "wpn_marvel_striker") -> ArenaDamageType.KINETIC
+      loadout.weaponSpec.id in setOf("wpn_pulse_carbine", "wpn_plasma_scatter", "wpn_arc_amp", "wpn_ship_phaser", "wpn_sw_dc15") -> ArenaDamageType.ENERGY
       else -> ArenaDamageType.KINETIC
     }
   }
@@ -1342,6 +1581,140 @@ class ArenaSimState(
       val arch: List<String>,
     )
     val templates: List<SectionTemplate> = when {
+      isMkOnslaughtMap -> listOf(
+        SectionTemplate("Lin Kuei Cryo Sanctum", "LIN KUEI NW", 0xFF0C1E2B, 0xFF00E5FF, SectionFloorStyle.CRYO, listOf("mk_cyber_lin_kuei", "trooper")),
+        SectionTemplate("Netherrealm Fire Gardens", "SHIRAI N", 0xFF28100A, 0xFFFF5722, SectionFloorStyle.FOUNDRY, listOf("mk_tarkatan", "mk_shokan")),
+        SectionTemplate("Earthrealm Wu Shi Courtyard", "WU SHI NE", 0xFF231A09, 0xFFFFD54F, SectionFloorStyle.SOLAR, listOf("mk_shokan", "trooper")),
+        SectionTemplate("Edenian Living Forest", "EDENIA W", 0xFF101D14, 0xFF00E676, SectionFloorStyle.BIO, listOf("mk_tarkatan", "necromorph")),
+        SectionTemplate("Shao Kahn Outworld Coliseum", "COLISEUM", 0xFF220A14, 0xFFFF3D71, SectionFloorStyle.TECH, listOf("mk_tarkatan", "mk_shokan", "mk_cyber_lin_kuei")),
+        SectionTemplate("Cyber Lin Kuei Assembly", "CYBER E", 0xFF0A1D26, 0xFF00E5FF, SectionFloorStyle.NEON, listOf("mk_cyber_lin_kuei", "mech")),
+        SectionTemplate("Dead Pool Acid Canal", "ACID SW", 0xFF14210D, 0xFF76FF03, SectionFloorStyle.BIO, listOf("mk_tarkatan", "zed_cyst")),
+        SectionTemplate("Shang Tsung Flesh Pits", "FLESH S", 0xFF1E0B1A, 0xFFE040FB, SectionFloorStyle.CRYPT, listOf("mk_shokan", "slasher")),
+        SectionTemplate("Kronika Hourglass Void", "HOURGLASS SE", 0xFF161028, 0xFFFFD54F, SectionFloorStyle.VOID, listOf("mk_cyber_lin_kuei", "mk_shokan")),
+      )
+      isDeadSpace3 -> listOf(
+        SectionTemplate("Tau Volantis Glacier Ridge", "GLACIER NW", 0xFF0E2333, 0xFF80D8FF, SectionFloorStyle.CRYO, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Sovereign Colonies Reactor", "SCG N", 0xFF221410, 0xFFFF5722, SectionFloorStyle.FOUNDRY, listOf("ds_brute", "necromorph")),
+        SectionTemplate("C.M.S. Roanoke Orbital Deck", "ROANOKE NE", 0xFF121C2A, 0xFF00E5FF, SectionFloorStyle.TECH, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Frozen Supply Airlock", "OUTPOST W", 0xFF0E1D28, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("ds_leaper", "ds_brute")),
+        SectionTemplate("Rosetta Bio-Excavation Core", "ROSETTA HUB", 0xFF0D202C, 0xFF00E5FF, SectionFloorStyle.TECH, listOf("necromorph", "ds_leaper", "ds_brute")),
+        SectionTemplate("Orbital Shuttle Docking Bay", "SHUTTLE E", 0xFF0E1B26, 0xFF00E676, SectionFloorStyle.NEON, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Ice Cavern Stalker Nest", "CAVERN SW", 0xFF180E18, 0xFFFF3D71, SectionFloorStyle.CRYPT, listOf("ds_leaper", "ds_brute")),
+        SectionTemplate("Alien Codex Excavation", "CODEX S", 0xFF1A1026, 0xFFE040FB, SectionFloorStyle.CRYPT, listOf("ds_brute", "necromorph")),
+        SectionTemplate("Brethren Moon Convergence", "BRETHREN SE", 0xFF240B14, 0xFFFF1744, SectionFloorStyle.VOID, listOf("ds_brute", "ds_leaper")),
+      )
+      isDeadSpace2 -> listOf(
+        SectionTemplate("Zero-G Cryo Spine Corridor", "ZERO-G NW", 0xFF0D1E2E, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Sun-Struck Solar Array", "SOLAR N", 0xFF23180A, 0xFFFFAB40, SectionFloorStyle.SOLAR, listOf("ds_brute", "necromorph")),
+        SectionTemplate("Church of Unitology Nave", "CHURCH NE", 0xFF1C1024, 0xFFFFD54F, SectionFloorStyle.CRYPT, listOf("necromorph", "ds_leaper")),
+        SectionTemplate("Titan Elementary Quarantine", "SCHOOL W", 0xFF151822, 0xFFFF5252, SectionFloorStyle.URBAN, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Titan Station Sprawl Concourse", "SPRAWL HUB", 0xFF0A1D2B, 0xFF00E5FF, SectionFloorStyle.TECH, listOf("necromorph", "ds_leaper", "ds_brute")),
+        SectionTemplate("Ishimura Refit Bio-Dock", "REFIT E", 0xFF0D201A, 0xFF00E676, SectionFloorStyle.NEON, listOf("ds_leaper", "ds_brute")),
+        SectionTemplate("Transit Tram Wreckage", "TRAM SW", 0xFF1B1014, 0xFFFF6D00, SectionFloorStyle.FOUNDRY, listOf("ds_brute", "necromorph")),
+        SectionTemplate("GovSector Isolation Lock", "GOVSEC S", 0xFF180C18, 0xFFFF3D71, SectionFloorStyle.CRYPT, listOf("ds_brute", "ds_leaper")),
+        SectionTemplate("Convergence Marker Eye", "MARKER SE", 0xFF240B16, 0xFFFF1744, SectionFloorStyle.VOID, listOf("ds_brute", "necromorph")),
+      )
+      isDeadSpace1v2 -> listOf(
+        SectionTemplate("Morgue Cryo Specimen Bay", "MORGUE NW", 0xFF0D1E2B, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Mining Deck Gravity Tethers", "MINING N", 0xFF24130D, 0xFFFF6D00, SectionFloorStyle.FOUNDRY, listOf("ds_brute", "necromorph")),
+        SectionTemplate("Centrifuge Zero-G Rotor", "ROTOR NE", 0xFF1F160C, 0xFFFFD54F, SectionFloorStyle.SOLAR, listOf("ds_leaper", "ds_brute")),
+        SectionTemplate("Hydroponics Growth Chamber", "HYDRO W", 0xFF0D2114, 0xFF00E676, SectionFloorStyle.BIO, listOf("necromorph", "ds_leaper")),
+        SectionTemplate("Medical ICU & Hunter Lab", "MEDICAL HUB", 0xFF1C0C14, 0xFFFF3D71, SectionFloorStyle.TECH, listOf("necromorph", "ds_leaper", "ds_brute")),
+        SectionTemplate("Aegis VII Colony Shuttle", "COLONY E", 0xFF101B28, 0xFF00E5FF, SectionFloorStyle.NEON, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Pedestal Bio-Growth Hall", "HIVE SW", 0xFF1D0D14, 0xFFFF5252, SectionFloorStyle.BIO, listOf("ds_brute", "ds_leaper")),
+        SectionTemplate("Aegis VII Cracked Crust", "CRUST S", 0xFF21120E, 0xFFFFAB40, SectionFloorStyle.CRYPT, listOf("ds_brute", "necromorph")),
+        SectionTemplate("Red Marker Hive Mind Pit", "HIVE CORE SE", 0xFF240914, 0xFFFF1744, SectionFloorStyle.VOID, listOf("ds_brute", "ds_leaper")),
+      )
+      isDeadSpaceMap -> listOf(
+        SectionTemplate("Zero-G ADS Cannon Deck", "ADS CANNON NW", 0xFF0D1E2E, 0xFF00E5FF, SectionFloorStyle.CRYO, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Engineering Fuel Foundry", "ENGINE N", 0xFF24130D, 0xFFFF5722, SectionFloorStyle.FOUNDRY, listOf("ds_brute", "necromorph")),
+        SectionTemplate("Bridge Command Atrium", "BRIDGE NE", 0xFF101C2E, 0xFF40C4FF, SectionFloorStyle.TECH, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Cargo Bay Crate Labyrinth", "CARGO W", 0xFF161924, 0xFFFFAB40, SectionFloorStyle.URBAN, listOf("ds_leaper", "ds_brute")),
+        SectionTemplate("USG Ishimura Flight Lounge", "ISHIMURA HUB", 0xFF0B1E2C, 0xFF00E5FF, SectionFloorStyle.TECH, listOf("necromorph", "ds_leaper", "ds_brute")),
+        SectionTemplate("Tram Repair Neon Gantry", "TRAM E", 0xFF0A1D26, 0xFF00E676, SectionFloorStyle.NEON, listOf("ds_leaper", "necromorph")),
+        SectionTemplate("Creator Sketch Cube Sector", "CUBE SW", 0xFF161828, 0xFF40C4FF, SectionFloorStyle.BIO, listOf("necromorph", "ds_brute")),
+        SectionTemplate("Quarantine Specimen Hold", "HOLD S", 0xFF1C0C16, 0xFFFF3D71, SectionFloorStyle.CRYPT, listOf("ds_brute", "ds_leaper")),
+        SectionTemplate("Marker 3A Containment Core", "MARKER SE", 0xFF220A14, 0xFFFF1744, SectionFloorStyle.VOID, listOf("ds_brute", "necromorph")),
+      )
+      isCodSeriesMap -> when {
+        progression.activeAreaId.contains("waw_bo1") -> listOf(
+          SectionTemplate("Moon Griffin Cryo Airlock", "MOON NW", 0xFF0E1D2C, 0xFF80D8FF, SectionFloorStyle.CRYO, listOf("necromorph", "trooper")),
+          SectionTemplate("Kino Alley & Fire Trap", "KINO N", 0xFF22140D, 0xFFFF6D00, SectionFloorStyle.FOUNDRY, listOf("necromorph", "slasher")),
+          SectionTemplate("Ascension Lunar Lander", "ASCENSION NE", 0xFF181C2B, 0xFFFFAB40, SectionFloorStyle.SOLAR, listOf("mech", "trooper")),
+          SectionTemplate("Shi No Numa Swamp Hut", "SWAMP W", 0xFF0E1E14, 0xFF00E676, SectionFloorStyle.BIO, listOf("necromorph", "zed_gorefast")),
+          SectionTemplate("Kino der Toten Theater", "KINO CORE", 0xFF19130E, 0xFFFF8F00, SectionFloorStyle.TECH, listOf("necromorph", "slasher", "mech")),
+          SectionTemplate("Five Pentagon Defcon", "PENTAGON E", 0xFF0C1A2A, 0xFF00E5FF, SectionFloorStyle.NEON, listOf("trooper", "mech")),
+          SectionTemplate("Shangri-La Pack Temple", "SHANGRI SW", 0xFF1B150B, 0xFFFFD54F, SectionFloorStyle.CRYPT, listOf("slasher", "necromorph")),
+          SectionTemplate("Call of the Dead Lighthouse", "COTD S", 0xFF0E1D28, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("necromorph", "mech")),
+          SectionTemplate("Der Riese Projector Core", "PROJECTOR SE", 0xFF1E0D26, 0xFFE040FB, SectionFloorStyle.VOID, listOf("mech", "necromorph")),
+        )
+        progression.activeAreaId.contains("bo2_tranzit") -> listOf(
+          SectionTemplate("Mob Golden Gate Dock", "ALCATRAZ NW", 0xFF0F1B29, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("blackgate_enforcer", "necromorph")),
+          SectionTemplate("Green Run Lava Highway", "LAVA N", 0xFF28100A, 0xFFFF5722, SectionFloorStyle.FOUNDRY, listOf("necromorph", "slasher")),
+          SectionTemplate("Nuketown Backyard Bunker", "NUKETOWN NE", 0xFF241B0D, 0xFFFFD54F, SectionFloorStyle.SOLAR, listOf("trooper", "necromorph")),
+          SectionTemplate("Die Rise Elevator Shaft", "DIE RISE W", 0xFF161922, 0xFFFFAB40, SectionFloorStyle.URBAN, listOf("slasher", "mech")),
+          SectionTemplate("TranZit Bus Depot & Diner", "TRANZIT HUB", 0xFF21140E, 0xFFFF5722, SectionFloorStyle.TECH, listOf("necromorph", "slasher", "mech")),
+          SectionTemplate("Town Bank & Pack Vault", "TOWN E", 0xFF0C2018, 0xFF00E676, SectionFloorStyle.NEON, listOf("necromorph", "trooper")),
+          SectionTemplate("Farm Cornfield Cabin", "FARM SW", 0xFF121F12, 0xFF76FF03, SectionFloorStyle.BIO, listOf("necromorph", "slasher")),
+          SectionTemplate("Buried Western Saloon", "BURIED S", 0xFF1C160C, 0xFFFFD54F, SectionFloorStyle.CRYPT, listOf("clockwork_automaton", "necromorph")),
+          SectionTemplate("Origins Excavation Pylon", "ORIGINS SE", 0xFF180D24, 0xFFE040FB, SectionFloorStyle.VOID, listOf("mech", "necromorph")),
+        )
+        else -> listOf(
+          SectionTemplate("Summit & Derail Tundra", "CRYO NW", 0xFF0E1D2C, 0xFF80D8FF, SectionFloorStyle.CRYO, listOf("trooper", "blackwatch")),
+          SectionTemplate("Rust Oil Tower Refinery", "RUST N", 0xFF24150E, 0xFFFFAB40, SectionFloorStyle.FOUNDRY, listOf("blackwatch", "mech")),
+          SectionTemplate("Highrise Helipad Roof", "HIGHRISE NE", 0xFF141E2E, 0xFFFFD54F, SectionFloorStyle.SOLAR, listOf("trooper", "blackgate_enforcer")),
+          SectionTemplate("Terminal Airport Concourse", "TERMINAL W", 0xFF151924, 0xFF40C4FF, SectionFloorStyle.URBAN, listOf("trooper", "blackwatch")),
+          SectionTemplate("Verdansk Superstore & Gulag", "WARZONE HUB", 0xFF0E1928, 0xFF00E5FF, SectionFloorStyle.TECH, listOf("blackwatch", "trooper", "mech")),
+          SectionTemplate("Firing Range Neon Lane", "RANGE E", 0xFF0A1D24, 0xFF00E676, SectionFloorStyle.NEON, listOf("trooper", "dup_conduit")),
+          SectionTemplate("Shipment Cargo Containers", "SHIPMENT SW", 0xFF181D26, 0xFFFFAB40, SectionFloorStyle.URBAN, listOf("blackwatch", "rusher")),
+          SectionTemplate("Prison Showers Gulag", "GULAG S", 0xFF1B1218, 0xFFFF3D71, SectionFloorStyle.CRYPT, listOf("blackgate_enforcer", "mech")),
+          SectionTemplate("Nuketown Exfil Chopper Pad", "EXFIL SE", 0xFF161028, 0xFFE040FB, SectionFloorStyle.VOID, listOf("mech", "blackwatch")),
+        )
+      }
+      isH1z1Map -> listOf(
+        SectionTemplate("Governor's Mansion Estate", "MANSION NW", 0xFF121C26, 0xFF80D8FF, SectionFloorStyle.CRYO, listOf("h1z1_raider", "necromorph")),
+        SectionTemplate("The Dam Turbine Bridge", "DAM N", 0xFF21160F, 0xFFFFAB40, SectionFloorStyle.FOUNDRY, listOf("h1z1_raider", "zed_gorefast")),
+        SectionTemplate("Military Airdrop Strip", "AIRDROP NE", 0xFF1D1C0E, 0xFFFFD54F, SectionFloorStyle.SOLAR, listOf("h1z1_raider", "blackwatch")),
+        SectionTemplate("Cranberry Lake Cabins", "CRANBERRY W", 0xFF101D14, 0xFF76FF03, SectionFloorStyle.BIO, listOf("necromorph", "h1z1_raider")),
+        SectionTemplate("Pleasant Valley Police HQ", "PV CENTER", 0xFF111E14, 0xFF76FF03, SectionFloorStyle.URBAN, listOf("h1z1_raider", "necromorph", "zed_gorefast")),
+        SectionTemplate("Ranchito Taquito Docks", "RANCHITO E", 0xFF0C1D22, 0xFF00E5FF, SectionFloorStyle.NEON, listOf("h1z1_raider", "trooper")),
+        SectionTemplate("Lone Pine Gas Station", "GAS RING SW", 0xFF132210, 0xFF00E676, SectionFloorStyle.BIO, listOf("zed_cyst", "h1z1_raider")),
+        SectionTemplate("Kurama Medical Warehouse", "KURAMA S", 0xFF1B1214, 0xFFFF3D71, SectionFloorStyle.CRYPT, listOf("zed_gorefast", "h1z1_raider")),
+        SectionTemplate("King of the Kill Safezone", "KOTK SE", 0xFF141826, 0xFFFFAB40, SectionFloorStyle.VOID, listOf("h1z1_raider", "mech")),
+      )
+      isMarvelMap -> listOf(
+        SectionTemplate("Alkali Lake Weapon-X Cryo", "ALKALI NW", 0xFF0E1D2E, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("sentinel_titan", "hydra_trooper")),
+        SectionTemplate("Wakanda Vibranium Forge", "WAKANDA N", 0xFF221410, 0xFFFFD54F, SectionFloorStyle.FOUNDRY, listOf("ultron_sentry", "hydra_trooper")),
+        SectionTemplate("Sanctum Sanctorum Attic", "SANCTUM NE", 0xFF201028, 0xFFE040FB, SectionFloorStyle.SOLAR, listOf("cosmic_raider", "hydra_trooper")),
+        SectionTemplate("Harlem Gamma Destruction", "GAMMA W", 0xFF0E2414, 0xFF00E676, SectionFloorStyle.BIO, listOf("hydra_trooper", "gentek_mutant")),
+        SectionTemplate("S.H.I.E.L.D. Helicarrier Bridge", "AVENGERS HUB", 0xFF101C2C, 0xFF00E5FF, SectionFloorStyle.TECH, listOf("hydra_trooper", "ultron_sentry", "sentinel_titan")),
+        SectionTemplate("Xavier X-Mansion Danger Room", "X-MEN E", 0xFF0C1D28, 0xFFFFD54F, SectionFloorStyle.NEON, listOf("sentinel_titan", "mech")),
+        SectionTemplate("Genosha Mutant Containment", "GENOSHA SW", 0xFF1A0F24, 0xFFFF3D71, SectionFloorStyle.BIO, listOf("sentinel_titan", "hydra_trooper")),
+        SectionTemplate("Asgard Bifrost Observatory", "ASGARD S", 0xFF1B160C, 0xFFFFD54F, SectionFloorStyle.CRYPT, listOf("cosmic_raider", "ultron_sentry")),
+        SectionTemplate("Thanos Sanctuary Gauntlet", "INFINITY SE", 0xFF1D0C2A, 0xFFE040FB, SectionFloorStyle.VOID, listOf("cosmic_raider", "sentinel_titan")),
+      )
+      isSwPrequelsMap -> listOf(
+        SectionTemplate("Mygeeto & Rhen Var Cryo", "CRYSTAL NW", 0xFF0D2030, 0xFF80D8FF, SectionFloorStyle.CRYO, listOf("b1_battle_droid", "super_battle_droid")),
+        SectionTemplate("Mustafar Lava Refinery (Ep III)", "MUSTAFAR N", 0xFF261008, 0xFFFF5722, SectionFloorStyle.FOUNDRY, listOf("sith_acolyte", "super_battle_droid")),
+        SectionTemplate("Geonosis Petranaki Arena (Ep II)", "GEONOSIS NE", 0xFF24180B, 0xFFFFAB40, SectionFloorStyle.SOLAR, listOf("b1_battle_droid", "droideka_shield")),
+        SectionTemplate("Naboo Theed Generator Hangar (Ep I)", "NABOO W", 0xFF131D28, 0xFF00E676, SectionFloorStyle.URBAN, listOf("b1_battle_droid", "sith_acolyte")),
+        SectionTemplate("Coruscant Jedi Temple (Ep III)", "CORUSCANT", 0xFF101B2E, 0xFFFFD54F, SectionFloorStyle.TECH, listOf("b1_battle_droid", "droideka_shield", "sith_acolyte")),
+        SectionTemplate("Kamino Tipoca Cloning Lab (Ep II)", "KAMINO E", 0xFF0A1D2B, 0xFF00E5FF, SectionFloorStyle.NEON, listOf("droideka_shield", "super_battle_droid")),
+        SectionTemplate("Felucia & Kashyyyk Shore", "KASHYYYK SW", 0xFF0E1E14, 0xFF76FF03, SectionFloorStyle.BIO, listOf("b1_battle_droid", "super_battle_droid")),
+        SectionTemplate("Utapau Sinkhole Droid Dock", "UTAPAU S", 0xFF1A1424, 0xFFB388FF, SectionFloorStyle.CRYPT, listOf("droideka_shield", "sith_acolyte")),
+        SectionTemplate("Invisible Hand Flagship Bridge", "SEPARATIST SE", 0xFF220A14, 0xFFFF1744, SectionFloorStyle.VOID, listOf("droideka_shield", "sith_acolyte")),
+      )
+      isKillingFloorMap -> listOf(
+        SectionTemplate("Cryo Mortuary Wing", "MORTUARY NW", 0xFF0E1D24, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("zed_cyst", "zed_scrake")),
+        SectionTemplate("Blast-Door Foundry", "FOUNDRY N", 0xFF231012, 0xFFFF5722, SectionFloorStyle.FOUNDRY, listOf("zed_gorefast", "zed_fleshpound")),
+        SectionTemplate("Burning Paris Courtyard", "OUTBREAK NE", 0xFF221310, 0xFFFFAB40, SectionFloorStyle.SOLAR, listOf("zed_gorefast", "zed_scrake")),
+        SectionTemplate("Flooded Subway Station", "SUBWAY W", 0xFF121820, 0xFF00E676, SectionFloorStyle.URBAN, listOf("zed_cyst", "zed_gorefast")),
+        SectionTemplate("Horzine Biolab Trader Hub", "TRADER CORE", 0xFF1A0E14, 0xFFFF1744, SectionFloorStyle.TECH, listOf("zed_cyst", "zed_gorefast", "zed_scrake")),
+        SectionTemplate("Decontam Neon Corridor", "DECONTAM E", 0xFF0A1D1B, 0xFF00E676, SectionFloorStyle.NEON, listOf("zed_cyst", "zed_scrake")),
+        SectionTemplate("Specimen Vat Containment", "BIO VATS SW", 0xFF180D14, 0xFF76FF03, SectionFloorStyle.BIO, listOf("zed_cyst", "zed_fleshpound")),
+        SectionTemplate("Blood-Lit Abattoir Vault", "ABATTOIR S", 0xFF200C12, 0xFFFF3D71, SectionFloorStyle.CRYPT, listOf("zed_gorefast", "zed_scrake")),
+        SectionTemplate("Patriarch Containment Core", "ZED CORE SE", 0xFF1E0B14, 0xFFFF1744, SectionFloorStyle.VOID, listOf("zed_fleshpound", "zed_scrake")),
+      )
       isBankVaultArea -> listOf(
         SectionTemplate("Titanium Diamond Vault", "VAULT NW", 0xFF0E1D2D, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("ultron_sentry", "mech")),
         SectionTemplate("Gold Bullion Foundry Mint", "MINT N", 0xFF211B09, 0xFFFFD54F, SectionFloorStyle.FOUNDRY, listOf("blackgate_enforcer", "mech")),
@@ -1571,12 +1944,17 @@ class ArenaSimState(
   fun travelToPlace(destId: String): Boolean {
     if (hudRunEnded) return false
     val dest = placeDestinations().firstOrNull { it.id == destId } ?: return false
-    playerX = dest.x.coerceIn(0.25f, ARENA_WORLD_SIZE - 0.25f)
-    playerY = dest.y.coerceIn(0.25f, ARENA_WORLD_SIZE - 0.25f)
+    val enteredBuilding = buildings.firstOrNull { it.id == dest.id }
+    val spawnX = if (enteredBuilding != null) (enteredBuilding.x + enteredBuilding.width * 0.5f) else dest.x
+    val spawnY = if (enteredBuilding != null) (enteredBuilding.y + enteredBuilding.height + 0.14f) else dest.y
+    playerX = spawnX.coerceIn(0.25f, ARENA_WORLD_SIZE - 0.25f)
+    playerY = spawnY.coerceIn(0.25f, ARENA_WORLD_SIZE - 0.25f)
     playerVelX = 0f
     playerVelY = 0f
     dashVelX = 0f
     dashVelY = 0f
+    activeZipLine = null
+    hudOnZipline = false
     camX = playerX - 0.5f
     camY = playerY - 0.5f
     dashInvulnTicks = maxOf(dashInvulnTicks, 30f)
@@ -1588,22 +1966,18 @@ class ArenaSimState(
         bot.y = (playerY + sin(ang) * 0.16f).coerceIn(0.25f, ARENA_WORLD_SIZE - 0.25f)
       }
     }
-    val enteredBuilding = buildings.firstOrNull { it.id == dest.id }
     if (enteredBuilding != null) {
-      hudActiveBuildingName = enteredBuilding.name
-      if (!enteredBuilding.explored) {
-        enteredBuilding.explored = true
-        buildingsExploredCount++
-        blastShardsEarned += 4L
-        combinedEssenceEarned += 10L
-      }
+      hudActiveBuildingName = if (enteredBuilding.explored) enteredBuilding.name else "${enteredBuilding.name} (BREACH INSIDE)"
     }
     val sec = sectionAt(playerX, playerY)
     hudCurrentSectionName = sec.name
     lastAnnouncedSectionId = sec.id
     hudCurrentPlaceName = dest.label
     pulseRingRadius = 0.05f
-    postCallout("ARRIVED AT ${dest.kind}: ${dest.label.uppercase()}!")
+    postCallout(
+      if (enteredBuilding != null && !enteredBuilding.explored) "OUTSIDE ${enteredBuilding.name.uppercase()} — BREACH DOORWAY TO LOOT!"
+      else "ARRIVED AT ${dest.kind}: ${dest.label.uppercase()}!"
+    )
     return true
   }
 
@@ -1618,7 +1992,140 @@ class ArenaSimState(
     val areaState = progression.areaState()
     val isBankVault = areaSpec.id.contains("bank") || areaSpec.id.contains("vault")
     val bNames = areaSpec.buildingNames
-    val wingSuffixes = if (isBankVault) {
+    val wingSuffixes = if (isDeadSpaceMap) {
+      listOf(
+        "USG Ishimura Flight Lounge",
+        "Medical Deck Quarantine",
+        "Aegis VII Red Marker Pit",
+        "Titan Sprawl Concourse",
+        "Church of Unitology Spire",
+        "Tau Volantis Frozen Outpost",
+        "Zero-G ADS Cannon Array",
+        "Hydroponics Growth Chamber",
+        "Mining Deck Gravity Tethers",
+        "C.M.S. Roanoke Wreckage",
+        "Rosetta Bio-Excavation",
+        "Engineering Tram Junction",
+        "Stasis Centrifuge Core",
+        "GovSector Convergence Lock",
+        "211-V Plasma Armory",
+        "Brethren Alien Machine",
+      )
+    } else if (isMkOnslaughtMap) {
+      listOf(
+        "Shirai Ryu Fire Gardens",
+        "Lin Kuei Cryo Temple",
+        "Dead Pool Acid Catwalk",
+        "Shao Kahn Coliseum",
+        "Shang Tsung Flesh Pits",
+        "Wu Shi Academy Courtyard",
+        "Edenian Living Forest",
+        "Outworld Dragon Portal",
+        "Kronika Hourglass Spire",
+        "Cyber Lin Kuei Factory",
+        "Goro's Lair Trap Dungeon",
+        "Sky Temple Thunder Altar",
+        "Netherrealm Bone Bridge",
+        "Kombat Kastel Watchpost",
+        "Shirai Ryu Kunai Vault",
+        "Elder God Sanctum Deck",
+      )
+    } else if (isSwPrequelsMap) {
+      listOf(
+        "Naboo Theed Generator",
+        "Geonosis Petranaki Arena",
+        "Kamino Tipoca Lab",
+        "Coruscant Jedi Temple",
+        "Mustafar Lava Refinery",
+        "Utapau Sinkhole Dock",
+        "Kashyyyk Lagoon Bastion",
+        "Mygeeto Crystal Bridge",
+        "Invisible Hand Hangar",
+        "Senate Pod Chamber",
+        "Felucia Fungal Outpost",
+        "Geonosis Droid Foundry",
+        "Naboo Royal Palace",
+        "Jedi Archive Vault",
+        "Clone 501st Staging Bay",
+        "Dathomir Sith Sanctum",
+      )
+    } else if (isCodSeriesMap) {
+      listOf(
+        "Kino Theater Main Stage",
+        "TranZit Lava Bus Depot",
+        "Rust Central Oil Tower",
+        "Terminal Airport Gate",
+        "Verdansk Superstore Hub",
+        "Prison Showers Gulag",
+        "Nuketown Bunker Yard",
+        "Buried Western Saloon",
+        "Ascension Lunar Lander",
+        "Moon Biodome Airlock",
+        "Die Rise Elevator Core",
+        "Highrise Helipad Roof",
+        "Shipment Cargo Yard",
+        "Der Riese Projector Pad",
+        "Firing Range Watchtower",
+        "Exfil AC-130 Helipad",
+      )
+    } else if (isH1z1Map) {
+      listOf(
+        "Pleasant Valley Police HQ",
+        "Cranberry Lake Cabins",
+        "The Dam Turbine Deck",
+        "Governor's Mansion",
+        "Ranchito Taquito Docks",
+        "Military Airdrop Strip",
+        "Lone Pine Gas Station",
+        "Kurama Medical Clinic",
+        "Pleasant Church Steeple",
+        "Radio Tower Hilltop",
+        "Ruby Lake Campgrounds",
+        "Zimms Hardware Supply",
+        "PV Firehouse Garage",
+        "Wasteland Convoy Yard",
+        "Safezone Quarantine Tent",
+        "KOTK Winner Helipad",
+      )
+    } else if (isMarvelMap) {
+      listOf(
+        "S.H.I.E.L.D. Helicarrier",
+        "Sanctum Sanctorum",
+        "X-Mansion Danger Room",
+        "Alkali Lake Weapon-X",
+        "Avengers Command Tower",
+        "Wakanda Vibranium Vault",
+        "Asgard Bifrost Bridge",
+        "Baxter Cosmic Portal",
+        "Harlem Gamma Crater",
+        "Genosha Mutant Hold",
+        "Stark Hulkbuster Bay",
+        "Deadpool Taco Bunker",
+        "Cerebro Psi Chamber",
+        "Thanos Sanctuary Core",
+        "Helicarrier Flight Deck",
+        "Multiverse Fusion Hall",
+      )
+    } else if (isKillingFloorMap) {
+      listOf(
+        "Trader Pod Central Hub",
+        "Specimen Vat Containment",
+        "Weldable Blast Door Bay",
+        "Decontam Airlock Chamber",
+        "Horzine Biolab Atrium",
+        "Cryo Tissue Storage",
+        "Zed Foundry Furnace",
+        "Quarantine Subway Gate",
+        "Patriarch Command Deck",
+        "Emergency Outbreak Ward",
+        "Microwave Rail Armory",
+        "Bio-Coolant Reservoir",
+        "Scrake Slaughter Corridor",
+        "Outpost Trauma Unit",
+        "Fleshpound Lockdown Wing",
+        "Horzine Evacuation Roof",
+      )
+    } else if (isBankVault) {
       listOf(
         "Federal Teller Atrium",
         "Titanium Vault Core",
@@ -1786,9 +2293,32 @@ class ArenaSimState(
     worldStations.clear()
     lootCrates.clear()
     catEasterEggs.clear()
+    dogEasterEggs.clear()
+    drawingEasterEggs.clear()
+    waterZones.clear()
+    lightNodes.clear()
+    structureProps.clear()
+    teleporters.clear()
+    portals.clear()
+    zipLines.clear()
+    controlZones.clear()
 
     val areaTitle = areaSpec.name.substringBefore(" (").take(22)
     val (campCentral, campNorth, campWest) = when {
+      isDeadSpaceMap ->
+        Triple(if (isDeadSpace3) "Tau Volantis Heated Pod" else if (isDeadSpace2) "Sprawl Safe Kiosk" else "Ishimura Bench Save Point", "Zero-G Oxygen Safe Lock", "RIG Suit Upgrade Store")
+      isMkOnslaughtMap ->
+        Triple("Wu Shi Sanctuary Shrine", "Lin Kuei Hearth Gate", "Outworld Kombat Tent")
+      isSwPrequelsMap ->
+        Triple("Jedi Council Sanctuary", "501st Clone Command Tent", "Naboo Palace Safe Alcove")
+      isCodSeriesMap ->
+        Triple("BO/MW Quick-Revive Station", "Buy Station Armor Camp", "Gulag Staging Safe Room")
+      isH1z1Map ->
+        Triple("Pleasant Valley Safe House", "Dam Bunker Safe Zone", "Cranberry Camper Shelter")
+      isMarvelMap ->
+        Triple("S.H.I.E.L.D. Command Hub", "X-Mansion Med-Lab", "Sanctum Astral Refuge")
+      isKillingFloorMap ->
+        Triple("Horzine Trader Safe Pod", "Decontam Safe Airlock", "Outpost Welded Shelter")
       customAreaCategory == com.example.data.model.CustomMapGameCategory.GTA4 ->
         Triple("Hove Beach Safehouse", "Algonquin High-Rise Loft", "Alderney Docks Cache")
       customAreaCategory == com.example.data.model.CustomMapGameCategory.SUPERMAN ->
@@ -1820,6 +2350,20 @@ class ArenaSimState(
       else -> Triple("$areaTitle Forward Camp", "North Section Safe Camp", "West Section Bivouac")
     }
     val stationNames = when {
+      isDeadSpaceMap ->
+        listOf("RIG Upgrade Bench", "Stasis Recharge Pack", "Plasma Energy Locker", "Aegis/Sprawl Weapon Bench", "Zero-G Ammo Station", "Med-Gel Dispenser")
+      isMkOnslaughtMap ->
+        listOf("Outworld Kombat Forge", "Soul Elixir Shrine", "Kunai & Relic Chest", "Netherrealm Anvil", "Dragon Blood Crate", "Elder God Talisman")
+      isSwPrequelsMap ->
+        listOf("Ilum Kyber Workbench", "Bacta & Force Font", "Republic DC-15 Crate", "Mustafar Hilt Forge", "501st Supply Pod", "Jedi Temple Dispensary")
+      isCodSeriesMap ->
+        listOf("Pack-a-Punch Machine", "Juggernog & Speed Cola", "Verdansk Munitions Box", "Outer Pack-a-Punch", "Buy Station Armor Crate", "Der Wunderfizz")
+      isH1z1Map ->
+        listOf("Scrap Workbench Pack", "First-Aid & Biofuel Tap", "Airdrop Flare Crate", "Pleasant Valley Bench", "Military Supply Drop", "KOTK Kevlar Rack")
+      isMarvelMap ->
+        listOf("Stark-Wakanda Tech Bench", "Super-Soldier Serum", "Helicarrier Ammo Pod", "Danger Room Forging Pad", "S.H.I.E.L.D. Supply Drop", "Sanctum Astral Font")
+      isKillingFloorMap ->
+        listOf("Trader Pod Armory", "Syringe & Perk Dispenser", "Horzine Dosh Ammo Box", "Outer Trader Pod", "Emergency Ammo Crate", "Biolab Med-Station")
       customAreaCategory == com.example.data.model.CustomMapGameCategory.GTA4 ->
         listOf("Roman's Ammu-Nation Pack", "Sprunk & Burger Shot", "LCPD Evidence Stash", "Algonquin Arms Dealer", "Alderney Munitions Van", "Liberty Armor Rack")
       customAreaCategory == com.example.data.model.CustomMapGameCategory.SUPERMAN ->
@@ -1854,13 +2398,16 @@ class ArenaSimState(
     restCamps.add(ArenaRestCamp("camp_north", campNorth, 12.0f, 2.3f, 0.28f))
     restCamps.add(ArenaRestCamp("camp_west", campWest, 2.4f, 12.2f, 0.28f))
 
-    // 2. Interactive Pack-a-Punch, Perk Machines & Ammo Crates across Center & Outer Sections
+    // 2. Interactive Pack-a-Punch, Perk Machines, Ammo Crates & MYSTERY BOXES across Center & Outer Sections
     worldStations.add(ArenaWorldStation("st_pap_main", ARENA_CENTER + 0.34f, ARENA_CENTER + 0.16f, ArenaStationKind.PACK_A_PUNCH, papMain))
     worldStations.add(ArenaWorldStation("st_perk_jugg", ARENA_CENTER - 0.34f, ARENA_CENTER - 0.30f, ArenaStationKind.PERK_MACHINE, perkMain))
     worldStations.add(ArenaWorldStation("st_ammo_1", ARENA_CENTER + 0.22f, ARENA_CENTER - 0.14f, ArenaStationKind.AMMO_CRATE, ammoMain))
+    worldStations.add(ArenaWorldStation("st_mystery_center", ARENA_CENTER + 0.12f, ARENA_CENTER + 0.36f, ArenaStationKind.MYSTERY_BOX, "Omniverse Mystery Box"))
     worldStations.add(ArenaWorldStation("st_pap_east", 20.1f, 12.0f, ArenaStationKind.PACK_A_PUNCH, papOuter))
+    worldStations.add(ArenaWorldStation("st_mystery_north", 12.6f, 4.4f, ArenaStationKind.MYSTERY_BOX, "North Frontier Mystery Box"))
     worldStations.add(ArenaWorldStation("st_ammo_south", 12.1f, 20.4f, ArenaStationKind.AMMO_CRATE, ammoOuter))
     worldStations.add(ArenaWorldStation("st_perk_north", 12.0f, 5.2f, ArenaStationKind.PERK_MACHINE, perkOuter))
+    worldStations.add(ArenaWorldStation("st_mystery_sw", 4.6f, 19.2f, ArenaStationKind.MYSTERY_BOX, "Crypt Mystery Box"))
 
     // 3. Segregated Elemental Hazard Zones — each in its own dedicated outer Section of the 24x24 map!
     val hazardSpecs = listOf(
@@ -1875,19 +2422,111 @@ class ArenaSimState(
       lootCrates.add(ArenaLootCrate("crate_haz_$idx", hz.x + 0.14f, hz.y, crateRarity, fromHazard = fromHaz))
     }
 
-    // Standard courtyard + border loot crates
+    // Standard courtyard + border loot crates across rarities
     lootCrates.add(ArenaLootCrate("crate_courtyard", ARENA_CENTER - 0.16f, ARENA_CENTER - 0.44f, com.example.data.model.CharacterRarity.UNCOMMON, fromHazard = false))
+    lootCrates.add(ArenaLootCrate("crate_courtyard_e", ARENA_CENTER + 0.56f, ARENA_CENTER + 0.12f, com.example.data.model.CharacterRarity.EPIC, fromHazard = false))
     lootCrates.add(ArenaLootCrate("crate_frontier_n", 12.0f, 0.9f, com.example.data.model.CharacterRarity.MYTHIC, fromHazard = true))
     lootCrates.add(ArenaLootCrate("crate_frontier_e", 23.1f, 12.0f, com.example.data.model.CharacterRarity.EXOTIC, fromHazard = true))
 
-    // 4. Hidden Cat Easter Eggs
+    // 4. Water Zones (lagoons, canals, and streams in spawn courtyard & sections)
+    waterZones.add(ArenaWaterZone("wat_courtyard_canal", ARENA_CENTER + 0.88f, ARENA_CENTER + 0.34f, 0.36f, 0.22f, Color(0xFF00B0FF), isStream = true))
+    waterZones.add(ArenaWaterZone("wat_west_basin", 4.5f, 12.8f, 0.72f, 0.46f, Color(0xFF00E5FF)))
+    waterZones.add(ArenaWaterZone("wat_south_lagoon", 12.6f, 19.2f, 0.80f, 0.44f, Color(0xFF2979FF)))
+    waterZones.add(ArenaWaterZone("wat_nw_glacial", 4.8f, 4.9f, 0.65f, 0.40f, Color(0xFF80D8FF)))
+    waterZones.add(ArenaWaterZone("wat_se_reservoir", 19.4f, 19.4f, 0.68f, 0.42f, Color(0xFF00E676)))
+
+    // 5. Atmospheric World Lights & Searchlight Streetlamps
+    val lightCoords = listOf(
+      Triple(ARENA_CENTER - 0.45f, ARENA_CENTER - 0.22f, Color(0xFFFFD54F)),
+      Triple(ARENA_CENTER + 0.45f, ARENA_CENTER - 0.22f, Color(0xFF00E5FF)),
+      Triple(ARENA_CENTER - 0.45f, ARENA_CENTER + 0.32f, Color(0xFF00E676)),
+      Triple(ARENA_CENTER + 0.45f, ARENA_CENTER + 0.32f, Color(0xFFFFAB40)),
+      Triple(8.0f, 12.0f, Color(0xFF40C4FF)),
+      Triple(16.0f, 12.0f, Color(0xFF40C4FF)),
+      Triple(12.0f, 8.0f, Color(0xFF40C4FF)),
+      Triple(12.0f, 16.0f, Color(0xFF40C4FF)),
+      Triple(4.0f, 4.0f, Color(0xFF80D8FF)),
+      Triple(12.0f, 4.0f, Color(0xFFFFD54F)),
+      Triple(20.0f, 4.0f, Color(0xFFFF5722)),
+      Triple(4.0f, 20.0f, Color(0xFF76FF03)),
+      Triple(20.0f, 20.0f, Color(0xFFE040FB)),
+    )
+    lightCoords.forEachIndexed { idx, (lx, ly, lCol) ->
+      lightNodes.add(ArenaLightNode("light_$idx", lx, ly, lCol, radius = if (idx < 4) 0.42f else 0.56f, isSearchlight = idx >= 4))
+    }
+
+    // 6. Tactile Environment Structures (Watchtowers, Bunkers, Barricades, Monuments, Radar Dishes, Cube Stacks)
+    val propSpecs = listOf(
+      Triple(ARENA_CENTER - 0.92f, ARENA_CENTER - 0.12f, StructurePropKind.BARRICADE to "Courtyard West Barricade"),
+      Triple(ARENA_CENTER + 0.92f, ARENA_CENTER - 0.12f, StructurePropKind.CUBE_STACK to "Arkham Isometric Crate Stack"),
+      Triple(ARENA_CENTER - 0.18f, ARENA_CENTER + 0.62f, StructurePropKind.MONUMENT to "Continuation Emblem Monument"),
+      Triple(ARENA_CENTER + 0.68f, ARENA_CENTER + 0.58f, StructurePropKind.RADAR_DISH to "Overwatch Telemetry Dish"),
+      Triple(12.4f, 4.8f, StructurePropKind.WATCHTOWER to "North Frontier Watchtower"),
+      Triple(4.4f, 11.4f, StructurePropKind.BUNKER to "West Transit Bunker"),
+      Triple(19.2f, 12.6f, StructurePropKind.RADAR_DISH to "East Conduit Radar Array"),
+      Triple(11.4f, 19.1f, StructurePropKind.MONUMENT to "South Crypt Obelisk"),
+      Triple(4.3f, 4.7f, StructurePropKind.WATCHTOWER to "NW Cryo Lookout"),
+      Triple(19.1f, 4.6f, StructurePropKind.BUNKER to "NE Foundry Bastion"),
+      Triple(4.6f, 19.0f, StructurePropKind.CUBE_STACK to "SW Bio Vault Stack"),
+      Triple(19.0f, 19.0f, StructurePropKind.MONUMENT to "SE Rift Monolith"),
+    )
+    propSpecs.forEachIndexed { idx, (px, py, kindLabel) ->
+      val secCol = Color(sectionAt(px, py).accentHex)
+      structureProps.add(ArenaStructureProp("prop_$idx", px, py, kindLabel.first, secCol, kindLabel.second))
+    }
+
+    // 7. Paired Teleporter Pads & Bifrost/Multiverse Portals
+    teleporters.add(ArenaTeleporterPad("tp_center_n", "North Wing Pad", ARENA_CENTER - 0.62f, ARENA_CENTER - 0.26f, 12.0f, 4.4f, Color(0xFF00E5FF)))
+    teleporters.add(ArenaTeleporterPad("tp_n_center", "Return Central Pad", 12.0f, 4.4f, ARENA_CENTER - 0.62f, ARENA_CENTER - 0.26f, Color(0xFF00E5FF)))
+    teleporters.add(ArenaTeleporterPad("tp_center_e", "East Conduit Pad", ARENA_CENTER + 0.62f, ARENA_CENTER - 0.26f, 19.4f, 12.0f, Color(0xFF00E676)))
+    teleporters.add(ArenaTeleporterPad("tp_e_center", "Return Central Pad", 19.4f, 12.0f, ARENA_CENTER + 0.62f, ARENA_CENTER - 0.26f, Color(0xFF00E676)))
+
+    portals.add(ArenaPortalGate("por_center_sw", "Swamp Bio Rift", ARENA_CENTER - 0.56f, ARENA_CENTER + 0.42f, 4.5f, 19.4f, Color(0xFFE040FB)))
+    portals.add(ArenaPortalGate("por_sw_se", "Diamond Rift Gate", 4.5f, 19.4f, 19.4f, 19.4f, Color(0xFFFF3D71)))
+    portals.add(ArenaPortalGate("por_se_nw", "Cryo Abyss Portal", 19.4f, 19.4f, 4.5f, 4.5f, Color(0xFF40C4FF)))
+    portals.add(ArenaPortalGate("por_nw_home", "Sanctum Return Portal", 4.5f, 4.5f, ARENA_CENTER - 0.56f, ARENA_CENTER + 0.42f, Color(0xFFFFD54F)))
+
+    // 8. Elevated High-Speed Zip Lines spanning courtyards & sections
+    zipLines.add(ArenaZipLine("zip_courtyard", "Central Skyline Zip Line", ARENA_CENTER - 0.85f, ARENA_CENTER + 0.18f, ARENA_CENTER + 0.95f, ARENA_CENTER - 0.55f, Color(0xFFFFD54F)))
+    zipLines.add(ArenaZipLine("zip_north_run", "North Highway Zip Line", ARENA_CENTER, ARENA_CENTER - 0.85f, 12.0f, 5.2f, Color(0xFF00E5FF)))
+    zipLines.add(ArenaZipLine("zip_west_run", "West Transit Zip Line", ARENA_CENTER - 0.90f, ARENA_CENTER, 5.4f, 12.0f, Color(0xFF00E676)))
+    zipLines.add(ArenaZipLine("zip_south_run", "South Crypt Zip Line", ARENA_CENTER, ARENA_CENTER + 0.85f, 12.0f, 18.8f, Color(0xFFFFAB40)))
+
+    // 9. Domination (A/B/C) & Hardpoint Control Zones for Multiplayer modes
+    if (modeId == "mp_domination") {
+      controlZones.add(ArenaControlZone("dom_a", "FLAG A", ARENA_CENTER - 0.85f, ARENA_CENTER - 0.45f, 0.42f, ownerTeam = 1, captureProgress = 1f))
+      controlZones.add(ArenaControlZone("dom_b", "FLAG B", ARENA_CENTER, ARENA_CENTER + 0.35f, 0.42f, ownerTeam = 0, captureProgress = 0f))
+      controlZones.add(ArenaControlZone("dom_c", "FLAG C", ARENA_CENTER + 0.90f, ARENA_CENTER - 0.45f, 0.42f, ownerTeam = -1, captureProgress = -1f))
+    } else if (modeId == "mp_hardpoint") {
+      controlZones.add(ArenaControlZone("hp_1", "HARDPOINT P1", ARENA_CENTER, ARENA_CENTER + 0.25f, 0.46f, isActiveHardpoint = true))
+      controlZones.add(ArenaControlZone("hp_2", "HARDPOINT P2", ARENA_CENTER - 0.95f, ARENA_CENTER - 0.40f, 0.46f, isActiveHardpoint = false))
+      controlZones.add(ArenaControlZone("hp_3", "HARDPOINT P3", ARENA_CENTER + 0.95f, ARENA_CENTER - 0.40f, 0.46f, isActiveHardpoint = false))
+    }
+
+    // 10. Varied Hidden Cat Easter Eggs (diverse patterns & multi-color palettes)
     val catOffsetAngle = (world.id.hashCode() and 0x7) * 0.78f
     catEasterEggs.add(
       ArenaCatEasterEgg(
         id = "cat_${world.id}_${progression.activeAreaId}",
-        x = ARENA_CENTER + cos(catOffsetAngle) * 0.65f,
-        y = ARENA_CENTER + sin(catOffsetAngle) * 0.65f,
-        name = "${world.title.substringBefore(" ")} Lucky Cat",
+        x = ARENA_CENTER + cos(catOffsetAngle) * 0.56f,
+        y = ARENA_CENTER + sin(catOffsetAngle) * 0.56f,
+        name = "${world.title.substringBefore(" ")} Calico Cat",
+        pattern = CompanionFurPattern.CALICO,
+        primaryHex = 0xFFFFD54F,
+        secondaryHex = 0xFFFF7043,
+        accentHex = 0xFF263238,
+      )
+    )
+    catEasterEggs.add(
+      ArenaCatEasterEgg(
+        id = "cat_tuxedo_${world.id}",
+        x = ARENA_CENTER - 0.78f,
+        y = ARENA_CENTER + 0.52f,
+        name = "Tuxedo Sentinel Cat",
+        pattern = CompanionFurPattern.TUXEDO,
+        primaryHex = 0xFF1A2234,
+        secondaryHex = 0xFFF8FAFC,
+        accentHex = 0xFF00E5FF,
       )
     )
     catEasterEggs.add(
@@ -1895,9 +2534,102 @@ class ArenaSimState(
         id = "cat_verdansk_outer_${world.id}",
         x = 20.1f,
         y = 5.4f,
-        name = "Golden Skyline Cat",
+        name = "Neon Tiger Cat",
+        pattern = CompanionFurPattern.STRIPED,
+        primaryHex = 0xFFFF9100,
+        secondaryHex = 0xFF1A1024,
+        accentHex = 0xFFE040FB,
       )
     )
+    catEasterEggs.add(
+      ArenaCatEasterEgg(
+        id = "cat_cyber_sw_${world.id}",
+        x = 4.3f,
+        y = 18.6f,
+        name = "Cyber-Rune Panther Cat",
+        pattern = CompanionFurPattern.CYBER_RUNE,
+        primaryHex = 0xFF162038,
+        secondaryHex = 0xFF00E676,
+        accentHex = 0xFF40C4FF,
+      )
+    )
+
+    // 11. Hidden Dog Easter Eggs (varied fur patterns & multi-color character coats)
+    dogEasterEggs.add(
+      ArenaDogEasterEgg(
+        id = "dog_courtyard_${world.id}",
+        x = ARENA_CENTER - 0.50f,
+        y = ARENA_CENTER - 0.62f,
+        name = "Riley Spotted K9",
+        pattern = CompanionFurPattern.SPOTTED,
+        primaryHex = 0xFFEFEBE9,
+        secondaryHex = 0xFF3E2723,
+        accentHex = 0xFFFFAB40,
+      )
+    )
+    dogEasterEggs.add(
+      ArenaDogEasterEgg(
+        id = "dog_east_${world.id}",
+        x = ARENA_CENTER + 0.84f,
+        y = ARENA_CENTER + 0.44f,
+        name = "Timber Tiger Hound",
+        pattern = CompanionFurPattern.STRIPED,
+        primaryHex = 0xFFD84315,
+        secondaryHex = 0xFF212121,
+        accentHex = 0xFF00E5FF,
+      )
+    )
+    dogEasterEggs.add(
+      ArenaDogEasterEgg(
+        id = "dog_north_${world.id}",
+        x = 12.2f,
+        y = 3.9f,
+        name = "Kyber Tuxedo Wolf",
+        pattern = CompanionFurPattern.TUXEDO,
+        primaryHex = 0xFF263238,
+        secondaryHex = 0xFFECEFF1,
+        accentHex = 0xFF40C4FF,
+      )
+    )
+    dogEasterEggs.add(
+      ArenaDogEasterEgg(
+        id = "dog_south_${world.id}",
+        x = 12.8f,
+        y = 19.6f,
+        name = "Runic Cerberus Pup",
+        pattern = CompanionFurPattern.CYBER_RUNE,
+        primaryHex = 0xFF311B92,
+        secondaryHex = 0xFFE040FB,
+        accentHex = 0xFFFFD54F,
+      )
+    )
+
+    // 12. Remade Easter Eggs from User Drawings (11 Sketchbook Relics distributed across courtyard & sections)
+    val eggCoords = listOf(
+      Pair(ARENA_CENTER + 0.52f, ARENA_CENTER - 0.46f), // ORIGINS_CONTINUATION_WHEEL
+      Pair(ARENA_CENTER - 0.86f, ARENA_CENTER - 0.34f), // WATER_HYDRA_TRIDENT
+      Pair(ARENA_CENTER + 0.04f, ARENA_CENTER + 0.72f), // ORIGINS_PLASMA_CANISTER
+      Pair(4.4f, 12.1f),                                // PROTOTYPE_MUTANT_STAR
+      Pair(19.4f, 12.4f),                               // ARKHAM_VAULT_CUBE
+      Pair(12.0f, 5.8f),                                // TUU_DC_SHIELD_CREST
+      Pair(12.2f, 18.6f),                               // DUP_CONDUIT_SLAB
+      Pair(ARENA_CENTER + 0.74f, ARENA_CENTER + 0.46f), // DEAD_SPACE_RIG_MARKER
+      Pair(4.2f, 4.9f),                                 // MARVEL_GAMMA_TITAN
+      Pair(19.8f, 4.8f),                                // COD_CIRCUIT_VANGUARD
+      Pair(19.8f, 19.2f),                               // MK_DUAL_BLADE_CREST
+    )
+    DrawingEasterEggKind.entries.forEachIndexed { idx, kind ->
+      val (ex, ey) = eggCoords[idx % eggCoords.size]
+      drawingEasterEggs.add(
+        ArenaDrawingEasterEgg(
+          id = "drawing_egg_${kind.name.lowercase()}",
+          x = ex,
+          y = ey,
+          kind = kind,
+          accentColor = kind.accentColor,
+        )
+      )
+    }
   }
 
   private fun spawnAreaCollectibles() {
@@ -2004,32 +2736,93 @@ class ArenaSimState(
     collectWonderPickup(kind)
   }
 
+  private fun rollDropRarity(minRank: Int = 1, maxRank: Int = 10): com.example.data.model.CharacterRarity {
+    val all = com.example.data.model.CharacterRarity.entries.sortedBy { it.rank }
+    val luckBoost = (loadout.crystalLuckPct / 25f).toInt().coerceIn(0, 3)
+    val roll = Random.nextFloat()
+    val targetRank = when {
+      roll < 0.03f -> 10
+      roll < 0.08f -> 9
+      roll < 0.15f -> 8
+      roll < 0.24f -> 7
+      roll < 0.35f -> 6
+      roll < 0.48f -> 5
+      roll < 0.62f -> 4
+      roll < 0.76f -> 3
+      roll < 0.89f -> 2
+      else -> 1
+    } + luckBoost
+    val clampedRank = targetRank.coerceIn(minRank, maxRank)
+    return all.firstOrNull { it.rank == clampedRank } ?: com.example.data.model.CharacterRarity.COMMON
+  }
+
+  fun grantUniversalEverythingReward(
+    rarity: com.example.data.model.CharacterRarity,
+    sourceLabel: String,
+    x: Float,
+    y: Float,
+  ) {
+    val rMult = rarity.statMultiplier
+    val rRank = rarity.rank.toLong()
+    val gAmt = (45L * rRank * rMult).roundToInt().toLong().coerceAtLeast(30L)
+    val dAmt = (12L * rRank * rMult).roundToInt().toLong().coerceAtLeast(8L)
+    val tAmt = (140L * rRank * rMult).roundToInt().toLong().coerceAtLeast(100L)
+    val shardAmt = (rRank * 2L).coerceAtLeast(2L)
+    val charShards = ((rRank + 1L) / 2L).coerceAtLeast(1L)
+
+    goldEarned += gAmt
+    diamondsEarned += dAmt
+    tuuCashEarned += tAmt
+    blastShardsEarned += shardAmt
+    combinedEssenceEarned += rRank * 8L
+    redEssenceEarned += rRank * 5L
+    yellowEssenceEarned += rRank * 5L
+    greenEssenceEarned += rRank * 5L
+    characterShardsCollected += charShards
+    crystalsFoundCount++
+    hudScore += rRank * 450L
+    grantSurvivalXp(rRank * 24L)
+
+    val foundOutfit = MultiverseArsenalCatalog.outfits[Random.nextInt(MultiverseArsenalCatalog.outfits.size)]
+    recruitedOutfitIdsList.add(foundOutfit.id)
+
+    val perk = MultiverseArsenalCatalog.perkDrinks[Random.nextInt(MultiverseArsenalCatalog.perkDrinks.size)]
+    val core = BlastCoreColor.entries[Random.nextInt(BlastCoreColor.entries.size)]
+    val resPair = com.example.data.model.MultiverseSystemsCatalog.environmentalResourceSpecs[
+      Random.nextInt(com.example.data.model.MultiverseSystemsCatalog.environmentalResourceSpecs.size)
+    ]
+    val sysPair = com.example.data.model.MultiverseSystemsCatalog.systemShardDomains[
+      Random.nextInt(com.example.data.model.MultiverseSystemsCatalog.systemShardDomains.size)
+    ]
+
+    val rColor = Color(rarity.colorHex)
+    collectibles.add(ArenaCollectible(x - 0.05f, y, ArenaCollectibleKind.CHARACTER_SHARD, subId = foundOutfit.id, amount = charShards, color = rColor))
+    collectibles.add(ArenaCollectible(x + 0.05f, y, ArenaCollectibleKind.PERK_DRINK, subId = perk.id, amount = 1L, color = Color(perk.colorHex)))
+    collectibles.add(ArenaCollectible(x, y + 0.05f, ArenaCollectibleKind.BLAST_CORE, subId = core.id, amount = ((rRank + 2L) / 3L).coerceAtLeast(1L), color = Color(core.colorHex)))
+    collectibles.add(ArenaCollectible(x, y - 0.05f, ArenaCollectibleKind.ENV_RESOURCE, subId = resPair.first, amount = rRank + 1L, color = rColor))
+    collectibles.add(ArenaCollectible(x + 0.06f, y - 0.04f, ArenaCollectibleKind.SYSTEM_SHARD, subId = sysPair.first, amount = rRank, color = rColor))
+
+    if (rarity.rank >= 6 && hudPackTier < PowerTier.MAX_TIER) {
+      hudPackTier++
+      maxPackTierReached = maxOf(maxPackTierReached, hudPackTier)
+    }
+    hudArmorPlates = (hudArmorPlates + 1).coerceAtMost(hudMaxArmorPlates)
+    hudShield = (hudShield + (18 * rarity.rank)).coerceAtMost(effectiveMaxShield())
+
+    spawnRandomWeaponPickup(x + 0.04f, y, fixedRarity = rarity)
+    if (rarity.rank >= 3 || Random.nextFloat() < 0.55f) {
+      spawnRandomWonderWeapon(x - 0.04f, y, fixedRarity = rarity)
+    }
+    pulseRingRadius = 0.06f
+    postCallout("[${rarity.label.uppercase()}] $sourceLabel: +$gAmt G • +$dAmt DIA • +$$tAmt • ${foundOutfit.nameWithVersion}!")
+  }
+
   fun openLootCrate(crate: ArenaLootCrate) {
     if (crate.opened) return
     crate.opened = true
     lootCratesOpenedCount++
-    val shardBonus = crate.rarity.rank.toLong()
-    blastShardsEarned += shardBonus * 2L
-    characterShardsCollected += shardBonus
-    hudScore += crate.rarity.rank * 400L
-    val foundOutfit = MultiverseArsenalCatalog.outfits[Random.nextInt(MultiverseArsenalCatalog.outfits.size)]
-    recruitedOutfitIdsList.add(foundOutfit.id)
-    collectibles.add(
-      ArenaCollectible(
-        x = crate.x,
-        y = crate.y,
-        kind = ArenaCollectibleKind.CHARACTER_SHARD,
-        subId = foundOutfit.id,
-        amount = shardBonus,
-        color = Color(crate.rarity.colorHex),
-      )
-    )
-    if ((crate.fromHazard || crate.rarity.rank >= 4) && !progression.collectionCustomMode.shouldSuppressCrateWonderDrops(progression.activeAreaId, progression.customGameMaps)) {
-      spawnRandomWonderWeapon(crate.x, crate.y)
-    }
-    spawnRandomWeaponPickup(crate.x + 0.04f, crate.y)
-    pulseRingRadius = 0.05f
-    postCallout("${crate.rarity.label.uppercase()} CRATE! +$shardBonus SHARDS (${foundOutfit.nameWithVersion})")
+    val rolledRarity = if (Random.nextFloat() < 0.35f) rollDropRarity(minRank = crate.rarity.rank) else crate.rarity
+    grantUniversalEverythingReward(rolledRarity, "CRATE", crate.x, crate.y)
   }
 
   fun discoverCat(cat: ArenaCatEasterEgg) {
@@ -2037,48 +2830,154 @@ class ArenaSimState(
     cat.found = true
     catsFoundCount++
     lootCratesOpenedCount++
-    hudScore += 2500L
-    blastShardsEarned += 15L
-    characterShardsCollected += 3L
-    val foundOutfit = MultiverseArsenalCatalog.outfits.firstOrNull { it.isOriginalCharacter } ?: MultiverseArsenalCatalog.outfits.first()
-    recruitedOutfitIdsList.add(foundOutfit.id)
-    collectibles.add(ArenaCollectible(cat.x, cat.y, ArenaCollectibleKind.CAT_EASTER_EGG, subId = cat.id, amount = 1L))
-    spawnRandomWonderWeapon(cat.x + 0.04f, cat.y)
-    pulseRingRadius = 0.06f
-    postCallout("CAT EASTER EGG FOUND (${cat.name})! GOLDEN LOOT CRATE + WONDER DROP!")
+    val rarity = rollDropRarity(minRank = 5)
+    collectibles.add(ArenaCollectible(cat.x, cat.y, ArenaCollectibleKind.CAT_EASTER_EGG, subId = cat.id, amount = 1L, color = Color(cat.accentHex)))
+    grantUniversalEverythingReward(rarity, "CAT (${cat.name})", cat.x, cat.y)
+  }
+
+  fun discoverDog(dog: ArenaDogEasterEgg) {
+    if (dog.found) return
+    dog.found = true
+    dogsFoundCount++
+    hudDogsFoundCount = dogsFoundCount
+    catsFoundCount++
+    lootCratesOpenedCount++
+    val rarity = rollDropRarity(minRank = 5)
+    collectibles.add(ArenaCollectible(dog.x, dog.y, ArenaCollectibleKind.DOG_EASTER_EGG, subId = dog.id, amount = 1L, color = Color(dog.accentHex)))
+    grantUniversalEverythingReward(rarity, "K9 DOG (${dog.name})", dog.x, dog.y)
+  }
+
+  fun discoverDrawingEasterEgg(egg: ArenaDrawingEasterEgg) {
+    if (egg.found) return
+    egg.found = true
+    drawingEggsFoundCount++
+    hudDrawingEggsFoundCount = drawingEggsFoundCount
+    lootCratesOpenedCount++
+    val rarity = rollDropRarity(minRank = 6)
+    collectibles.add(ArenaCollectible(egg.x, egg.y, ArenaCollectibleKind.DRAWING_EASTER_EGG, subId = egg.kind.name, amount = 1L, color = egg.accentColor))
+    grantUniversalEverythingReward(rarity, egg.kind.displayName.uppercase(), egg.x, egg.y)
+  }
+
+  private fun activateMysteryBox(st: ArenaWorldStation) {
+    if (st.cooldownTicks > 0f) {
+      postCallout("MYSTERY BOX RECHARGING (${(st.cooldownTicks / 60f).toInt() + 1}s)")
+      return
+    }
+    st.cooldownTicks = 210f
+    val rarity = rollDropRarity(minRank = 3)
+    grantUniversalEverythingReward(rarity, "MYSTERY BOX", st.x, st.y + 0.08f)
+  }
+
+  private fun completeBuildingBreach(b: ArenaBuilding) {
+    if (b.explored) return
+    b.explored = true
+    b.breachProgress = 1f
+    buildingsExploredCount++
+    val rarity = rollDropRarity(minRank = 4)
+    grantUniversalEverythingReward(rarity, "BREACHED ${b.name.uppercase()}", b.x + b.width * 0.5f, b.y + b.height * 0.5f)
+  }
+
+  private fun triggerPadTransfer(x: Float, y: Float, destX: Float, destY: Float, label: String, accent: Color) {
+    teleportCooldownTicks = 90f
+    playerX = destX.coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f)
+    playerY = destY.coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f)
+    playerVelX = 0f
+    playerVelY = 0f
+    camX = playerX - 0.5f
+    camY = playerY - 0.5f
+    dashInvulnTicks = maxOf(dashInvulnTicks, 36f)
+    addArcIfAllowed(x, y, playerX, playerY, accent, 24f)
+    pulseRingRadius = 0.07f
+    val r = rollDropRarity(minRank = 3)
+    spawnRandomWeaponPickup(playerX + 0.08f, playerY, fixedRarity = r)
+    postCallout("$label! TELEPORTED TO NEW SECTOR + [${r.label.uppercase()}] CACHE")
   }
 
   fun interactNearestWorldObject(): Boolean {
     if (hudRunEnded) return false
-    for (ci in 0 until catEasterEggs.size) {
-      val cat = catEasterEggs.getOrNull(ci) ?: continue
-      if (!cat.found) {
-        val dx = cat.x - playerX
-        val dy = cat.y - playerY
-        if (dx * dx + dy * dy <= 0.16f * 0.16f) {
-          discoverCat(cat)
+    // 1. Active Building Breach Boost (+45% manual hack/breach progress + free cache)
+    for (bi in 0 until buildings.size) {
+      val b = buildings.getOrNull(bi) ?: continue
+      if (playerX in (b.x - 0.14f)..(b.x + b.width + 0.14f) && playerY in (b.y - 0.14f)..(b.y + b.height + 0.14f)) {
+        if (!b.explored) {
+          b.breachProgress = (b.breachProgress + 0.45f).coerceAtMost(1f)
+          pulseRingRadius = 0.04f
+          if (b.breachProgress >= 1f) {
+            completeBuildingBreach(b)
+          } else {
+            val pct = (b.breachProgress * 100f).toInt()
+            postCallout("BREACHING ${b.name.uppercase()}: $pct% (KEEP CLEARING / TAP USE)")
+          }
           return true
         }
       }
     }
-    for (li in 0 until lootCrates.size) {
-      val crate = lootCrates.getOrNull(li) ?: continue
-      if (!crate.opened) {
-        val dx = crate.x - playerX
-        val dy = crate.y - playerY
-        if (dx * dx + dy * dy <= 0.16f * 0.16f) {
-          openLootCrate(crate)
+    // 2. Zip Lines
+    for (zi in 0 until zipLines.size) {
+      val z = zipLines.getOrNull(zi) ?: continue
+      val d1 = (z.x1 - playerX) * (z.x1 - playerX) + (z.y1 - playerY) * (z.y1 - playerY)
+      if (d1 <= 0.22f * 0.22f) {
+        activeZipLine = z
+        zipProgress = 0f
+        hudOnZipline = true
+        dashInvulnTicks = maxOf(dashInvulnTicks, 45f)
+        postCallout("RIDING ${z.label.uppercase()}!")
+        return true
+      }
+    }
+    // 3. Portals & Teleporters
+    if (teleportCooldownTicks <= 0f) {
+      for (pi in 0 until portals.size) {
+        val por = portals.getOrNull(pi) ?: continue
+        if ((por.x - playerX) * (por.x - playerX) + (por.y - playerY) * (por.y - playerY) <= 0.20f * 0.20f) {
+          triggerPadTransfer(por.x, por.y, por.destX, por.destY, "RIFT PORTAL: ${por.label.uppercase()}", por.accentColor)
           return true
         }
+      }
+      for (ti in 0 until teleporters.size) {
+        val tp = teleporters.getOrNull(ti) ?: continue
+        if ((tp.x - playerX) * (tp.x - playerX) + (tp.y - playerY) * (tp.y - playerY) <= 0.20f * 0.20f) {
+          triggerPadTransfer(tp.x, tp.y, tp.destX, tp.destY, "TELEPORTER: ${tp.label.uppercase()}", tp.accentColor)
+          return true
+        }
+      }
+    }
+    // 4. Cats, Dogs, Drawing Easter Eggs
+    for (ci in 0 until catEasterEggs.size) {
+      val cat = catEasterEggs.getOrNull(ci) ?: continue
+      if (!cat.found && (cat.x - playerX) * (cat.x - playerX) + (cat.y - playerY) * (cat.y - playerY) <= 0.18f * 0.18f) {
+        discoverCat(cat)
+        return true
+      }
+    }
+    for (di in 0 until dogEasterEggs.size) {
+      val dog = dogEasterEggs.getOrNull(di) ?: continue
+      if (!dog.found && (dog.x - playerX) * (dog.x - playerX) + (dog.y - playerY) * (dog.y - playerY) <= 0.18f * 0.18f) {
+        discoverDog(dog)
+        return true
+      }
+    }
+    for (ei in 0 until drawingEasterEggs.size) {
+      val egg = drawingEasterEggs.getOrNull(ei) ?: continue
+      if (!egg.found && (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.18f * 0.18f) {
+        discoverDrawingEasterEgg(egg)
+        return true
+      }
+    }
+    // 5. Crates & World Stations (including Mystery Box)
+    for (li in 0 until lootCrates.size) {
+      val crate = lootCrates.getOrNull(li) ?: continue
+      if (!crate.opened && (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.18f * 0.18f) {
+        openLootCrate(crate)
+        return true
       }
     }
     for (si in 0 until worldStations.size) {
       val st = worldStations.getOrNull(si) ?: continue
-      val dx = st.x - playerX
-      val dy = st.y - playerY
-      if (dx * dx + dy * dy <= 0.17f * 0.17f) {
+      if ((st.x - playerX) * (st.x - playerX) + (st.y - playerY) * (st.y - playerY) <= 0.19f * 0.19f) {
         when (st.kind) {
           ArenaStationKind.PACK_A_PUNCH -> upgradePackAPunch()
+          ArenaStationKind.MYSTERY_BOX -> activateMysteryBox(st)
           ArenaStationKind.PERK_MACHINE -> {
             if (st.cooldownTicks <= 0f) {
               st.cooldownTicks = 300f
@@ -2097,6 +2996,7 @@ class ArenaSimState(
               consumableCd = 0f
               lethalCd = 0f
               tacticalCd = 0f
+              hudMpOitcAmmo = maxOf(hudMpOitcAmmo, 1)
               hudShield = (hudShield + 25).coerceAtMost(loadout.maxShield)
               postCallout("AMMO CRATE OPENED! ALL ABILITIES & AMMO RESUPPLIED!")
             } else {
@@ -2109,9 +3009,7 @@ class ArenaSimState(
     }
     for (ri in 0 until restCamps.size) {
       val camp = restCamps.getOrNull(ri) ?: continue
-      val dx = camp.x - playerX
-      val dy = camp.y - playerY
-      if (dx * dx + dy * dy <= camp.radius * camp.radius) {
+      if ((camp.x - playerX) * (camp.x - playerX) + (camp.y - playerY) * (camp.y - playerY) <= camp.radius * camp.radius) {
         hudShield = (hudShield + 60).coerceAtMost(loadout.maxShield)
         stasisTicks = maxOf(stasisTicks, 150f)
         postCallout("RESTING AT ${camp.name.uppercase()}: +60 SHIELD & HORDE CALMED")
@@ -2168,12 +3066,13 @@ class ArenaSimState(
     hudBotCount = progression.lobbyConfig.activeBotCount
     bots.forEachIndexed { idx, member ->
       val angle = idx * (2f * PI.toFloat() / bots.size.coerceAtLeast(1))
-      val dist = if (member.isAlliedSquadmate) 0.16f else 0.42f
+      val isAlliedHere = if (modeId == "mp_free_for_all") false else member.isAlliedSquadmate
+      val dist = if (isAlliedHere) 0.16f else 0.42f
       arenaBots.add(
         ArenaBot(
           id = member.id,
           callsign = member.callsign,
-          isAllied = member.isAlliedSquadmate,
+          isAllied = isAlliedHere,
           archetype = member.archetype,
           color = Color(member.accentHex),
           x = playerX + cos(angle) * dist,
@@ -2315,8 +3214,8 @@ class ArenaSimState(
         chooseArchetype(world.id, w, i)
       }
       val archHpBonus = when (archetype) {
-        "mech", "dup_conduit", "ultron_sentry", "super_battle_droid" -> 2
-        "blackwatch", "necromorph", "symbiote_stalker", "blackgate_enforcer", "beskar_mandalorian", "sith_acolyte" -> 1
+        "mech", "dup_conduit", "ultron_sentry", "super_battle_droid", "zed_fleshpound", "zed_scrake" -> 2
+        "blackwatch", "necromorph", "symbiote_stalker", "blackgate_enforcer", "beskar_mandalorian", "sith_acolyte", "zed_gorefast" -> 1
         else -> 0
       }
       val rawHp = ((4 + w.toInt() * 2 + archHpBonus * 2 + if (isElite) 6 else 0) * roundHpMult * totalHpScale * playerBonusScale)
@@ -2324,7 +3223,7 @@ class ArenaSimState(
         .coerceAtLeast(4)
       val baseHp = if (lc.instagibMutator) 1 else rawHp
       val hasArmorUnit = isElite ||
-        archetype in setOf("mech", "dup_conduit", "ultron_sentry", "blackgate_enforcer", "super_battle_droid", "beskar_mandalorian") ||
+        archetype in setOf("mech", "dup_conduit", "ultron_sentry", "blackgate_enforcer", "super_battle_droid", "beskar_mandalorian", "zed_fleshpound", "zed_scrake") ||
         (w >= 3L && i % 4 == 0) ||
         cm.shouldReinforceArmor(activeArea, isElite = isElite, userCustomMaps = customMaps)
       val rawArmor = if (lc.instagibMutator || !hasArmorUnit) 0 else {
@@ -2334,8 +3233,9 @@ class ArenaSimState(
           .coerceAtLeast(1)
       }
       val baseSpd = when (archetype) {
-        "rusher", "water_hive_swarm", "rift_phantom", "symbiote_stalker", "oscorp_goblin_drone", "sith_acolyte" -> (0.0017f + w * 0.00016f).coerceAtMost(0.0038f)
-        "mech", "dup_conduit", "clockwork_automaton", "blackgate_enforcer", "super_battle_droid" -> (0.0008f + w * 0.00010f).coerceAtMost(0.0020f)
+        "rusher", "water_hive_swarm", "rift_phantom", "symbiote_stalker", "oscorp_goblin_drone", "sith_acolyte", "zed_gorefast" -> (0.0017f + w * 0.00016f).coerceAtMost(0.0038f)
+        "mech", "dup_conduit", "clockwork_automaton", "blackgate_enforcer", "super_battle_droid", "zed_scrake" -> (0.0008f + w * 0.00010f).coerceAtMost(0.0020f)
+        "zed_fleshpound" -> (0.0013f + w * 0.00014f).coerceAtMost(0.0032f)
         else -> (0.00105f + w * 0.00014f).coerceAtMost(0.0030f)
       }
       val spd = baseSpd * totalSpeedScale
@@ -2380,13 +3280,15 @@ class ArenaSimState(
     x: Float = (playerX - 0.30f + Random.nextFloat() * 0.60f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f),
     y: Float = (playerY - 0.30f + Random.nextFloat() * 0.60f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f),
     fixedKind: WonderWeaponKind? = null,
+    fixedRarity: com.example.data.model.CharacterRarity? = null,
   ): WonderWeaponKind {
     val chosen = fixedKind ?: pickWeightedWonderKind()
+    val rarity = fixedRarity ?: rollDropRarity(minRank = 2)
     if (wonderPickups.size >= 8) {
       wonderPickups.removeAt(0)
     }
-    wonderPickups.add(ArenaWonderPickup(x, y, chosen))
-    postCallout("WONDER CRATE: ${chosen.displayName.uppercase()}!")
+    wonderPickups.add(ArenaWonderPickup(x, y, chosen, rarity = rarity))
+    postCallout("[${rarity.label.uppercase()}] WONDER DROP: ${chosen.displayName.uppercase()}!")
     return chosen
   }
 
@@ -2394,18 +3296,24 @@ class ArenaSimState(
     x: Float = (playerX - 0.30f + Random.nextFloat() * 0.60f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f),
     y: Float = (playerY - 0.30f + Random.nextFloat() * 0.60f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f),
     fixedWeaponId: String? = null,
+    fixedRarity: com.example.data.model.CharacterRarity? = null,
   ): String {
     val allWpns = ProgressionCatalog.weapons
     val chosenWpn = fixedWeaponId?.let { id -> allWpns.firstOrNull { it.id == id } } ?: allWpns.randomOrNull() ?: allWpns.first()
+    val rarity = fixedRarity ?: rollDropRarity(minRank = 1)
     if (weaponPickups.size >= 8) {
       weaponPickups.removeAt(0)
     }
-    weaponPickups.add(ArenaWeaponPickup(x, y, chosenWpn.id, chosenWpn.name))
-    postCallout("WEAPON CRATE DROP: ${chosenWpn.name.uppercase()}!")
+    weaponPickups.add(ArenaWeaponPickup(x, y, chosenWpn.id, chosenWpn.name, rarity = rarity))
+    postCallout("[${rarity.label.uppercase()}] WEAPON DROP: ${chosenWpn.name.uppercase()}!")
     return chosenWpn.id
   }
 
-  fun collectWeaponPickup(weaponId: String, weaponName: String) {
+  fun collectWeaponPickup(
+    weaponId: String,
+    weaponName: String,
+    rarity: com.example.data.model.CharacterRarity = com.example.data.model.CharacterRarity.COMMON,
+  ) {
     loadout = ArenaLoadoutStats.fromArmory(
       armory = armoryItems,
       fallbackAccent = accentColor,
@@ -2415,11 +3323,16 @@ class ArenaSimState(
       activeModeId = modeId,
     )
     hudActiveWeaponName = loadout.weaponSpec.name
+    hudActiveWeaponRarity = rarity
     pulseRingRadius = 0.05f
-    postCallout("ACQUIRED WEAPON: ${weaponName.uppercase()}!")
+    postCallout("EQUIPPED [${rarity.label.uppercase()}] ${weaponName.uppercase()} (x${String.format("%.2f", rarity.statMultiplier)} DMG)!")
   }
 
   private fun pickWeightedWonderKind(): WonderWeaponKind {
+    val mapNative = WonderWeaponKind.entries.filter { isWonderBoostedForCurrentMap(it) }
+    if (mapNative.isNotEmpty() && Random.nextFloat() < 0.62f) {
+      return mapNative[Random.nextInt(mapNative.size)]
+    }
     val pass = progression.activePassVersion
     if (pass == BattlePassVersion.CHRONO_MULTIVERSE && Random.nextFloat() < 0.40f) {
       return WonderWeaponKind.CHRONO_ZAT
@@ -2433,6 +3346,32 @@ class ArenaSimState(
   fun spawnBossForWorld(w: Long) {
     val activeId = progression.activeAreaId
     val (arch, name) = when {
+      isDeadSpace3 ->
+        if (w % 2L != 0L) "boss_hivemind" to "BRETHREN CONVERGENCE MOON" else "ds_brute" to "TAU VOLANTIS FROZEN NEXUS"
+      isDeadSpace2 ->
+        if (w % 2L != 0L) "boss_hivemind" to "SPRAWL CONVERGENCE UBERMORPH" else "ds_brute" to "UNITOLOGY TORMENTOR TITAN"
+      isDeadSpace1v2 ->
+        if (w % 2L != 0L) "boss_hivemind" to "AEGIS VII HIVE MIND" else "ds_brute" to "ISHIMURA REGENERATING HUNTER"
+      isDeadSpaceMap ->
+        if (w % 2L != 0L) "boss_hivemind" to "ISHIMURA HIVE NECROMORPH" else "ds_brute" to "ENHANCED DECK BRUTE"
+      isMkOnslaughtMap ->
+        if (w % 2L != 0L) "boss_shao_kahn" to "EMPEROR SHAO KAHN" else "boss_goro" to "PRINCE GORO SHOKAN"
+       isSwPrequelsMap -> when ((w % 3L).toInt()) {
+        1 -> "boss_darth_maul" to "DARTH MAUL (NABOO DUEL)"
+        2 -> "boss_mech" to "GENERAL GRIEVOUS (UTAPAU)"
+        else -> "boss_vader" to "DARTH TYRANUS & SITH KNIGHTS"
+      }
+      isCodSeriesMap ->
+        if (w % 2L != 0L) "boss_mech" to "COD JUGGERNAUT PANZERSOLDAT" else "boss_hydra" to "AETHER VERDANSK WARDEN"
+      isH1z1Map ->
+        if (w % 2L != 0L) "boss_h1z1_jugg" to "PLEASANT VALLEY GAS JUGGERNAUT" else "boss_bane" to "KOTK CONVOY WARLORD"
+      isMarvelMap -> when ((w % 3L).toInt()) {
+        1 -> "boss_ultron" to "ULTRON PRIME ALLIANCE"
+        2 -> "boss_thanos" to "THANOS INFINITY WARLORD"
+        else -> "boss_abomination" to "ABOMINATION GAMMA TITAN"
+      }
+      isKillingFloorMap ->
+        if (w % 2L != 0L) "boss_patriarch" to "PATRIARCH KEVIN CLAMELY" else "boss_patriarch" to "HANS VOLTER BIO-WARDEN"
       activeId == "area_mended_convergence" ->
         if (w % 2L == 0L) "boss_hydra" to "MENDED CONVERGENCE LOOM" else "boss_mech" to "FRACTURE REMNANT SOVEREIGN"
       activeId == "area_hero_frontier" ->
@@ -2465,7 +3404,7 @@ class ArenaSimState(
         "gotham_arkham" -> if (w % 2L != 0L) "boss_bane" to "BANE ARKHAM TITAN" else "boss_croc" to "KILLER CROC JUGGERNAUT"
         "spiderverse_queens" -> if (w % 2L != 0L) "boss_venom" to "VENOM SYMBIOTE PRIME" else "boss_goblin" to "GREEN GOBLIN SKY-OVERLORD"
         "stark_orbital" -> "boss_mech" to "IRON MONGER APEX MECH"
-        "empire_city_infamous" -> "boss_hydra" to "KESSEL RAY-SPHERE CONDUIT"
+        "empire_city_infamous" -> "boss_hydra" to "KESSLER RAY-SPHERE CONDUIT"
         "ship_of_heroes_apotheosis" -> "boss_mech" to "APOTHEOSIS DREADNOUGHT"
         "mr_crossover_nexus" -> if (w % 2L != 0L) "boss_venom" to "OMNIVERSE SYMBIOTE TITAN" else "boss_bane" to "CROSSOVER RIFT SOVEREIGN"
         "campaign_origins" -> if (w % 2L == 0L) "boss_mech" to "CONVERGENCE LOOM TITAN" else "boss_hydra" to "RIFT SOVEREIGN PRIME"
@@ -2526,6 +3465,48 @@ class ArenaSimState(
       }
     }
     when (customAreaCategory) {
+      com.example.data.model.CustomMapGameCategory.MK_ONSLAUGHT -> return when (index % 4) {
+        0 -> "mk_tarkatan"
+        1 -> "mk_cyber_lin_kuei"
+        2 -> if (wave >= 2) "mk_shokan" else "mk_tarkatan"
+        else -> "trooper"
+      }
+      com.example.data.model.CustomMapGameCategory.STAR_WARS_PREQUELS -> return when (index % 4) {
+        0 -> "b1_battle_droid"
+        1 -> "super_battle_droid"
+        2 -> if (wave >= 2) "droideka_shield" else "b1_battle_droid"
+        else -> "sith_acolyte"
+      }
+      com.example.data.model.CustomMapGameCategory.DEAD_SPACE -> return when (index % 4) {
+        0 -> "necromorph"
+        1 -> "ds_leaper"
+        2 -> if (wave >= 2) "ds_brute" else "necromorph"
+        else -> "slasher"
+      }
+      com.example.data.model.CustomMapGameCategory.COD_SERIES -> return when (index % 4) {
+        0 -> "necromorph"
+        1 -> "blackwatch"
+        2 -> if (wave >= 2) "mech" else "trooper"
+        else -> "slasher"
+      }
+      com.example.data.model.CustomMapGameCategory.H1Z1 -> return when (index % 4) {
+        0 -> "h1z1_raider"
+        1 -> "necromorph"
+        2 -> "zed_gorefast"
+        else -> "rusher"
+      }
+      com.example.data.model.CustomMapGameCategory.MARVEL -> return when (index % 4) {
+        0 -> "hydra_trooper"
+        1 -> "ultron_sentry"
+        2 -> if (wave >= 2) "sentinel_titan" else "hydra_trooper"
+        else -> "cosmic_raider"
+      }
+      com.example.data.model.CustomMapGameCategory.KILLING_FLOOR -> return when (index % 4) {
+        0 -> "zed_cyst"
+        1 -> "zed_gorefast"
+        2 -> if (wave >= 2) "zed_scrake" else "zed_gorefast"
+        else -> if (wave >= 3 || index % 8 == 3) "zed_fleshpound" else "zed_cyst"
+      }
       com.example.data.model.CustomMapGameCategory.GTA4 -> return when (index % 4) {
         0 -> "blackgate_enforcer"
         1 -> "trooper"
@@ -2761,6 +3742,15 @@ class ArenaSimState(
 
   fun fireVolley(forceManual: Boolean = false) {
     if (hudRunEnded) return
+    if (modeId == "mp_one_in_chamber") {
+      if (hudMpOitcAmmo <= 0) {
+        if (forceManual) {
+          postCallout("OUT OF AMMO! USE MELEE OR AMMO CRATE!")
+        }
+        return
+      }
+      hudMpOitcAmmo--
+    }
     if (!touchAimActive) {
       autoAimTowardNearestIfNeeded()
     }
@@ -2770,7 +3760,7 @@ class ArenaSimState(
     val wonder = activeWonderWeapon
     val shotDmgType = activeWeaponDamageType()
     val critBoost = if (progression.levelCustom.critSurgeMutator && playerShotCounter % 3 == 0) 2f else 1f
-    val instagibBoost = if (progression.levelCustom.instagibMutator || matchRules.headshotsOnly) 3 else 1
+    val instagibBoost = if (progression.levelCustom.instagibMutator || matchRules.headshotsOnly || modeId == "mp_one_in_chamber") 4 else 1
 
     if (wonder != null) {
       val wonderCol = selectedElementOverride?.color ?: Color(wonder.accentHex)
@@ -2778,7 +3768,11 @@ class ArenaSimState(
       val wonderStarMult = StarRankMeta.forStars(progression.wonderStar(wonder.id)).multiplier
       val purpleBonus = 1f + (progression.blastCoreLevel(BlastCoreColor.PURPLE) * 0.10f)
       val coreDmgMult = if (progression.wonderCustom.coreId == "core_pap_mk2") 1.50f else if (progression.wonderCustom.coreId == "core_stargate_naquadah") 1.30f else 1.0f
-      val wonderDmg = (((wonder.baseDamage + packLevel * 2) * coreDmgMult * wonderTierMult * wonderStarMult * purpleBonus * critBoost * loadout.critDamageGearBonus * instagibBoost)).roundToInt().coerceAtLeast(1)
+      val wonderRarityMult = hudActiveWonderRarity.statMultiplier
+      val isMapBoosted = isWonderBoostedForCurrentMap(wonder)
+      val mapAffinityDmgMult = if (isMapBoosted) 1.65f else 1.0f
+      val mapExtraPierce = if (isMapBoosted) 2 else 0
+      val wonderDmg = (((wonder.baseDamage + packLevel * 2) * coreDmgMult * wonderTierMult * wonderStarMult * wonderRarityMult * mapAffinityDmgMult * purpleBonus * critBoost * loadout.critDamageGearBonus * instagibBoost)).roundToInt().coerceAtLeast(1)
 
       if (progression.wonderCustom.amplifierId == "amp_superman_fortress") {
         hudShield = (hudShield + 2).coerceAtMost(loadout.maxShield)
@@ -2794,7 +3788,7 @@ class ArenaSimState(
               vy = sin(fa) * 0.026f,
               life = 60f,
               isSupercharged = true,
-              pierceLeft = 2,
+              pierceLeft = 2 + mapExtraPierce,
               damage = wonderDmg,
               color = wonderCol,
               damageType = shotDmgType,
@@ -2803,7 +3797,7 @@ class ArenaSimState(
         }
       }
       when (wonder) {
-        WonderWeaponKind.STARBLADE_BOOMERANG -> {
+        WonderWeaponKind.STARBLADE_BOOMERANG, WonderWeaponKind.SWORD_KYBER_DUAL -> {
           for (i in 0 until 6) {
             val a = baseAngle + i * (2f * PI.toFloat() / 6f)
             addBoltIfAllowed(
@@ -2814,8 +3808,66 @@ class ArenaSimState(
                 vy = sin(a) * 0.025f,
                 life = 56f,
                 isSupercharged = true,
-                pierceLeft = 3,
+                pierceLeft = 3 + mapExtraPierce,
                 damage = wonderDmg,
+                color = wonderCol,
+                damageType = shotDmgType,
+              )
+            )
+          }
+        }
+        WonderWeaponKind.SWORD_APOTHICON, WonderWeaponKind.SWORD_KEEPER, WonderWeaponKind.SWORD_CRUCIBLE_BLADE, WonderWeaponKind.SWORD_FULGOR_RUNIC -> {
+          for (offset in listOf(-0.34f, -0.17f, 0f, 0.17f, 0.34f)) {
+            val a = baseAngle + offset
+            addBoltIfAllowed(
+              ArenaBolt(
+                x = playerX,
+                y = playerY,
+                vx = cos(a) * 0.027f,
+                vy = sin(a) * 0.027f,
+                life = 38f,
+                isSupercharged = true,
+                pierceLeft = 6 + mapExtraPierce,
+                damage = wonderDmg + 1,
+                color = wonderCol,
+                damageType = shotDmgType,
+              )
+            )
+          }
+        }
+        WonderWeaponKind.BOW_WRATH_ANCIENTS, WonderWeaponKind.BOW_STORM_KREEMAHM, WonderWeaponKind.BOW_FIRE_RUNE, WonderWeaponKind.BOW_VOID_DEMON, WonderWeaponKind.BOW_WOLF_KINGS -> {
+          val bowSpread = if (wonder == WonderWeaponKind.BOW_WRATH_ANCIENTS) listOf(0f) else listOf(-0.10f, 0f, 0.10f)
+          for (offset in bowSpread) {
+            val a = baseAngle + offset
+            addBoltIfAllowed(
+              ArenaBolt(
+                x = playerX,
+                y = playerY,
+                vx = cos(a) * 0.036f,
+                vy = sin(a) * 0.036f,
+                life = 76f,
+                isSupercharged = true,
+                pierceLeft = 4 + mapExtraPierce,
+                damage = wonderDmg + 1,
+                color = wonderCol,
+                damageType = shotDmgType,
+              )
+            )
+          }
+        }
+        WonderWeaponKind.STAFF_PAST_ICE, WonderWeaponKind.STAFF_PAST_FIRE, WonderWeaponKind.STAFF_PAST_WIND, WonderWeaponKind.STAFF_PAST_LIGHTNING, WonderWeaponKind.STAFF_PAST_SAND, WonderWeaponKind.STAFF_PAST_VOID -> {
+          for (offset in listOf(-0.18f, 0f, 0.18f)) {
+            val a = baseAngle + offset
+            addBoltIfAllowed(
+              ArenaBolt(
+                x = playerX,
+                y = playerY,
+                vx = cos(a) * 0.028f,
+                vy = sin(a) * 0.028f,
+                life = 72f,
+                isSupercharged = true,
+                pierceLeft = 5 + mapExtraPierce,
+                damage = wonderDmg + 2,
                 color = wonderCol,
                 damageType = shotDmgType,
               )
@@ -2833,7 +3885,7 @@ class ArenaSimState(
                 vy = sin(a) * 0.027f,
                 life = 64f,
                 isSupercharged = true,
-                pierceLeft = 2,
+                pierceLeft = 2 + mapExtraPierce,
                 damage = wonderDmg,
                 color = wonderCol,
                 damageType = shotDmgType,
@@ -2850,7 +3902,7 @@ class ArenaSimState(
               vy = sin(baseAngle) * 0.018f,
               life = 72f,
               isSupercharged = true,
-              pierceLeft = 5,
+              pierceLeft = 5 + mapExtraPierce,
               damage = wonderDmg + 2,
               color = wonderCol,
               damageType = shotDmgType,
@@ -2873,6 +3925,82 @@ class ArenaSimState(
             )
           )
         }
+        WonderWeaponKind.KF_MICROWAVE_RAIL, WonderWeaponKind.DS_PLASMA_CUTTER -> {
+          for (offset in listOf(-0.15f, 0f, 0.15f)) {
+            val a = baseAngle + offset
+            addBoltIfAllowed(
+              ArenaBolt(
+                x = playerX,
+                y = playerY,
+                vx = cos(a) * 0.032f,
+                vy = sin(a) * 0.032f,
+                life = 68f,
+                isSupercharged = true,
+                pierceLeft = 6 + mapExtraPierce,
+                damage = wonderDmg + 2,
+                color = wonderCol,
+                damageType = shotDmgType,
+              )
+            )
+          }
+        }
+        WonderWeaponKind.MK_SPEAR_KRAKEN, WonderWeaponKind.H1Z1_AIRDROP_STRIKER -> {
+          for (offset in listOf(-0.18f, 0f, 0.18f)) {
+            val a = baseAngle + offset
+            addBoltIfAllowed(
+              ArenaBolt(
+                x = playerX,
+                y = playerY,
+                vx = cos(a) * 0.030f,
+                vy = sin(a) * 0.030f,
+                life = 64f,
+                isSupercharged = true,
+                pierceLeft = 4 + mapExtraPierce,
+                damage = wonderDmg + 1,
+                color = wonderCol,
+                damageType = shotDmgType,
+              )
+            )
+          }
+        }
+        WonderWeaponKind.SW_MAUL_DUAL_SABER, WonderWeaponKind.MARVEL_ADAMANTIUM_CLAWS -> {
+          for (offset in listOf(-0.34f, -0.17f, 0f, 0.17f, 0.34f)) {
+            val a = baseAngle + offset
+            addBoltIfAllowed(
+              ArenaBolt(
+                x = playerX,
+                y = playerY,
+                vx = cos(a) * 0.029f,
+                vy = sin(a) * 0.029f,
+                life = 46f,
+                isSupercharged = true,
+                pierceLeft = 6 + mapExtraPierce,
+                damage = wonderDmg + 2,
+                color = wonderCol,
+                damageType = shotDmgType,
+              )
+            )
+          }
+        }
+        WonderWeaponKind.MARVEL_MJOLNIR_SHIELD -> {
+          for (i in 0 until 4) {
+            val a = baseAngle + i * (2f * PI.toFloat() / 4f)
+            addBoltIfAllowed(
+              ArenaBolt(
+                x = playerX,
+                y = playerY,
+                vx = cos(a) * 0.027f,
+                vy = sin(a) * 0.027f,
+                life = 60f,
+                isSupercharged = true,
+                pierceLeft = 5 + mapExtraPierce,
+                damage = wonderDmg + 2,
+                color = wonderCol,
+                damageType = shotDmgType,
+              )
+            )
+          }
+        }
         WonderWeaponKind.LIBERTY_WUNDERWAFFE, WonderWeaponKind.CHRONO_ZAT -> {
           addBoltIfAllowed(
             ArenaBolt(
@@ -2882,7 +4010,7 @@ class ArenaSimState(
               vy = sin(baseAngle) * 0.028f,
               life = 58f,
               isSupercharged = true,
-              pierceLeft = 1,
+              pierceLeft = 1 + mapExtraPierce,
               damage = wonderDmg,
               color = wonderCol,
               damageType = shotDmgType,
@@ -2900,7 +4028,7 @@ class ArenaSimState(
                 vy = sin(a) * 0.029f,
                 life = 62f,
                 isSupercharged = true,
-                pierceLeft = 3,
+                pierceLeft = 3 + mapExtraPierce,
                 damage = wonderDmg,
                 color = wonderCol,
                 damageType = shotDmgType,
@@ -2919,7 +4047,7 @@ class ArenaSimState(
                 vy = sin(a) * 0.031f,
                 life = 52f,
                 isSupercharged = true,
-                pierceLeft = 4,
+                pierceLeft = 4 + mapExtraPierce,
                 damage = wonderDmg,
                 color = wonderCol,
                 damageType = shotDmgType,
@@ -2936,7 +4064,7 @@ class ArenaSimState(
               vy = sin(baseAngle) * 0.022f,
               life = 74f,
               isSupercharged = true,
-              pierceLeft = 6,
+              pierceLeft = 6 + mapExtraPierce,
               damage = wonderDmg + 2,
               color = wonderCol,
               damageType = shotDmgType,
@@ -2952,7 +4080,7 @@ class ArenaSimState(
               vy = sin(baseAngle) * 0.026f,
               life = 64f,
               isSupercharged = true,
-              pierceLeft = 3,
+              pierceLeft = 3 + mapExtraPierce,
               damage = wonderDmg,
               color = wonderCol,
               damageType = shotDmgType,
@@ -2961,7 +4089,7 @@ class ArenaSimState(
         }
       }
       if (forceManual) {
-        fireAutoTicker = loadout.fireCadenceTicks * 0.55f
+        fireAutoTicker = loadout.fireCadenceTicks * (if (isMapBoosted) 0.42f else 0.55f)
       }
       return
     }
@@ -2970,7 +4098,8 @@ class ArenaSimState(
     val spread = (if (shots > 4) 0.12f else 0.16f) * (if (hudCrouching) 0.55f else 1.0f)
     val packDamageMult = packDamageMultiplier(packLevel) + (progression.blastCoreLevel(BlastCoreColor.RED) - 1)
     val baseDmg = ((packLevel + loadout.weaponBonusDamage) * packDamageMult + if (overdriveTicks > 0f) 2 else 0)
-    val dmg = (baseDmg * critBoost * loadout.critDamageGearBonus * instagibBoost).roundToInt().coerceAtLeast(1)
+    val weaponRarityMult = hudActiveWeaponRarity.statMultiplier
+    val dmg = if (modeId == "mp_one_in_chamber") 9999 else (baseDmg * weaponRarityMult * critBoost * loadout.critDamageGearBonus * instagibBoost).roundToInt().coerceAtLeast(1)
     val pierce = (packLevel - 1 + loadout.weaponExtraPierce).coerceAtLeast(0)
     val weaponDefaultColor = when (loadout.weaponSpec.id) {
       "wpn_pulse_carbine" -> Color(0xFF00E5FF)
@@ -2983,6 +4112,11 @@ class ArenaSimState(
       "wpn_stargate_staff" -> Color(0xFFFFD54F)
       "wpn_olympian_spear" -> Color(0xFFFF6D00)
       "wpn_ship_phaser" -> Color(0xFFE040FB)
+      "wpn_ds_plasma_cutter" -> Color(0xFF00E5FF)
+      "wpn_sw_dc15" -> Color(0xFF40C4FF)
+      "wpn_mk_kunai" -> Color(0xFFFFD54F)
+      "wpn_h1z1_ar15" -> Color(0xFF76FF03)
+      "wpn_marvel_striker" -> Color(0xFF00E676)
       else -> loadout.tracerColor
     }
     val elemOverrideColor = selectedElementOverride?.color
@@ -3587,10 +4721,9 @@ class ArenaSimState(
       hudArmorPlates = (hudArmorPlates + 1).coerceAtMost(hudMaxArmorPlates)
       hudShield = (hudShield + 28).coerceAtMost(effectiveMaxShield())
       hudPendingDraftCount++
-      if (hudPendingDraftChoices.isEmpty()) {
-        rollInGameUpgradeDraft()
-      }
-      postCallout("SURVIVAL LV.$hudMatchLevel! DRAFT READY & +1 ARMOR PLATE")
+      rollInGameUpgradeDraft()
+      hudShowXpSelectionMenu = true
+      postCallout("SURVIVAL LV.$hudMatchLevel! XP UPGRADE SELECTION READY & +1 ARMOR PLATE")
     }
   }
 
@@ -3604,9 +4737,44 @@ class ArenaSimState(
     hudPendingDraftChoices = pool.shuffled().take(3)
   }
 
-  fun selectInGameUpgrade(upgradeId: String) {
-    val spec = InGameUpgradeCatalog.byId(upgradeId) ?: return
-    val nextRank = ((inGameUpgradeRanks[upgradeId] ?: 0) + 1).coerceAtMost(spec.maxStacks)
+  fun openInGameXpMenu() {
+    if (hudPendingDraftChoices.isEmpty()) {
+      rollInGameUpgradeDraft()
+    }
+    hudShowXpSelectionMenu = true
+  }
+
+  fun rerollInGameUpgradeDraft(costScore: Long = 0L): Boolean {
+    if (costScore > 0L) {
+      if (hudScore < costScore) {
+        postCallout("NEED $costScore SCORE TO REROLL UPGRADES")
+        return false
+      }
+      hudScore -= costScore
+    }
+    rollInGameUpgradeDraft()
+    postCallout("XP UPGRADES REROLLED!")
+    return true
+  }
+
+  fun selectInGameUpgrade(upgradeId: String): Boolean {
+    val spec = InGameUpgradeCatalog.byId(upgradeId) ?: return false
+    val curRank = inGameUpgradeRanks[upgradeId] ?: 0
+    if (curRank >= spec.maxStacks) {
+      postCallout("${spec.title.uppercase()} IS ALREADY MAX RANK (${spec.maxStacks})!")
+      return false
+    }
+    if (hudPendingDraftCount <= 0) {
+      val directCost = 200L + (curRank * 50L)
+      if (hudScore < directCost) {
+        postCallout("NEED $directCost SCORE (OR 1 LEVEL-UP PICK) FOR ${spec.title.uppercase()}")
+        return false
+      }
+      hudScore -= directCost
+    } else {
+      hudPendingDraftCount = (hudPendingDraftCount - 1).coerceAtLeast(0)
+    }
+    val nextRank = curRank + 1
     inGameUpgradeRanks[upgradeId] = nextRank
     when (upgradeId) {
       "upg_orbital_blades" -> {
@@ -3703,13 +4871,14 @@ class ArenaSimState(
         inGameCataclysmLevel = (inGameCataclysmLevel + 1).coerceAtMost(5)
       }
     }
-    hudPendingDraftCount = (hudPendingDraftCount - 1).coerceAtLeast(0)
     if (hudPendingDraftCount > 0) {
       rollInGameUpgradeDraft()
     } else {
-      hudPendingDraftChoices = emptyList()
+      rollInGameUpgradeDraft()
+      hudShowXpSelectionMenu = false
     }
     postCallout("UPGRADE EQUIPPED: ${spec.title.uppercase()} (LV.$nextRank)")
+    return true
   }
 
   fun buyFieldUpgrade(kind: String): Boolean {
@@ -3959,7 +5128,16 @@ class ArenaSimState(
       }
     }
     if (hudShield <= 0) {
-      hudRunEnded = true
+      if (modeId == "mp_one_in_chamber" && hudMpLivesLeft > 1) {
+        hudMpLivesLeft--
+        hudShield = effectiveMaxShield()
+        hudMpOitcAmmo = 1
+        dashInvulnTicks = 90f
+        pulseRingRadius = 0.06f
+        postCallout("RESPAWNED ($hudMpLivesLeft LIVES LEFT) • +1 CHAMBER BULLET!")
+      } else {
+        hudRunEnded = true
+      }
     }
     return true
   }
@@ -4193,16 +5371,74 @@ class ArenaSimState(
     val doaScaledBase = ((base + hardcoreBonus) * hudDoaMultiplier).roundToInt().toLong()
     val scaledReward = ((doaScaledBase * effectiveMult) * gameplayRewardMultiplier).roundToInt().toLong().coerceAtLeast(1L)
     hudScore += scaledReward
+    if (isKillingFloorMap && (h.isBoss || h.archetype == "zed_fleshpound" || h.archetype == "zed_scrake" || (hudElims % 12L == 0L))) {
+      stasisTicks = maxOf(stasisTicks, 70f)
+      val dosh = if (h.isBoss) 350L else 85L
+      tuuCashEarned += dosh
+      postCallout("ZED TIME! SLOW-MO SURGE (+${dosh} DOSH)")
+    }
 
-    if (modeId == "multiplayer") {
-      if (hudElims > 0L && hudElims % 7L == 0L) {
-        overdriveTicks = 240f
-        postCallout("STREAK OVERDRIVE ($hudElims ELIMS)!")
+    when (modeId) {
+      "multiplayer" -> {
+        if (hudElims > 0L && hudElims % 7L == 0L) {
+          overdriveTicks = 240f
+          postCallout("STREAK OVERDRIVE ($hudElims ELIMS)!")
+        }
+        if (hudElims >= 25L && !hudExtractedSuccess) {
+          hudExtractedSuccess = true
+          hudRunEnded = true
+          return
+        }
       }
-      if (hudElims >= 25L && !hudExtractedSuccess) {
-        hudExtractedSuccess = true
-        hudRunEnded = true
-        return
+      "mp_tdm" -> {
+        hudMpScoreAlly++
+        if (hudMpScoreAlly >= hudMpTargetScore && !hudExtractedSuccess) {
+          hudExtractedSuccess = true
+          hudRunEnded = true
+          postCallout("TEAM DEATHMATCH VICTORY! ($hudMpScoreAlly - $hudMpScoreEnemy)")
+          return
+        }
+      }
+      "mp_kill_confirmed" -> {
+        collectibles.add(ArenaCollectible(h.x, h.y, ArenaCollectibleKind.DOG_TAG_ENEMY, subId = h.archetype, amount = 1L, life = 1200f))
+      }
+      "mp_free_for_all" -> {
+        hudMpScoreAlly++
+        if (hudMpScoreAlly >= hudMpTargetScore && !hudExtractedSuccess) {
+          hudExtractedSuccess = true
+          hudRunEnded = true
+          postCallout("FREE FOR ALL CHAMPION! ($hudMpTargetScore KILLS)")
+          return
+        }
+      }
+      "mp_one_in_chamber" -> {
+        hudMpOitcAmmo++
+        hudMpScoreAlly++
+        postCallout("CHAMBER KILL! +1 GOLDEN BULLET (AMMO: $hudMpOitcAmmo)")
+        if (hudMpScoreAlly >= hudMpTargetScore && !hudExtractedSuccess) {
+          hudExtractedSuccess = true
+          hudRunEnded = true
+          return
+        }
+      }
+      "mp_attack_undead" -> {
+        hudMpScoreAlly++
+        grantSurvivalXp(25L)
+      }
+      "mp_gun_game" -> {
+        hudMpGunGameTier++
+        hudMpScoreAlly = hudMpGunGameTier - 1
+        if (hudMpGunGameTier > 10 && !hudExtractedSuccess) {
+          hudExtractedSuccess = true
+          hudRunEnded = true
+          postCallout("GUN GAME MASTER! ALL 10 TIERS CLEARED!")
+          return
+        }
+        val gunList = ProgressionCatalog.weapons
+        val nextWpn = gunList[(hudMpGunGameTier - 1) % gunList.size]
+        val nextRarity = com.example.data.model.CharacterRarity.entries[(hudMpGunGameTier - 1).coerceIn(0, com.example.data.model.CharacterRarity.entries.size - 1)]
+        collectWeaponPickup(nextWpn.id, nextWpn.name, nextRarity)
+        postCallout("GUN GAME PROMOTED TIER $hudMpGunGameTier/10: ${nextWpn.name.uppercase()}!")
       }
     }
 
@@ -4292,7 +5528,34 @@ class ArenaSimState(
       }
       ArenaCollectibleKind.CAT_EASTER_EGG -> {
         hudScore += 2500L
-        postCallout("EASTER EGG FOUND: GOLDEN CAT LOOT CRATE UNLOCKED!")
+        postCallout("EASTER EGG FOUND: COMPANION CAT CACHE UNLOCKED!")
+      }
+      ArenaCollectibleKind.DOG_EASTER_EGG -> {
+        hudScore += 2800L
+        postCallout("EASTER EGG FOUND: COMPANION K9 CACHE UNLOCKED!")
+      }
+      ArenaCollectibleKind.DRAWING_EASTER_EGG -> {
+        hudScore += 3500L
+        postCallout("RELIC SKETCHBOOK EASTER EGG: ${c.subId.replace('_', ' ')}!")
+      }
+      ArenaCollectibleKind.DOG_TAG_ENEMY -> {
+        hudMpScoreAlly++
+        hudScore += 150L
+        if (hudMpScoreAlly >= hudMpTargetScore && modeId == "mp_kill_confirmed" && !hudExtractedSuccess) {
+          hudExtractedSuccess = true
+          hudRunEnded = true
+          postCallout("KILL CONFIRMED VICTORY! ($hudMpScoreAlly/$hudMpTargetScore TAGS)")
+        } else {
+          postCallout("KILL CONFIRMED! TAG SECURED ($hudMpScoreAlly/$hudMpTargetScore)")
+        }
+      }
+      ArenaCollectibleKind.DOG_TAG_ALLY -> {
+        hudScore += 100L
+        postCallout("KILL DENIED! ALLIED TAG RECOVERED (+100)")
+      }
+      ArenaCollectibleKind.UNIVERSAL_RARITY_CACHE -> {
+        val rarity = com.example.data.model.CharacterRarity.entries.firstOrNull { it.name == c.subId } ?: rollDropRarity(minRank = 2)
+        grantUniversalEverythingReward(rarity, "UNIVERSAL CACHE", playerX, playerY)
       }
       ArenaCollectibleKind.CHARACTER_SHARD -> {
         val addShards = c.amount.coerceAtLeast(1L)
@@ -4365,18 +5628,26 @@ class ArenaSimState(
     }
   }
 
-  fun collectWonderPickup(kind: WonderWeaponKind) {
-    val durMult = (if (progression.activePassVersion == BattlePassVersion.CHRONO_MULTIVERSE) 1.30f else 1.0f) * loadout.wonderDurSkillMult
+  fun collectWonderPickup(
+    kind: WonderWeaponKind,
+    rarity: com.example.data.model.CharacterRarity = com.example.data.model.CharacterRarity.RARE,
+  ) {
+    val mapBoosted = isWonderBoostedForCurrentMap(kind)
+    val mapDurMult = if (mapBoosted) 1.45f else 1.0f
+    val durMult = (if (progression.activePassVersion == BattlePassVersion.CHRONO_MULTIVERSE) 1.30f else 1.0f) * loadout.wonderDurSkillMult * mapDurMult
     activeWonderWeapon = kind
-    wonderWeaponTicks = kind.durationTicks * durMult
+    wonderWeaponTicks = kind.durationTicks * durMult * (1f + (rarity.rank - 1) * 0.05f)
     if (progression.wonderCustom.amplifierId == "amp_prototype_tendril_harness") {
       hudShield = effectiveMaxShield()
     }
     hudActiveWonder = kind
+    hudWonderMapBoosted = mapBoosted
+    hudActiveWonderRarity = rarity
     hudWonderSecLeft = (wonderWeaponTicks / 60f).roundToInt()
     hudWonderPickedCount++
     pulseRingRadius = 0.05f
-    postCallout("EQUIPPED ${kind.displayName.uppercase()} (T${progression.wonderTier(kind.id)})!")
+    val boostNote = if (mapBoosted) " • MAP BOOST x1.65 DMG!" else ""
+    postCallout("EQUIPPED [${rarity.label.uppercase()}] ${kind.displayName.uppercase()} (x${String.format("%.2f", rarity.statMultiplier)})$boostNote")
   }
 
   private fun applyDrop(drop: ArenaDrop) {
@@ -4900,73 +6171,104 @@ class ArenaSimState(
       }
     }
 
-    // CoD Tactical Sprint / Cover Crouch + Crisp Arcade Movement
-    val joyMagSq = joyDx * joyDx + joyDy * joyDy
-    val sprintingNow = !hudCrouching && joyMagSq > 0.62f
-    if (hudSprinting != sprintingNow) hudSprinting = sprintingNow
-    val stanceSpeedFactor = when {
-      hudCrouching -> 0.72f
-      sprintingNow -> 1.28f
-      else -> 1.0f
-    }
-    val cryoMoveFactor = (if (activeHaz?.kind == ArenaHazardKind.ICE || playerCryoSlowTicks > 0f) 0.76f else 1.0f)
-    val maxSpd = 0.0066f * loadout.moveBoost * inGameMoveMult * stanceSpeedFactor * cryoMoveFactor * liveSettings.moveSensitivity.coerceIn(0.6f, 1.6f)
-    if (moving) {
-      val len = sqrt(joyMagSq).coerceAtLeast(0.001f)
-      val nx = joyDx / len
-      val ny = joyDy / len
-      if (!touchAimActive) {
-        aimX = nx
-        aimY = ny
+    if (teleportCooldownTicks > 0f) teleportCooldownTicks = (teleportCooldownTicks - dt).coerceAtLeast(0f)
+
+    // Zip Line Active Traversal
+    val activeZip = activeZipLine
+    if (activeZip != null) {
+      zipProgress = (zipProgress + 0.018f * dt).coerceAtMost(1f)
+      playerX = activeZip.x1 + (activeZip.x2 - activeZip.x1) * zipProgress
+      playerY = activeZip.y1 + (activeZip.y2 - activeZip.y1) * zipProgress
+      dashInvulnTicks = maxOf(dashInvulnTicks, 12f)
+      camX = playerX - 0.5f
+      camY = playerY - 0.5f
+      if (zipProgress >= 1f) {
+        activeZipLine = null
+        hudOnZipline = false
+        postCallout("ZIPLINE LANDING! +100 TRAVERSAL XP")
+        grantSurvivalXp(10L)
       }
-      val targetVx = nx * maxSpd * len.coerceAtMost(1f)
-      val targetVy = ny * maxSpd * len.coerceAtMost(1f)
-      val accelLerp = (1f - kotlin.math.exp(-0.55f * dt)).coerceIn(0.25f, 0.85f)
-      playerVelX += (targetVx - playerVelX) * accelLerp
-      playerVelY += (targetVy - playerVelY) * accelLerp
     } else {
-      val stopDamp = (1f - 0.36f * dt).coerceIn(0.15f, 0.92f)
-      playerVelX *= stopDamp
-      playerVelY *= stopDamp
-      if (kotlin.math.abs(playerVelX) < 0.00005f) playerVelX = 0f
-      if (kotlin.math.abs(playerVelY) < 0.00005f) playerVelY = 0f
-    }
-
-    // Integrate X then Y with Fortified Outer Borders & Internal Section Border Walls (passable via Checkpoint Gateways)
-    val prevX = playerX
-    val prevY = playerY
-    val stepX = (playerVelX + dashVelX) * dt
-    val stepY = (playerVelY + dashVelY) * dt
-    val wallPad = 0.18f
-    var nextX = (prevX + stepX).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
-    var hitBorderWall = (prevX + stepX) != nextX
-    for (wallX in floatArrayOf(8.0f, 16.0f)) {
-      if (((prevX < wallX && nextX >= wallX - 0.08f) || (prevX > wallX && nextX <= wallX + 0.08f)) && !isOpenGateway(prevY)) {
-        nextX = if (prevX < wallX) wallX - 0.09f else wallX + 0.09f
-        hitBorderWall = true
+      // Water Zone wading slow/cooling check
+      val inWaterNow = waterZones.any { wz ->
+        val dx = (playerX - wz.x) / wz.rx.coerceAtLeast(0.1f)
+        val dy = (playerY - wz.y) / wz.ry.coerceAtLeast(0.1f)
+        dx * dx + dy * dy <= 1.0f
       }
-    }
-    playerX = nextX
-
-    var nextY = (prevY + stepY).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
-    if ((prevY + stepY) != nextY) hitBorderWall = true
-    for (wallY in floatArrayOf(8.0f, 16.0f)) {
-      if (((prevY < wallY && nextY >= wallY - 0.08f) || (prevY > wallY && nextY <= wallY + 0.08f)) && !isOpenGateway(playerX)) {
-        nextY = if (prevY < wallY) wallY - 0.09f else wallY + 0.09f
-        hitBorderWall = true
+      if (hudInWater != inWaterNow) hudInWater = inWaterNow
+      if (inWaterNow && playerBurnTicks > 0f) {
+        playerBurnTicks = 0f
       }
-    }
-    playerY = nextY
-    if (hitBorderWall && (elapsedTicks - lastBorderWarnTick) > 220L) {
-      lastBorderWarnTick = elapsedTicks
-      postCallout("SECTION BORDER WALL • PASS VIA CHECKPOINT GATEWAY")
-    }
 
-    val dashDamp = (1f - 0.24f * dt).coerceIn(0.30f, 0.90f)
-    dashVelX *= dashDamp
-    dashVelY *= dashDamp
-    if (kotlin.math.abs(dashVelX) < 0.00004f) dashVelX = 0f
-    if (kotlin.math.abs(dashVelY) < 0.00004f) dashVelY = 0f
+      // CoD Tactical Sprint / Cover Crouch + Crisp Arcade Movement
+      val joyMagSq = joyDx * joyDx + joyDy * joyDy
+      val sprintingNow = !hudCrouching && joyMagSq > 0.62f
+      if (hudSprinting != sprintingNow) hudSprinting = sprintingNow
+      val stanceSpeedFactor = when {
+        hudCrouching -> 0.72f
+        sprintingNow -> 1.28f
+        else -> 1.0f
+      }
+      val waterFactor = if (inWaterNow) 0.84f else 1.0f
+      val cryoMoveFactor = (if (activeHaz?.kind == ArenaHazardKind.ICE || playerCryoSlowTicks > 0f) 0.76f else 1.0f)
+      val maxSpd = 0.0066f * loadout.moveBoost * inGameMoveMult * stanceSpeedFactor * waterFactor * cryoMoveFactor * liveSettings.moveSensitivity.coerceIn(0.6f, 1.6f)
+      if (moving) {
+        val len = sqrt(joyMagSq).coerceAtLeast(0.001f)
+        val nx = joyDx / len
+        val ny = joyDy / len
+        if (!touchAimActive) {
+          aimX = nx
+          aimY = ny
+        }
+        val targetVx = nx * maxSpd * len.coerceAtMost(1f)
+        val targetVy = ny * maxSpd * len.coerceAtMost(1f)
+        val accelLerp = (1f - kotlin.math.exp(-0.55f * dt)).coerceIn(0.25f, 0.85f)
+        playerVelX += (targetVx - playerVelX) * accelLerp
+        playerVelY += (targetVy - playerVelY) * accelLerp
+      } else {
+        val stopDamp = (1f - 0.36f * dt).coerceIn(0.15f, 0.92f)
+        playerVelX *= stopDamp
+        playerVelY *= stopDamp
+        if (kotlin.math.abs(playerVelX) < 0.00005f) playerVelX = 0f
+        if (kotlin.math.abs(playerVelY) < 0.00005f) playerVelY = 0f
+      }
+
+      // Integrate X then Y with Fortified Outer Borders & Internal Section Border Walls (passable via Checkpoint Gateways)
+      val prevX = playerX
+      val prevY = playerY
+      val stepX = (playerVelX + dashVelX) * dt
+      val stepY = (playerVelY + dashVelY) * dt
+      val wallPad = 0.18f
+      var nextX = (prevX + stepX).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
+      var hitBorderWall = (prevX + stepX) != nextX
+      for (wallX in floatArrayOf(8.0f, 16.0f)) {
+        if (((prevX < wallX && nextX >= wallX - 0.08f) || (prevX > wallX && nextX <= wallX + 0.08f)) && !isOpenGateway(prevY)) {
+          nextX = if (prevX < wallX) wallX - 0.09f else wallX + 0.09f
+          hitBorderWall = true
+        }
+      }
+      playerX = nextX
+
+      var nextY = (prevY + stepY).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
+      if ((prevY + stepY) != nextY) hitBorderWall = true
+      for (wallY in floatArrayOf(8.0f, 16.0f)) {
+        if (((prevY < wallY && nextY >= wallY - 0.08f) || (prevY > wallY && nextY <= wallY + 0.08f)) && !isOpenGateway(playerX)) {
+          nextY = if (prevY < wallY) wallY - 0.09f else wallY + 0.09f
+          hitBorderWall = true
+        }
+      }
+      playerY = nextY
+      if (hitBorderWall && (elapsedTicks - lastBorderWarnTick) > 220L) {
+        lastBorderWarnTick = elapsedTicks
+        postCallout("SECTION BORDER WALL • PASS VIA CHECKPOINT GATEWAY")
+      }
+
+      val dashDamp = (1f - 0.24f * dt).coerceIn(0.30f, 0.90f)
+      dashVelX *= dashDamp
+      dashVelY *= dashDamp
+      if (kotlin.math.abs(dashVelX) < 0.00004f) dashVelX = 0f
+      if (kotlin.math.abs(dashVelY) < 0.00004f) dashVelY = 0f
+    }
 
     // Track current map section & announce section changes
     val curSection = sectionAt(playerX, playerY)
@@ -5001,12 +6303,7 @@ class ArenaSimState(
         frontierSpawnAccum = 0f
         if (lootCrates.count { !it.opened } < 12) {
           val ang = Random.nextFloat() * 2f * PI.toFloat()
-          val rarityRoll = Random.nextFloat()
-          val rarity = when {
-            rarityRoll < 0.25f -> com.example.data.model.CharacterRarity.MYTHIC
-            rarityRoll < 0.60f -> com.example.data.model.CharacterRarity.EXOTIC
-            else -> com.example.data.model.CharacterRarity.LEGENDARY
-          }
+          val rarity = rollDropRarity(minRank = 5)
           lootCrates.add(
             ArenaLootCrate(
               id = "crate_dyn_${elapsedTicks}",
@@ -5020,35 +6317,52 @@ class ArenaSimState(
       }
     }
 
-    // Auto-collect closely touched Cat Easter Eggs & Loot Crates + compute HUD Interact Prompt
+    // Auto-collect closely touched Easter Eggs & Loot Crates + compute rich HUD Interact Prompt
     for (ci in 0 until catEasterEggs.size) {
       val cat = catEasterEggs.getOrNull(ci) ?: continue
-      if (!cat.found) {
-        val dx = cat.x - playerX
-        val dy = cat.y - playerY
-        if (dx * dx + dy * dy <= 0.075f * 0.075f) discoverCat(cat)
-      }
+      if (!cat.found && (cat.x - playerX) * (cat.x - playerX) + (cat.y - playerY) * (cat.y - playerY) <= 0.08f * 0.08f) discoverCat(cat)
+    }
+    for (di in 0 until dogEasterEggs.size) {
+      val dog = dogEasterEggs.getOrNull(di) ?: continue
+      if (!dog.found && (dog.x - playerX) * (dog.x - playerX) + (dog.y - playerY) * (dog.y - playerY) <= 0.08f * 0.08f) discoverDog(dog)
+    }
+    for (ei in 0 until drawingEasterEggs.size) {
+      val egg = drawingEasterEggs.getOrNull(ei) ?: continue
+      if (!egg.found && (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.08f * 0.08f) discoverDrawingEasterEgg(egg)
     }
     for (li in 0 until lootCrates.size) {
       val crate = lootCrates.getOrNull(li) ?: continue
-      if (!crate.opened) {
-        val dx = crate.x - playerX
-        val dy = crate.y - playerY
-        if (dx * dx + dy * dy <= 0.075f * 0.075f) openLootCrate(crate)
-      }
+      if (!crate.opened && (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.075f * 0.075f) openLootCrate(crate)
+    }
+
+    val nearUnbreachedBld = buildings.firstOrNull { b ->
+      !b.explored && playerX in (b.x - 0.10f)..(b.x + b.width + 0.10f) && playerY in (b.y - 0.10f)..(b.y + b.height + 0.10f)
     }
     var nearPrompt: String? = null
-    if (catEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.16f * 0.16f }) {
+    if (nearUnbreachedBld != null) {
+      nearPrompt = "BREACH ${(nearUnbreachedBld.breachProgress * 100f).toInt()}%"
+    } else if (zipLines.any { (it.x1 - playerX) * (it.x1 - playerX) + (it.y1 - playerY) * (it.y1 - playerY) <= 0.22f * 0.22f }) {
+      nearPrompt = "ZIPLINE"
+    } else if (teleportCooldownTicks <= 0f && portals.any { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.20f * 0.20f }) {
+      nearPrompt = "PORTAL"
+    } else if (teleportCooldownTicks <= 0f && teleporters.any { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.20f * 0.20f }) {
+      nearPrompt = "TELEPORT"
+    } else if (dogEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.18f * 0.18f }) {
+      nearPrompt = "PET DOG"
+    } else if (drawingEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.18f * 0.18f }) {
+      nearPrompt = "RELIC EGG"
+    } else if (catEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.18f * 0.18f }) {
       nearPrompt = "PET CAT"
-    } else if (lootCrates.any { !it.opened && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.16f * 0.16f }) {
+    } else if (lootCrates.any { !it.opened && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.18f * 0.18f }) {
       nearPrompt = "OPEN CRATE"
     } else {
-      val st = worldStations.firstOrNull { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.17f * 0.17f }
+      val st = worldStations.firstOrNull { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.19f * 0.19f }
       if (st != null) {
         nearPrompt = when (st.kind) {
           ArenaStationKind.PACK_A_PUNCH -> "PACK MACHINE"
           ArenaStationKind.PERK_MACHINE -> "DRINK PERK"
           ArenaStationKind.AMMO_CRATE -> "AMMO CRATE"
+          ArenaStationKind.MYSTERY_BOX -> "MYSTERY BOX"
         }
       } else if (insideCamp) {
         nearPrompt = "REST CAMP"
@@ -5061,19 +6375,43 @@ class ArenaSimState(
     vacuumBotX = playerX + cos(vacAngle) * 0.068f
     vacuumBotY = playerY + sin(vacAngle) * 0.068f
 
-    // Check explorable Buildings + defense turrets
+    // Active Building Exploration & Timed Breaching (requires staying & holding/tapping inside rather than teleporting!)
     var insideBuilding: String? = null
     val areaTurretLvl = progression.areaState().defenseTurretTier
     for (bi in 0 until buildings.size) {
       val b = buildings.getOrNull(bi) ?: continue
       if (playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)) {
-        insideBuilding = b.name
         if (!b.explored) {
-          b.explored = true
-          buildingsExploredCount++
-          blastShardsEarned += 4L
-          combinedEssenceEarned += 10L
-          postCallout("EXPLORED ${b.name.uppercase()} (+4 BLAST SHARDS!)")
+          if (!b.guardWaveSpawned && hostiles.size < 54) {
+            b.guardWaveSpawned = true
+            val gx = b.x + b.width * 0.5f
+            val gy = b.y + b.height + 0.10f
+            repeat(2) { gi ->
+              val gHp = (8 + hudWave.toInt() * 3).coerceAtLeast(8)
+              hostiles.add(
+                ArenaHostile(
+                  x = gx + (if (gi == 0) -0.10f else 0.10f),
+                  y = gy,
+                  hp = gHp,
+                  maxHp = gHp,
+                  speed = 0.0013f,
+                  isElite = gi == 0,
+                  archetype = chooseArchetype(world.id, hudWave, bi + gi),
+                  armor = if (gi == 0) 4 else 0,
+                  maxArmor = if (gi == 0) 4 else 0,
+                )
+              )
+            }
+            postCallout("BREACHING ${b.name.uppercase()} — HOLD GROUND OR TAP USE!")
+          }
+          b.breachProgress = (b.breachProgress + 0.0055f * dt).coerceAtMost(1f)
+          insideBuilding = "${b.name} (${(b.breachProgress * 100f).toInt()}%)"
+          if (b.breachProgress >= 1f) {
+            completeBuildingBreach(b)
+            insideBuilding = b.name
+          }
+        } else {
+          insideBuilding = b.name
         }
       }
       // Building defense turret fires when hostiles approach
@@ -5092,6 +6430,94 @@ class ArenaSimState(
       }
     }
     if (hudActiveBuildingName != insideBuilding) hudActiveBuildingName = insideBuilding
+
+    // Multiplayer Mode Live Mechanics (Domination A/B/C, Hardpoint Rotation, Attack of the Undead Timer)
+    if (modeId == "mp_domination" && controlZones.isNotEmpty()) {
+      for (zi in 0 until controlZones.size) {
+        val cz = controlZones[zi]
+        val dSq = (playerX - cz.x) * (playerX - cz.x) + (playerY - cz.y) * (playerY - cz.y)
+        val enemyNear = hostiles.any { (it.x - cz.x) * (it.x - cz.x) + (it.y - cz.y) * (it.y - cz.y) <= cz.radius * cz.radius }
+        if (dSq <= cz.radius * cz.radius) {
+          cz.captureProgress = (cz.captureProgress + 0.012f * dt).coerceIn(-1f, 1f)
+          if (cz.captureProgress >= 1f && cz.ownerTeam != 1) {
+            cz.ownerTeam = 1
+            hudScore += 200L
+            postCallout("CAPTURED ${cz.label}! (+200)")
+          }
+        } else if (enemyNear) {
+          cz.captureProgress = (cz.captureProgress - 0.005f * dt).coerceIn(-1f, 1f)
+          if (cz.captureProgress <= -1f) cz.ownerTeam = -1
+        }
+      }
+      mpBotScoreAccum += dt
+      if (mpBotScoreAccum >= 75f) {
+        mpBotScoreAccum = 0f
+        val allyCaps = controlZones.count { it.ownerTeam == 1 }
+        val enemyCaps = controlZones.count { it.ownerTeam == -1 }
+        hudMpScoreAlly += allyCaps * 2
+        hudMpScoreEnemy += enemyCaps * 2
+        hudMpZoneSummary = controlZones.joinToString(" ") { z ->
+          val tag = if (z.ownerTeam == 1) "+" else if (z.ownerTeam == -1) "-" else "="
+          "${z.label.takeLast(1)}$tag"
+        }
+        if (hudMpScoreAlly >= hudMpTargetScore && !hudExtractedSuccess) {
+          hudExtractedSuccess = true
+          hudRunEnded = true
+          postCallout("DOMINATION VICTORY! $hudMpScoreAlly - $hudMpScoreEnemy")
+        }
+      }
+    } else if (modeId == "mp_hardpoint" && controlZones.isNotEmpty()) {
+      mpHardpointRotateTicks += dt
+      if (mpHardpointRotateTicks >= 900f) {
+        mpHardpointRotateTicks = 0f
+        mpHardpointActiveIndex = (mpHardpointActiveIndex + 1) % controlZones.size
+        controlZones.forEachIndexed { idx, cz -> cz.isActiveHardpoint = idx == mpHardpointActiveIndex }
+        postCallout("HARDPOINT MOVED TO ${controlZones[mpHardpointActiveIndex].label}!")
+      }
+      val activeHp = controlZones.getOrNull(mpHardpointActiveIndex)
+      if (activeHp != null) {
+        val inZone = (playerX - activeHp.x) * (playerX - activeHp.x) + (playerY - activeHp.y) * (activeHp.y - playerY).let { it * it } <= activeHp.radius * activeHp.radius
+        activeHp.ownerTeam = if (inZone) 1 else 0
+        mpBotScoreAccum += dt
+        if (mpBotScoreAccum >= 45f) {
+          mpBotScoreAccum = 0f
+          if (inZone) {
+            hudMpScoreAlly += 2
+            hudScore += 35L
+          } else {
+            hudMpScoreEnemy += 1
+          }
+          hudMpZoneSummary = activeHp.label
+          if (hudMpScoreAlly >= hudMpTargetScore && !hudExtractedSuccess) {
+            hudExtractedSuccess = true
+            hudRunEnded = true
+            postCallout("HARDPOINT VICTORY! $hudMpScoreAlly - $hudMpScoreEnemy")
+          }
+        }
+      }
+    } else if (modeId == "mp_attack_undead") {
+      mpInfectTicksRemaining = (mpInfectTicksRemaining - dt).coerceAtLeast(0f)
+      val secLeft = (mpInfectTicksRemaining / 60f).toInt()
+      if (hudMpInfectSecLeft != secLeft) hudMpInfectSecLeft = secLeft
+      if (mpInfectTicksRemaining <= 0f && !hudExtractedSuccess) {
+        hudExtractedSuccess = true
+        hudRunEnded = true
+        postCallout("SURVIVED ATTACK OF THE UNDEAD! VICTORY!")
+      }
+    } else if (modeId == "mp_tdm" || modeId == "mp_kill_confirmed") {
+      mpBotScoreAccum += dt
+      if (mpBotScoreAccum >= 180f) {
+        mpBotScoreAccum = 0f
+        val alliedBots = arenaBots.count { it.isAllied && it.hp > 0 }
+        val rivalBots = arenaBots.count { !it.isAllied && it.hp > 0 }
+        if (alliedBots > 0 && Random.nextFloat() < 0.45f) hudMpScoreAlly++
+        if (rivalBots > 0 && Random.nextFloat() < 0.35f) hudMpScoreEnemy++
+        if (hudMpScoreAlly >= hudMpTargetScore && !hudExtractedSuccess) {
+          hudExtractedSuccess = true
+          hudRunEnded = true
+        }
+      }
+    }
 
     // Electric & Fire Traps automatic proximity trigger & shock/burn damage
     val scoreMultForTraps = if (doubleEssenceTicks > 0f) 2L else 1L
@@ -5280,7 +6706,7 @@ class ArenaSimState(
       val dSq = dx * dx + dy * dy
       if (dSq <= 0.06f * 0.06f) {
         wIter.remove()
-        collectWonderPickup(wp.kind)
+        collectWonderPickup(wp.kind, wp.rarity)
       } else {
         if (progression.vacuumBot.autoCollectEnabled && dSq <= vacRadSq) {
           val d = sqrt(dSq).coerceAtLeast(0.001f)
@@ -5301,7 +6727,7 @@ class ArenaSimState(
       val dSq = dx * dx + dy * dy
       if (dSq <= 0.06f * 0.06f) {
         wpIter.remove()
-        collectWeaponPickup(wp.weaponId, wp.weaponName)
+        collectWeaponPickup(wp.weaponId, wp.weaponName, wp.rarity)
       } else {
         if (progression.vacuumBot.autoCollectEnabled && dSq <= vacRadSq) {
           val d = sqrt(dSq).coerceAtLeast(0.001f)
@@ -5568,22 +6994,51 @@ class ArenaSimState(
               }
             }
 
-            if (loadout.ammoModId == "cryo_stasis" || activeWonderWeapon == WonderWeaponKind.CHRONO_ZAT || activeWonderWeapon == WonderWeaponKind.GATE_HORIZON_CANNON) {
-              h.cryoSlowTicks = if (activeWonderWeapon == WonderWeaponKind.CHRONO_ZAT || activeWonderWeapon == WonderWeaponKind.GATE_HORIZON_CANNON) 150f else 90f
+            if (loadout.ammoModId == "cryo_stasis" ||
+              activeWonderWeapon in setOf(
+                WonderWeaponKind.CHRONO_ZAT,
+                WonderWeaponKind.GATE_HORIZON_CANNON,
+                WonderWeaponKind.STAFF_CRYO,
+                WonderWeaponKind.STAFF_PAST_ICE,
+                WonderWeaponKind.BOW_WOLF_KINGS,
+                WonderWeaponKind.DS_PLASMA_CUTTER,
+              )
+            ) {
+              h.cryoSlowTicks = if (activeWonderWeapon == WonderWeaponKind.STAFF_PAST_ICE || activeWonderWeapon == WonderWeaponKind.DS_PLASMA_CUTTER) 180f else 135f
             }
-            if (activeWonderWeapon == WonderWeaponKind.BLACKLIGHT_WHIP || activeWonderWeapon == WonderWeaponKind.MERCER_BIOCLAW_SWARM) {
-              hudShield = (hudShield + if (activeWonderWeapon == WonderWeaponKind.MERCER_BIOCLAW_SWARM) 3 else 2).coerceAtMost(loadout.maxShield)
+            if (activeWonderWeapon in setOf(
+                WonderWeaponKind.BLACKLIGHT_WHIP,
+                WonderWeaponKind.MERCER_BIOCLAW_SWARM,
+                WonderWeaponKind.SWORD_APOTHICON,
+                WonderWeaponKind.SWORD_CRUCIBLE_BLADE,
+                WonderWeaponKind.SWORD_FULGOR_RUNIC,
+                WonderWeaponKind.BOW_VOID_DEMON,
+                WonderWeaponKind.STAFF_PAST_VOID,
+                WonderWeaponKind.STAFF_BIO,
+                WonderWeaponKind.MARVEL_ADAMANTIUM_CLAWS,
+                WonderWeaponKind.MK_SPEAR_KRAKEN,
+              )
+            ) {
+              hudShield = (hudShield + if (hudWonderMapBoosted) 4 else 2).coerceAtMost(effectiveMaxShield())
             }
-            if (activeWonderWeapon == WonderWeaponKind.LIBERTY_WUNDERWAFFE ||
-              activeWonderWeapon == WonderWeaponKind.RAY_SPHERE_OVERDRIVE ||
-              (loadout.ammoModId == "arc_chain" && playerShotCounter % 3 == 0)
+            if (activeWonderWeapon in setOf(
+                WonderWeaponKind.LIBERTY_WUNDERWAFFE,
+                WonderWeaponKind.RAY_SPHERE_OVERDRIVE,
+                WonderWeaponKind.STAFF_ARC,
+                WonderWeaponKind.STAFF_PAST_LIGHTNING,
+                WonderWeaponKind.BOW_STORM_KREEMAHM,
+                WonderWeaponKind.SWORD_FULGOR_RUNIC,
+                WonderWeaponKind.MARVEL_MJOLNIR_SHIELD,
+                WonderWeaponKind.SW_MAUL_DUAL_SABER,
+              ) || (loadout.ammoModId == "arc_chain" && playerShotCounter % 3 == 0)
             ) {
               var chains = 0
               val maxChains = when (activeWonderWeapon) {
-                WonderWeaponKind.RAY_SPHERE_OVERDRIVE -> 5
-                WonderWeaponKind.LIBERTY_WUNDERWAFFE -> 4
+                WonderWeaponKind.STAFF_PAST_LIGHTNING, WonderWeaponKind.MARVEL_MJOLNIR_SHIELD -> 6
+                WonderWeaponKind.RAY_SPHERE_OVERDRIVE, WonderWeaponKind.BOW_STORM_KREEMAHM -> 5
+                WonderWeaponKind.LIBERTY_WUNDERWAFFE, WonderWeaponKind.STAFF_ARC, WonderWeaponKind.SWORD_FULGOR_RUNIC, WonderWeaponKind.SW_MAUL_DUAL_SABER -> 4
                 else -> 2
-              }
+              } + if (hudWonderMapBoosted) 2 else 0
               for (j in 0 until hostiles.size) {
                 if (chains >= maxChains) break
                 val other = hostiles.getOrNull(j) ?: continue
@@ -5591,19 +7046,37 @@ class ArenaSimState(
                 val ox = other.x - h.x
                 val oy = other.y - h.y
                 if (ox * ox + oy * oy <= 0.25f * 0.25f) {
-                  applyDamageToHostile(other, 2, ArenaDamageType.ENERGY)
+                  applyDamageToHostile(other, if (hudWonderMapBoosted) 4 else 2, ArenaDamageType.ENERGY)
                   addArcIfAllowed(h.x, h.y, other.x, other.y, Color(activeWonderWeapon?.accentHex ?: 0xFF00E5FFL), 14f)
                   chains++
                 }
               }
             }
-            if (activeWonderWeapon == WonderWeaponKind.CRUCIBLE_BFG ||
-              activeWonderWeapon == WonderWeaponKind.RAY_NOVA_MK3 ||
-              activeWonderWeapon == WonderWeaponKind.GATE_HORIZON_CANNON
+            if (activeWonderWeapon in setOf(
+                WonderWeaponKind.CRUCIBLE_BFG,
+                WonderWeaponKind.RAY_NOVA_MK3,
+                WonderWeaponKind.GATE_HORIZON_CANNON,
+                WonderWeaponKind.STAFF_THERMAL,
+                WonderWeaponKind.STAFF_PAST_FIRE,
+                WonderWeaponKind.STAFF_PAST_VOID,
+                WonderWeaponKind.STAFF_PAST_SAND,
+                WonderWeaponKind.STAFF_VOID,
+                WonderWeaponKind.BOW_FIRE_RUNE,
+                WonderWeaponKind.BOW_VOID_DEMON,
+                WonderWeaponKind.BOW_WRATH_ANCIENTS,
+                WonderWeaponKind.SWORD_KEEPER,
+                WonderWeaponKind.RAY_GUN_MK1,
+                WonderWeaponKind.APOTHICON_SERVANT,
+                WonderWeaponKind.SCAVENGER_BOLT,
+                WonderWeaponKind.KF_MICROWAVE_RAIL,
+                WonderWeaponKind.MK_SPEAR_KRAKEN,
+                WonderWeaponKind.H1Z1_AIRDROP_STRIKER,
+                WonderWeaponKind.MARVEL_ADAMANTIUM_CLAWS,
+              )
             ) {
-              val splashRadiusSq = if (activeWonderWeapon == WonderWeaponKind.RAY_NOVA_MK3) 0.14f * 0.14f else 0.22f * 0.22f
-              val splashDmg = if (activeWonderWeapon == WonderWeaponKind.RAY_NOVA_MK3) 2 else 3
-              val splashType = if (activeWonderWeapon == WonderWeaponKind.CRUCIBLE_BFG) ArenaDamageType.THERMAL else b.damageType
+              val splashRadiusSq = if (activeWonderWeapon == WonderWeaponKind.RAY_NOVA_MK3) 0.14f * 0.14f else 0.23f * 0.23f
+              val splashDmg = if (hudWonderMapBoosted) 5 else if (activeWonderWeapon == WonderWeaponKind.RAY_NOVA_MK3) 2 else 3
+              val splashType = if (activeWonderWeapon == WonderWeaponKind.CRUCIBLE_BFG || activeWonderWeapon == WonderWeaponKind.STAFF_PAST_FIRE) ArenaDamageType.THERMAL else b.damageType
               for (j in 0 until hostiles.size) {
                 val other = hostiles.getOrNull(j) ?: continue
                 if (other === h || other.hp <= 0) continue

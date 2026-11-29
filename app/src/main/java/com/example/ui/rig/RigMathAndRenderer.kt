@@ -1,6 +1,8 @@
 package com.example.ui.rig
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -263,6 +265,8 @@ fun DrawScope.drawRigCharacter(
     val isNiko = outfitId.startsWith("niko")
     val isHeller = outfitId.startsWith("heller")
     val isDelsin = outfitId.startsWith("delsin")
+    val isDeadSpaceRig = outfitId.startsWith("ds_")
+    val isGammaHulk = outfitId == "marvel_hulk_v1"
     val isRealLifeMe = outfitId.startsWith("mrcrossover") ||
       outfitId.startsWith("origin_sentinel") ||
       outfitId.startsWith("cole") ||
@@ -646,6 +650,19 @@ fun DrawScope.drawRigCharacter(
     drawRect(color = frameCol, topLeft = Offset(skeleton.head.x - 8.2f * u, skeleton.head.y - 5f * u), size = androidx.compose.ui.geometry.Size(6.6f * u, 5f * u), style = Stroke(width = 1.6f * u))
     drawRect(color = frameCol, topLeft = Offset(skeleton.head.x + 1.6f * u, skeleton.head.y - 5f * u), size = androidx.compose.ui.geometry.Size(6.6f * u, 5f * u), style = Stroke(width = 1.6f * u))
     drawLine(frameCol, Offset(skeleton.head.x - 1.6f * u, skeleton.head.y - 2.4f * u), Offset(skeleton.head.x + 1.6f * u, skeleton.head.y - 2.4f * u), strokeWidth = 1.6f * u)
+  } else if (isDeadSpaceRig) {
+    val barCol = visorColorOverride ?: Color(0xFF00E5FF)
+    for (b in -1..1) {
+      val vx = skeleton.head.x + b * 4.4f * u
+      drawLine(barCol, Offset(vx, skeleton.head.y - 6.8f * u), Offset(vx, skeleton.head.y + 5.2f * u), strokeWidth = 2.6f * u, cap = StrokeCap.Round)
+    }
+  } else if (isGammaHulk) {
+    val gCol = Color(0xFF00E676)
+    drawLine(gCol, Offset(skeleton.head.x - 8f * u, skeleton.head.y - 10f * u), Offset(skeleton.head.x - 11f * u, skeleton.head.y - 19f * u), strokeWidth = 3.2f * u, cap = StrokeCap.Round)
+    drawLine(gCol, Offset(skeleton.head.x, skeleton.head.y - 12f * u), Offset(skeleton.head.x, skeleton.head.y - 22f * u), strokeWidth = 3.4f * u, cap = StrokeCap.Round)
+    drawLine(gCol, Offset(skeleton.head.x + 8f * u, skeleton.head.y - 10f * u), Offset(skeleton.head.x + 11f * u, skeleton.head.y - 19f * u), strokeWidth = 3.2f * u, cap = StrokeCap.Round)
+    drawCircle(Color(0xFFFFEA00), radius = 2.3f * u, center = Offset(skeleton.head.x - 4.2f * u, skeleton.head.y - 1.5f * u))
+    drawCircle(Color(0xFFFFEA00), radius = 2.3f * u, center = Offset(skeleton.head.x + 4.2f * u, skeleton.head.y - 1.5f * u))
   } else {
     drawLine(
       color = visorColorOverride ?: secondaryColor,
@@ -722,245 +739,407 @@ fun DrawScope.drawArenaHostile(
   try {
     if (!center.x.isFinite() || !center.y.isFinite()) return
     val effScale = if (scale.isFinite()) scale.coerceIn(0.55f, 1.85f) else 1.0f
-    val baseRadius = when {
-      isBoss -> 46f
-      archetype == "mech" || archetype == "clockwork_automaton" || archetype == "ultron_sentry" || archetype == "blackgate_enforcer" || archetype == "b2_super_droid" || archetype == "dark_trooper" -> 34f
-      isElite -> 31f
-      archetype == "rusher" || archetype == "water_hive_swarm" -> 20f
-      else -> 24f
+    // Character-comparable articulated size (player = 88f, bots = 68f, hostiles = 64f..88f)
+    val charPx = when {
+      isBoss -> 88f
+      archetype in setOf("mech", "clockwork_automaton", "ultron_sentry", "blackgate_enforcer", "b2_super_droid", "super_battle_droid", "dark_trooper", "zed_fleshpound", "zed_scrake", "ds_brute", "mk_shokan", "sentinel_titan", "droideka_shield") -> 78f
+      isElite -> 74f
+      archetype == "rusher" || archetype == "water_hive_swarm" || archetype == "zed_cyst" || archetype == "ds_leaper" || archetype == "b1_battle_droid" -> 60f
+      else -> 64f
     } * effScale
-  val primary = when {
-    stasisActive -> Color(0xFFFFD54F)
-    overrideColor != null -> overrideColor
-    archetype == "boss_hydra" -> Color(0xFF00E5FF)
-    archetype == "boss_croc" -> Color(0xFF00E676)
-    archetype == "boss_venom" -> Color(0xFFE040FB)
-    archetype == "boss_goblin" -> Color(0xFFFF6D00)
-    archetype == "boss_bane" -> Color(0xFF00E676)
-    archetype == "boss_vader" -> Color(0xFFFF1744)
-    archetype == "boss_starkiller" -> Color(0xFF40C4FF)
-    archetype == "boss_atst" -> Color(0xFFB0BEC5)
-    archetype == "stormtrooper" -> Color(0xFFECEFF1)
-    archetype == "sith_acolyte" -> Color(0xFFFF3D71)
-    archetype == "b2_super_droid" -> Color(0xFF90A4AE)
-    archetype == "dark_trooper" -> Color(0xFFFF5252)
-    archetype == "mandalorian" -> Color(0xFFFFD54F)
-    archetype == "mech" || archetype == "boss_mech" || archetype == "ultron_sentry" -> Color(0xFFFF8F00)
-    archetype == "blackwatch" -> Color(0xFFD50000)
-    archetype == "gentek_mutant" -> Color(0xFFFF1744)
-    archetype == "symbiote_stalker" -> Color(0xFFE040FB)
-    archetype == "oscorp_goblin_drone" -> Color(0xFF76FF03)
-    archetype == "arkham_thug" || archetype == "blackgate_enforcer" -> Color(0xFF448AFF)
-    archetype == "joker_wild" -> Color(0xFFAA00FF)
-    archetype == "reaper_conduit" -> Color(0xFF00E5FF)
-    archetype == "water_hive_swarm" -> Color(0xFF00E676)
-    archetype == "dup_conduit" -> Color(0xFFFF9100)
-    archetype == "necromorph" -> Color(0xFFFF6D00)
-    archetype == "clockwork_automaton" -> Color(0xFFFFD54F)
-    archetype == "cosmic_raider" -> Color(0xFFAA00FF)
-    archetype == "rift_phantom" -> Color(0xFF00E5FF)
-    archetype == "slasher" -> Color(0xFFFF3D71)
-    archetype == "trooper" -> Color(0xFF7C4DFF)
-    isElite -> Color(0xFFFF1744)
-    worldId == "sector_star_wars_nexus" -> Color(0xFFFFD54F)
-    worldId == "gotham_arkham" -> Color(0xFFFFD54F)
-    worldId == "spiderverse_queens" -> Color(0xFFE53935)
-    worldId == "stark_orbital" -> Color(0xFFFF3D71)
-    worldId == "empire_city_infamous" -> Color(0xFF00E5FF)
-    worldId == "ship_of_heroes_apotheosis" -> Color(0xFFE040FB)
-    worldId == "mr_crossover_nexus" -> Color(0xFF00E676)
-    worldId == "sector_zero" -> Color(0xFF00E676)
-    worldId == "blacklight_conduit" -> Color(0xFFE040FB)
-    worldId == "hellbreaker_citadel" -> Color(0xFFFF6D00)
-    worldId == "chrono_vault" -> Color(0xFF448AFF)
-    else -> Color(0xFFFF3D71)
-  }
+    val baseRadius = charPx * 0.44f
+    val inkBlack = Color(0xFF05070C)
+    val inkW = (2.8f * effScale).coerceAtLeast(1.8f)
 
-  // 2.5D grounded contact shadow
-  drawOval(
-    color = Color.Black.copy(alpha = 0.45f),
-    topLeft = Offset(center.x - baseRadius * 1.12f, center.y + baseRadius * 0.56f),
-    size = androidx.compose.ui.geometry.Size(baseRadius * 2.24f, baseRadius * 0.64f),
-  )
-
-  // Aura shadow (skips soft bloom when dynamicGlow is disabled)
-  if (dynamicGlow) {
-    drawCircle(primary.copy(alpha = if (isBoss) 0.30f else 0.20f), radius = baseRadius * 1.45f, center = center)
-  }
-  if (isBoss || highContrast || armor > 0) {
-    drawCircle(
-      color = (if (highContrast) Color.White else if (armor > 0 && !isBoss) Color(0xFF90CAF9) else primary)
-        .copy(alpha = if (highContrast) 0.85f else if (armor > 0) 0.55f else 0.65f),
-      radius = baseRadius * 1.25f,
-      center = center,
-      style = Stroke(width = if (highContrast) 3f else if (armor > 0) 2.2f else 2.5f),
-    )
-  }
-
-  val wobble = if (reduceMotion) 0f else sin(animPhase) * 3.5f * effScale
-
-  // Shoulders / Silhouette body
-  if (archetype == "mech" || archetype == "boss_mech" || archetype == "clockwork_automaton" || archetype == "b2_super_droid" || archetype == "boss_atst") {
-    val chassisFill = when (archetype) {
-      "clockwork_automaton" -> Color(0xFF281F10)
-      "boss_atst", "b2_super_droid" -> Color(0xFF232C3B)
-      else -> Color(0xFF1A2234)
+    val primary = when {
+      stasisActive -> Color(0xFFFFD54F)
+      overrideColor != null -> overrideColor
+      archetype == "boss_hydra" -> Color(0xFF00E5FF)
+      archetype == "boss_croc" -> Color(0xFF00E676)
+      archetype == "boss_venom" -> Color(0xFFE040FB)
+      archetype == "boss_goblin" -> Color(0xFFFF6D00)
+      archetype == "boss_bane" -> Color(0xFF00E676)
+      archetype == "boss_vader" -> Color(0xFFFF1744)
+      archetype == "boss_darth_maul" -> Color(0xFFFF1744)
+      archetype == "boss_starkiller" -> Color(0xFF40C4FF)
+      archetype == "boss_atst" -> Color(0xFFB0BEC5)
+      archetype == "boss_shao_kahn" -> Color(0xFFFFD54F)
+      archetype == "boss_goro" -> Color(0xFFFF6D00)
+      archetype == "boss_hivemind" -> Color(0xFFFF5722)
+      archetype == "boss_h1z1_jugg" -> Color(0xFF76FF03)
+      archetype == "boss_ultron" -> Color(0xFFFF3D71)
+      archetype == "boss_thanos" -> Color(0xFFE040FB)
+      archetype == "boss_abomination" -> Color(0xFF00E676)
+      archetype == "stormtrooper" -> Color(0xFFECEFF1)
+      archetype == "b1_battle_droid" -> Color(0xFFD7CCC8)
+      archetype == "droideka_shield" -> Color(0xFF00E5FF)
+      archetype == "mk_shokan" -> Color(0xFFFFAB40)
+      archetype == "mk_tarkatan" -> Color(0xFFFF3D71)
+      archetype == "mk_cyber_lin_kuei" -> Color(0xFF00E5FF)
+      archetype == "ds_leaper" -> Color(0xFFFFAB40)
+      archetype == "ds_brute" -> Color(0xFFFF3D71)
+      archetype == "h1z1_raider" -> Color(0xFF76FF03)
+      archetype == "hydra_trooper" -> Color(0xFF00E676)
+      archetype == "sentinel_titan" -> Color(0xFFE040FB)
+      archetype == "sith_acolyte" -> Color(0xFFFF3D71)
+      archetype == "b2_super_droid" || archetype == "super_battle_droid" -> Color(0xFF90A4AE)
+      archetype == "dark_trooper" -> Color(0xFFFF5252)
+      archetype == "mandalorian" || archetype == "beskar_mandalorian" -> Color(0xFFFFD54F)
+      archetype == "mech" || archetype == "boss_mech" || archetype == "ultron_sentry" -> Color(0xFFFF8F00)
+      archetype == "blackwatch" -> Color(0xFFD50000)
+      archetype == "gentek_mutant" -> Color(0xFFFF1744)
+      archetype == "symbiote_stalker" -> Color(0xFFE040FB)
+      archetype == "oscorp_goblin_drone" -> Color(0xFF76FF03)
+      archetype == "arkham_thug" || archetype == "blackgate_enforcer" -> Color(0xFF448AFF)
+      archetype == "joker_wild" -> Color(0xFFAA00FF)
+      archetype == "reaper_conduit" -> Color(0xFF00E5FF)
+      archetype == "water_hive_swarm" -> Color(0xFF00E676)
+      archetype == "dup_conduit" -> Color(0xFFFF9100)
+      archetype == "necromorph" -> Color(0xFFFF6D00)
+      archetype == "clockwork_automaton" -> Color(0xFFFFD54F)
+      archetype == "cosmic_raider" -> Color(0xFFAA00FF)
+      archetype == "rift_phantom" -> Color(0xFF00E5FF)
+      archetype == "boss_patriarch" -> Color(0xFF00E676)
+      archetype == "zed_fleshpound" -> Color(0xFFFF1744)
+      archetype == "zed_scrake" -> Color(0xFFFFAB40)
+      archetype == "zed_gorefast" -> Color(0xFFFF3D71)
+      archetype == "zed_cyst" -> Color(0xFF76FF03)
+      archetype == "slasher" -> Color(0xFFFF3D71)
+      archetype == "trooper" -> Color(0xFF7C4DFF)
+      isElite -> Color(0xFFFF1744)
+      worldId == "sector_star_wars_nexus" -> Color(0xFFFFD54F)
+      worldId == "mortal_kombat_onslaught" -> Color(0xFFFF3D71)
+      worldId == "dead_space_ishimura" -> Color(0xFF00E5FF)
+      worldId == "h1z1_outbreak" -> Color(0xFF76FF03)
+      worldId == "marvel_multiverse_alliance" -> Color(0xFF00E676)
+      worldId == "gotham_arkham" -> Color(0xFFFFD54F)
+      worldId == "spiderverse_queens" -> Color(0xFFE53935)
+      worldId == "stark_orbital" -> Color(0xFFFF3D71)
+      worldId == "empire_city_infamous" -> Color(0xFF00E5FF)
+      worldId == "ship_of_heroes_apotheosis" -> Color(0xFFE040FB)
+      worldId == "mr_crossover_nexus" -> Color(0xFF00E676)
+      worldId == "sector_zero" -> Color(0xFF00E676)
+      worldId == "blacklight_conduit" -> Color(0xFFE040FB)
+      worldId == "hellbreaker_citadel" -> Color(0xFFFF6D00)
+      worldId == "chrono_vault" -> Color(0xFF448AFF)
+      else -> Color(0xFFFF3D71)
     }
-    drawRect(
-      color = chassisFill,
-      topLeft = Offset(center.x - baseRadius, center.y - baseRadius * 0.78f),
-      size = androidx.compose.ui.geometry.Size(baseRadius * 2f, baseRadius * 1.55f),
-    )
-    drawRect(
-      color = primary,
-      topLeft = Offset(center.x - baseRadius, center.y - baseRadius * 0.78f),
-      size = androidx.compose.ui.geometry.Size(baseRadius * 2f, baseRadius * 1.55f),
-      style = Stroke(width = if (highContrast) 4f else 3f),
-    )
-    val pylonColor = if (archetype == "clockwork_automaton") Color(0xFFFFD54F) else if (archetype == "boss_atst") Color(0xFFFF3D71) else Color(0xFFFFAB40)
-    drawLine(pylonColor, Offset(center.x - baseRadius * 0.8f, center.y - baseRadius * 0.6f), Offset(center.x - baseRadius * 0.8f, center.y - baseRadius * 1.2f), strokeWidth = 5f * effScale, cap = StrokeCap.Round)
-    drawLine(pylonColor, Offset(center.x + baseRadius * 0.8f, center.y - baseRadius * 0.6f), Offset(center.x + baseRadius * 0.8f, center.y - baseRadius * 1.2f), strokeWidth = 5f * effScale, cap = StrokeCap.Round)
-  } else {
-    val fillTint = when (archetype) {
-      "rift_phantom" -> Color(0x99062436)
-      "water_hive_swarm" -> Color(0xFF0A241B)
-      "cosmic_raider" -> Color(0xFF1E0B2E)
-      "stormtrooper" -> Color(0xFF222A38)
-      "boss_vader", "dark_trooper" -> Color(0xFF090B12)
-      else -> Color(0xFF101728)
+
+    val suitBase = when (archetype) {
+      "stormtrooper" -> Color(0xFFCFD8DC)
+      "b1_battle_droid" -> Color(0xFF4A3D2E)
+      "droideka_shield", "mk_cyber_lin_kuei", "sentinel_titan", "boss_ultron" -> Color(0xFF1A233A)
+      "boss_vader", "boss_darth_maul", "dark_trooper" -> Color(0xFF141824)
+      "dup_conduit" -> Color(0xFF28221D)
+      "mech", "boss_mech", "clockwork_automaton", "ultron_sentry" -> Color(0xFF1F273B)
+      "symbiote_stalker", "boss_venom", "boss_thanos" -> Color(0xFF1A0F2E)
+      "necromorph", "slasher", "zed_gorefast", "zed_fleshpound", "ds_leaper", "ds_brute", "boss_hivemind", "mk_tarkatan" -> Color(0xFF2B1316)
+      "zed_scrake", "boss_patriarch", "hydra_trooper", "h1z1_raider", "boss_h1z1_jugg", "boss_abomination" -> Color(0xFF1B2420)
+      "zed_cyst", "water_hive_swarm" -> Color(0xFF0C2A21)
+      "mandalorian", "beskar_mandalorian", "mk_shokan", "boss_shao_kahn", "boss_goro" -> Color(0xFF2A221A)
+      else -> Color(0xFF162038)
     }
+    val secondaryTrim = when (archetype) {
+      "stormtrooper" -> Color(0xFF263238)
+      "boss_venom", "symbiote_stalker" -> Color(0xFFFFFFFF)
+      "dup_conduit" -> Color(0xFF00E5FF)
+      "boss_starkiller", "mandalorian", "beskar_mandalorian", "droideka_shield", "mk_cyber_lin_kuei" -> Color(0xFF40C4FF)
+      "boss_croc", "boss_bane", "mk_shokan", "boss_shao_kahn", "boss_goro" -> Color(0xFFFFAB40)
+      "zed_fleshpound", "boss_thanos" -> Color(0xFFFFD54F)
+      "zed_scrake", "ds_brute", "boss_hivemind", "boss_darth_maul" -> Color(0xFFFF3D71)
+      "boss_patriarch" -> Color(0xFFFF1744)
+      "blackwatch" -> Color(0xFFECEFF1)
+      else -> Color(0xFF00E5FF)
+    }
+
+    val stride = if (reduceMotion) 0f else sin(animPhase)
+    val armSwing = if (reduceMotion) 0f else cos(animPhase) * charPx * 0.08f
+    val wobble = stride * 4.5f * effScale
+
+    val footY = center.y + charPx * 0.44f
+    val hipY = center.y + charPx * 0.14f
+    val shoulderY = center.y - charPx * 0.18f
+    val headCenter = Offset(center.x, center.y - charPx * 0.34f)
+    val torsoW = charPx * (if (isBoss) 0.46f else if (archetype in setOf("mech", "boss_mech", "blackgate_enforcer", "zed_fleshpound", "zed_scrake")) 0.44f else 0.34f)
+    val torsoH = hipY - shoulderY
+
+    // 1. 2.5D Grounded contact shadow & elite/armor ring
     drawOval(
-      color = fillTint,
-      topLeft = Offset(center.x - baseRadius, center.y - baseRadius * 0.72f),
-      size = androidx.compose.ui.geometry.Size(baseRadius * 2f, baseRadius * 1.45f),
+      color = Color.Black.copy(alpha = 0.48f),
+      topLeft = Offset(center.x - torsoW * 0.85f, footY - 4f * effScale),
+      size = Size(torsoW * 1.7f, 11f * effScale),
     )
-    drawOval(
+    if (dynamicGlow) {
+      drawCircle(primary.copy(alpha = if (isBoss) 0.28f else 0.16f), radius = charPx * 0.56f, center = center)
+    }
+    if (isBoss || highContrast || armor > 0) {
+      drawOval(
+        color = (if (highContrast) Color.White else if (armor > 0 && !isBoss) Color(0xFF90CAF9) else primary)
+          .copy(alpha = if (highContrast) 0.85f else 0.62f),
+        topLeft = Offset(center.x - charPx * 0.46f, footY - 11f * effScale),
+        size = Size(charPx * 0.92f, 20f * effScale),
+        style = Stroke(width = (if (highContrast) 3f else 2.2f) * effScale),
+      )
+    }
+
+    // 2. Back Cape / Jet-glider behind humanoid torso
+    if (archetype in setOf("boss_vader", "sith_acolyte", "boss_starkiller", "mandalorian", "beskar_mandalorian", "oscorp_goblin_drone", "boss_goblin")) {
+      val capePath = Path().apply {
+        moveTo(center.x - torsoW * 0.48f, shoulderY)
+        lineTo(center.x + torsoW * 0.48f, shoulderY)
+        lineTo(center.x + torsoW * 0.78f + wobble * 0.4f, footY - 4f * effScale)
+        lineTo(center.x - torsoW * 0.78f + wobble * 0.4f, footY - 4f * effScale)
+        close()
+      }
+      drawPath(capePath, color = Color(0xFF0A0D18))
+      drawPath(capePath, color = primary.copy(alpha = 0.8f), style = Stroke(width = 2f * effScale))
+    }
+
+    // 3. Articulated Legs + Oval Boots with comic black ink outlines
+    val legStroke = charPx * 0.12f
+    val lHip = Offset(center.x - torsoW * 0.28f, hipY - 2f * effScale)
+    val rHip = Offset(center.x + torsoW * 0.28f, hipY - 2f * effScale)
+    val lFoot = Offset(center.x - torsoW * 0.34f + stride * charPx * 0.08f, footY)
+    val rFoot = Offset(center.x + torsoW * 0.34f - stride * charPx * 0.08f, footY)
+    val lKnee = Offset((lHip.x + lFoot.x) * 0.5f - 2f * effScale, (lHip.y + lFoot.y) * 0.5f)
+    val rKnee = Offset((rHip.x + rFoot.x) * 0.5f + 2f * effScale, (rHip.y + rFoot.y) * 0.5f)
+
+    // Ink backing legs + colored legs
+    for ((hPt, kPt, fPt) in listOf(Triple(lHip, lKnee, lFoot), Triple(rHip, rKnee, rFoot))) {
+      drawLine(inkBlack, hPt, kPt, strokeWidth = legStroke + inkW * 1.4f, cap = StrokeCap.Round)
+      drawLine(inkBlack, kPt, fPt, strokeWidth = legStroke + inkW * 1.4f, cap = StrokeCap.Round)
+      drawLine(suitBase, hPt, kPt, strokeWidth = legStroke, cap = StrokeCap.Round)
+      drawLine(primary.copy(alpha = 0.85f), kPt, fPt, strokeWidth = legStroke * 0.9f, cap = StrokeCap.Round)
+      // Oval boot matching RigMathAndRenderer hero boots
+      drawOval(
+        color = primary,
+        topLeft = Offset(fPt.x - legStroke * 0.72f, fPt.y - legStroke * 0.4f),
+        size = Size(legStroke * 1.45f, legStroke * 0.85f),
+      )
+      drawOval(
+        color = inkBlack,
+        topLeft = Offset(fPt.x - legStroke * 0.72f, fPt.y - legStroke * 0.4f),
+        size = Size(legStroke * 1.45f, legStroke * 0.85f),
+        style = Stroke(width = inkW * 0.75f),
+      )
+    }
+
+    // 4. Articulated Humanoid Torso (armored chest plate + comic ink outline + faction markings)
+    val torsoTL = Offset(center.x - torsoW * 0.5f, shoulderY)
+    drawRoundRect(
+      color = suitBase,
+      topLeft = torsoTL,
+      size = Size(torsoW, torsoH),
+      cornerRadius = CornerRadius(6f * effScale, 6f * effScale),
+    )
+    // Chest armor accent plate & waist belt
+    drawRoundRect(
+      color = primary.copy(alpha = 0.28f),
+      topLeft = Offset(torsoTL.x + torsoW * 0.14f, torsoTL.y + torsoH * 0.12f),
+      size = Size(torsoW * 0.72f, torsoH * 0.45f),
+      cornerRadius = CornerRadius(4f * effScale, 4f * effScale),
+    )
+    drawRect(
+      color = secondaryTrim,
+      topLeft = Offset(torsoTL.x, torsoTL.y + torsoH * 0.78f),
+      size = Size(torsoW, torsoH * 0.16f),
+    )
+    drawRoundRect(
+      color = inkBlack,
+      topLeft = torsoTL,
+      size = Size(torsoW, torsoH),
+      cornerRadius = CornerRadius(6f * effScale, 6f * effScale),
+      style = Stroke(width = inkW),
+    )
+    drawRoundRect(
       color = primary,
-      topLeft = Offset(center.x - baseRadius, center.y - baseRadius * 0.72f),
-      size = androidx.compose.ui.geometry.Size(baseRadius * 2f, baseRadius * 1.45f),
-      style = Stroke(width = if (highContrast) 4f else if (isElite || isBoss) 3.2f else 2.2f),
+      topLeft = torsoTL,
+      size = Size(torsoW, torsoH),
+      cornerRadius = CornerRadius(6f * effScale, 6f * effScale),
+      style = Stroke(width = 1.6f * effScale),
     )
-  }
+    // Core reactor / chest emblem
+    drawCircle(primary, radius = (if (isBoss) 5.5f else 3.8f) * effScale, center = Offset(center.x, shoulderY + torsoH * 0.36f))
+    drawCircle(Color.White, radius = (if (isBoss) 2.5f else 1.7f) * effScale, center = Offset(center.x, shoulderY + torsoH * 0.36f))
 
-  // Distinct archetype limbs & weapons
-  when (archetype) {
-    "sith_acolyte", "boss_vader" -> {
-      val saberLen = if (archetype == "boss_vader") baseRadius * 2.1f else baseRadius * 1.65f
-      drawLine(Color(0xFFFF1744), Offset(center.x + baseRadius * 0.7f, center.y), Offset(center.x + saberLen, center.y - 22f * effScale + wobble * 0.5f), strokeWidth = 5.5f * effScale, cap = StrokeCap.Round)
-      drawLine(Color.White, Offset(center.x + baseRadius * 0.7f, center.y), Offset(center.x + saberLen, center.y - 22f * effScale + wobble * 0.5f), strokeWidth = 2.0f * effScale, cap = StrokeCap.Round)
-      if (archetype == "boss_vader") {
-        drawLine(Color(0xFF2A0C16), Offset(center.x - baseRadius * 0.8f, center.y), Offset(center.x - baseRadius * 1.25f, center.y + baseRadius * 0.9f), strokeWidth = 9f * effScale, cap = StrokeCap.Round)
-      }
+    // Mech shoulder pylons
+    if (archetype in setOf("mech", "boss_mech", "clockwork_automaton", "b2_super_droid", "super_battle_droid", "boss_atst", "ultron_sentry")) {
+      val pylonColor = if (archetype == "clockwork_automaton") Color(0xFFFFD54F) else Color(0xFFFFAB40)
+      drawLine(inkBlack, Offset(torsoTL.x, shoulderY), Offset(torsoTL.x - 4f * effScale, shoulderY - 12f * effScale), strokeWidth = 7f * effScale, cap = StrokeCap.Round)
+      drawLine(pylonColor, Offset(torsoTL.x, shoulderY), Offset(torsoTL.x - 4f * effScale, shoulderY - 12f * effScale), strokeWidth = 4f * effScale, cap = StrokeCap.Round)
+      drawLine(inkBlack, Offset(torsoTL.x + torsoW, shoulderY), Offset(torsoTL.x + torsoW + 4f * effScale, shoulderY - 12f * effScale), strokeWidth = 7f * effScale, cap = StrokeCap.Round)
+      drawLine(pylonColor, Offset(torsoTL.x + torsoW, shoulderY), Offset(torsoTL.x + torsoW + 4f * effScale, shoulderY - 12f * effScale), strokeWidth = 4f * effScale, cap = StrokeCap.Round)
     }
-    "boss_starkiller" -> {
-      drawLine(Color(0xFF00E5FF), Offset(center.x - baseRadius * 0.7f, center.y + 4f), Offset(center.x - baseRadius * 1.9f, center.y - 16f * effScale + wobble), strokeWidth = 5f * effScale, cap = StrokeCap.Round)
-      drawLine(Color.White, Offset(center.x - baseRadius * 0.7f, center.y + 4f), Offset(center.x - baseRadius * 1.9f, center.y - 16f * effScale + wobble), strokeWidth = 1.8f * effScale, cap = StrokeCap.Round)
-      drawLine(Color(0xFFFF1744), Offset(center.x + baseRadius * 0.7f, center.y + 4f), Offset(center.x + baseRadius * 1.9f, center.y - 16f * effScale - wobble), strokeWidth = 5f * effScale, cap = StrokeCap.Round)
-      drawLine(Color.White, Offset(center.x + baseRadius * 0.7f, center.y + 4f), Offset(center.x + baseRadius * 1.9f, center.y - 16f * effScale - wobble), strokeWidth = 1.8f * effScale, cap = StrokeCap.Round)
-    }
-    "stormtrooper", "dark_trooper", "mandalorian" -> {
-      drawLine(Color(0xFF90A4AE), Offset(center.x + baseRadius * 0.5f, center.y + 2f * effScale), Offset(center.x + baseRadius * 1.45f, center.y - 2f * effScale), strokeWidth = 4.2f * effScale, cap = StrokeCap.Round)
-      drawCircle(if (archetype == "mandalorian") Color(0xFFFFD54F) else Color(0xFFFF1744), radius = 3.5f * effScale, center = Offset(center.x + baseRadius * 1.45f, center.y - 2f * effScale))
-      if (archetype == "dark_trooper" || archetype == "mandalorian") {
-        drawCircle(Color(0xFFFF6D00), radius = 4f * effScale, center = Offset(center.x - baseRadius * 0.7f, center.y + baseRadius * 0.55f))
-      }
-    }
-    "slasher", "necromorph" -> {
-      val bladeCol = if (archetype == "necromorph") Color(0xFFFFD180) else Color(0xFFFFAB40)
-      drawLine(bladeCol, Offset(center.x - baseRadius * 0.7f, center.y - 6f * effScale), Offset(center.x - baseRadius * 1.55f, center.y - 18f * effScale + wobble), strokeWidth = 4.2f * effScale, cap = StrokeCap.Round)
-      drawLine(primary, Offset(center.x - baseRadius * 1.55f, center.y - 18f * effScale + wobble), Offset(center.x - baseRadius * 1.15f, center.y + 12f * effScale), strokeWidth = 3f * effScale, cap = StrokeCap.Round)
-      drawLine(bladeCol, Offset(center.x + baseRadius * 0.7f, center.y - 6f * effScale), Offset(center.x + baseRadius * 1.55f, center.y - 18f * effScale - wobble), strokeWidth = 4.2f * effScale, cap = StrokeCap.Round)
-      drawLine(primary, Offset(center.x + baseRadius * 1.55f, center.y - 18f * effScale - wobble), Offset(center.x + baseRadius * 1.15f, center.y + 12f * effScale), strokeWidth = 3f * effScale, cap = StrokeCap.Round)
-    }
-    "gentek_mutant" -> {
-      drawLine(Color(0xFFE040FB), Offset(center.x - baseRadius * 0.8f, center.y), Offset(center.x - baseRadius * 1.65f, center.y - 8f * effScale + wobble), strokeWidth = 6f * effScale, cap = StrokeCap.Round)
-      drawCircle(Color(0xFFFF1744), radius = 5.5f * effScale, center = Offset(center.x - baseRadius * 1.65f, center.y - 8f * effScale + wobble))
-      drawLine(primary, Offset(center.x + baseRadius * 0.8f, center.y), Offset(center.x + baseRadius * 1.25f, center.y + 10f * effScale - wobble), strokeWidth = 3.5f * effScale, cap = StrokeCap.Round)
-    }
-    "water_hive_swarm" -> {
-      for (sp in -1..1) {
-        drawLine(Color(0xFF00E5FF), Offset(center.x + sp * 5f * effScale, center.y - baseRadius * 0.7f), Offset(center.x + sp * 9f * effScale, center.y - baseRadius * 1.35f + wobble * 0.4f), strokeWidth = 2.6f * effScale, cap = StrokeCap.Round)
-      }
-    }
-    "dup_conduit" -> {
-      val orbitX = cos(animPhase) * baseRadius * 1.35f
-      val orbitY = sin(animPhase) * baseRadius * 0.65f
-      drawRect(Color(0xFFFFAB40), topLeft = Offset(center.x + orbitX - 3.5f * effScale, center.y + orbitY - 3.5f * effScale), size = androidx.compose.ui.geometry.Size(7f * effScale, 7f * effScale))
-      drawRect(Color(0xFF90A4AE), topLeft = Offset(center.x - orbitX - 3.5f * effScale, center.y - orbitY - 3.5f * effScale), size = androidx.compose.ui.geometry.Size(7f * effScale, 7f * effScale))
-    }
-    "cosmic_raider" -> {
-      drawLine(Color(0xFF40C4FF), Offset(center.x + baseRadius * 0.6f, center.y + 4f * effScale), Offset(center.x + baseRadius * 1.55f, center.y - 12f * effScale), strokeWidth = 3.5f * effScale, cap = StrokeCap.Round)
-      drawCircle(Color(0xFFE040FB), radius = 4f * effScale, center = Offset(center.x + baseRadius * 1.55f, center.y - 12f * effScale))
-    }
-    "rift_phantom" -> {
-      drawLine(Color(0xFF00E5FF).copy(alpha = 0.6f), Offset(center.x - baseRadius * 0.5f, center.y + baseRadius * 0.5f), Offset(center.x - baseRadius * 0.8f, center.y + baseRadius * 1.1f + wobble), strokeWidth = 3f * effScale, cap = StrokeCap.Round)
-      drawLine(Color(0xFF00E5FF).copy(alpha = 0.6f), Offset(center.x + baseRadius * 0.5f, center.y + baseRadius * 0.5f), Offset(center.x + baseRadius * 0.8f, center.y + baseRadius * 1.1f - wobble), strokeWidth = 3f * effScale, cap = StrokeCap.Round)
-    }
-    "boss_hydra" -> {
-      for (h in -1..1) {
-        val hx = center.x + h * 13f * effScale
-        val hy = center.y - baseRadius * 0.9f + kotlin.math.abs(h) * 5f * effScale + wobble * 0.6f
-        drawLine(primary, center, Offset(hx, hy), strokeWidth = 5f * effScale, cap = StrokeCap.Round)
-        drawCircle(Color.White, radius = 6f * effScale, center = Offset(hx, hy))
-      }
-    }
-    "symbiote_stalker", "boss_venom" -> {
-      drawLine(Color(0xFFE040FB), Offset(center.x - baseRadius * 0.7f, center.y - 4f), Offset(center.x - baseRadius * 1.75f, center.y - 16f * effScale + wobble), strokeWidth = 5f * effScale, cap = StrokeCap.Round)
-      drawLine(Color(0xFFE040FB), Offset(center.x + baseRadius * 0.7f, center.y - 4f), Offset(center.x + baseRadius * 1.75f, center.y - 16f * effScale - wobble), strokeWidth = 5f * effScale, cap = StrokeCap.Round)
-      drawCircle(Color.White, radius = 4f * effScale, center = Offset(center.x - 5f * effScale, center.y - 6f * effScale))
-      drawCircle(Color.White, radius = 4f * effScale, center = Offset(center.x + 5f * effScale, center.y - 6f * effScale))
-    }
-    "oscorp_goblin_drone", "boss_goblin" -> {
-      // Sky-Glider wings & Pumpkin orb
-      drawLine(Color(0xFF90A4AE), Offset(center.x - baseRadius * 1.55f, center.y + 8f * effScale), Offset(center.x + baseRadius * 1.55f, center.y + 8f * effScale), strokeWidth = 4.5f * effScale, cap = StrokeCap.Round)
-      drawCircle(Color(0xFFFF6D00), radius = 5f * effScale, center = Offset(center.x + baseRadius * 1.2f, center.y - 8f * effScale + wobble))
-    }
-    "trooper", "blackwatch", "blackgate_enforcer", "ultron_sentry" -> {
-      drawLine(Color(0xFF90A4AE), Offset(center.x + baseRadius * 0.6f, center.y + 2f * effScale), Offset(center.x + baseRadius * 1.38f, center.y + 4f * effScale), strokeWidth = 4.5f * effScale, cap = StrokeCap.Round)
-      drawCircle(primary, radius = 3.5f * effScale, center = Offset(center.x + baseRadius * 1.38f, center.y + 4f * effScale))
-    }
-    else -> {
-      drawLine(primary, Offset(center.x - baseRadius * 0.85f, center.y - 2f * effScale), Offset(center.x - baseRadius * 1.15f, center.y + 8f * effScale + wobble), strokeWidth = 3.5f * effScale, cap = StrokeCap.Round)
-      drawLine(primary, Offset(center.x + baseRadius * 0.85f, center.y - 2f * effScale), Offset(center.x + baseRadius * 1.15f, center.y + 8f * effScale - wobble), strokeWidth = 3.5f * effScale, cap = StrokeCap.Round)
-    }
-  }
 
-  // Head + Glowing Eyes / Visor
-  val headCenter = Offset(center.x, center.y - 4f * effScale)
-  drawCircle(color = Color(0xFF0B101C), radius = baseRadius * 0.52f, center = headCenter)
-  drawCircle(color = primary, radius = baseRadius * 0.52f, center = headCenter, style = Stroke(width = 2f * effScale))
-  val eyeColor = if (stasisActive) Color(0xFFFFD54F) else if (isElite || isBoss || highContrast) Color.White else primary
-  drawCircle(eyeColor, radius = (if (isBoss) 3.5f else 2.5f) * effScale, center = Offset(headCenter.x - 4f * effScale, headCenter.y - 1f * effScale))
-  drawCircle(eyeColor, radius = (if (isBoss) 3.5f else 2.5f) * effScale, center = Offset(headCenter.x + 4f * effScale, headCenter.y - 1f * effScale))
+    // 5. Articulated Arms + Archetype Weapons
+    val lSh = Offset(center.x - torsoW * 0.52f, shoulderY + 3f * effScale)
+    val rSh = Offset(center.x + torsoW * 0.52f, shoulderY + 3f * effScale)
+    val lHand = Offset(center.x - torsoW * 0.85f, hipY + armSwing)
+    val rHand = Offset(center.x + torsoW * 0.90f, hipY - armSwing)
+    val armStroke = charPx * 0.105f
+    drawLine(inkBlack, lSh, lHand, strokeWidth = armStroke + inkW * 1.2f, cap = StrokeCap.Round)
+    drawLine(suitBase, lSh, lHand, strokeWidth = armStroke, cap = StrokeCap.Round)
+    drawCircle(primary, radius = armStroke * 0.58f, center = lHand)
+    drawLine(inkBlack, rSh, rHand, strokeWidth = armStroke + inkW * 1.2f, cap = StrokeCap.Round)
+    drawLine(suitBase, rSh, rHand, strokeWidth = armStroke, cap = StrokeCap.Round)
+    drawCircle(primary, radius = armStroke * 0.58f, center = rHand)
 
-  // Boss / Elite / Armored / Damaged HP & Armor pip bars
-  val barW = baseRadius * 2f
-  val barY = center.y - baseRadius - 8f * effScale
-  if (isBoss || isElite || hp < maxHp || armor > 0) {
-    val ratio = (hp.toFloat() / maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
-    drawLine(Color(0xAA000000), Offset(center.x - barW * 0.5f, barY), Offset(center.x + barW * 0.5f, barY), strokeWidth = 5f * effScale, cap = StrokeCap.Round)
-    drawLine(primary, Offset(center.x - barW * 0.5f, barY), Offset(center.x - barW * 0.5f + barW * ratio, barY), strokeWidth = 3.5f * effScale, cap = StrokeCap.Round)
-  }
-  if (maxArmor > 0 && armor > 0) {
-    val armRatio = (armor.toFloat() / maxArmor.coerceAtLeast(1)).coerceIn(0f, 1f)
-    val armY = barY - 5.5f * effScale
-    drawLine(Color(0xBB0A192F), Offset(center.x - barW * 0.5f, armY), Offset(center.x + barW * 0.5f, armY), strokeWidth = 4.2f * effScale, cap = StrokeCap.Round)
-    drawLine(Color(0xFFB0BEC5), Offset(center.x - barW * 0.5f, armY), Offset(center.x - barW * 0.5f + barW * armRatio, armY), strokeWidth = 3f * effScale, cap = StrokeCap.Round)
-  }
-  if (immuneColors.isNotEmpty()) {
-    drawCircle(
-      color = immuneColors.first().copy(alpha = 0.38f),
-      radius = baseRadius * 1.38f,
-      center = center,
-      style = Stroke(width = 2.2f * effScale),
+    when (archetype) {
+      "sith_acolyte", "boss_vader" -> {
+        val saberEnd = Offset(rHand.x + charPx * 0.34f, rHand.y - charPx * 0.42f + wobble * 0.4f)
+        drawLine(Color(0xFFFF1744), rHand, saberEnd, strokeWidth = 5.5f * effScale, cap = StrokeCap.Round)
+        drawLine(Color.White, rHand, saberEnd, strokeWidth = 2.1f * effScale, cap = StrokeCap.Round)
+      }
+      "boss_starkiller" -> {
+        val saberL = Offset(lHand.x - charPx * 0.32f, lHand.y - charPx * 0.38f + wobble)
+        val saberR = Offset(rHand.x + charPx * 0.32f, rHand.y - charPx * 0.38f - wobble)
+        drawLine(Color(0xFF00E5FF), lHand, saberL, strokeWidth = 5f * effScale, cap = StrokeCap.Round)
+        drawLine(Color.White, lHand, saberL, strokeWidth = 1.9f * effScale, cap = StrokeCap.Round)
+        drawLine(Color(0xFFFF1744), rHand, saberR, strokeWidth = 5f * effScale, cap = StrokeCap.Round)
+        drawLine(Color.White, rHand, saberR, strokeWidth = 1.9f * effScale, cap = StrokeCap.Round)
+      }
+      "slasher", "necromorph", "gentek_mutant", "symbiote_stalker", "boss_venom", "zed_gorefast", "zed_cyst" -> {
+        val clawCol = if (archetype == "symbiote_stalker" || archetype == "boss_venom") Color(0xFFE040FB) else primary
+        drawLine(inkBlack, lHand, Offset(lHand.x - 14f * effScale, lHand.y - 16f * effScale), strokeWidth = 6f * effScale, cap = StrokeCap.Round)
+        drawLine(clawCol, lHand, Offset(lHand.x - 14f * effScale, lHand.y - 16f * effScale), strokeWidth = 3.5f * effScale, cap = StrokeCap.Round)
+        drawLine(inkBlack, rHand, Offset(rHand.x + 16f * effScale, rHand.y - 18f * effScale), strokeWidth = 6.5f * effScale, cap = StrokeCap.Round)
+        drawLine(clawCol, rHand, Offset(rHand.x + 16f * effScale, rHand.y - 18f * effScale), strokeWidth = 3.8f * effScale, cap = StrokeCap.Round)
+      }
+      "zed_fleshpound", "zed_scrake" -> {
+        // Dual spinning gauntlet grinders / chainsaw arm
+        val spinColor = if (archetype == "zed_fleshpound") Color(0xFFFFD54F) else Color(0xFFFF3D71)
+        drawCircle(inkBlack, radius = 9.5f * effScale, center = lHand)
+        drawCircle(spinColor, radius = 6.8f * effScale, center = lHand)
+        drawCircle(inkBlack, radius = 9.5f * effScale, center = rHand)
+        drawCircle(spinColor, radius = 6.8f * effScale, center = rHand)
+        drawLine(Color.White, rHand, Offset(rHand.x + 16f * effScale, rHand.y - 8f * effScale), strokeWidth = 3.5f * effScale, cap = StrokeCap.Round)
+      }
+      "boss_patriarch" -> {
+        // Patriarch Heavy Bio-Minigun & Tentacle Claw Arm
+        val barrelEnd = Offset(rHand.x + 22f * effScale, rHand.y - 6f * effScale)
+        drawLine(inkBlack, rHand, barrelEnd, strokeWidth = 9f * effScale, cap = StrokeCap.Round)
+        drawLine(Color(0xFF90A4AE), rHand, barrelEnd, strokeWidth = 5.5f * effScale, cap = StrokeCap.Round)
+        drawCircle(Color(0xFFFF1744), radius = 4.5f * effScale, center = barrelEnd)
+        drawLine(Color(0xFF00E676), lHand, Offset(lHand.x - 16f * effScale, lHand.y - 14f * effScale), strokeWidth = 4.5f * effScale, cap = StrokeCap.Round)
+      }
+      "dup_conduit" -> {
+        val orbitX = cos(animPhase) * baseRadius * 1.15f
+        val orbitY = sin(animPhase) * baseRadius * 0.55f
+        drawRect(Color(0xFFFFAB40), topLeft = Offset(center.x + orbitX - 4f * effScale, center.y + orbitY - 4f * effScale), size = Size(8f * effScale, 8f * effScale))
+        drawRect(Color(0xFF90A4AE), topLeft = Offset(center.x - orbitX - 4f * effScale, center.y - orbitY - 4f * effScale), size = Size(8f * effScale, 8f * effScale))
+      }
+      "boss_hydra" -> {
+        for (h in -1..1) {
+          val hx = center.x + h * 15f * effScale
+          val hy = headCenter.y - 18f * effScale + kotlin.math.abs(h) * 5f * effScale + wobble * 0.5f
+          drawLine(inkBlack, headCenter, Offset(hx, hy), strokeWidth = 7f * effScale, cap = StrokeCap.Round)
+          drawLine(primary, headCenter, Offset(hx, hy), strokeWidth = 4.2f * effScale, cap = StrokeCap.Round)
+          drawCircle(Color.White, radius = 4.5f * effScale, center = Offset(hx, hy))
+        }
+      }
+      "boss_darth_maul" -> {
+        val saberA = Offset(rHand.x + charPx * 0.36f, rHand.y - charPx * 0.44f + wobble * 0.3f)
+        val saberB = Offset(lHand.x - charPx * 0.36f, lHand.y + charPx * 0.24f - wobble * 0.3f)
+        drawLine(Color(0xFFFF1744), lHand, saberB, strokeWidth = 5.6f * effScale, cap = StrokeCap.Round)
+        drawLine(Color.White, lHand, saberB, strokeWidth = 2.0f * effScale, cap = StrokeCap.Round)
+        drawLine(Color(0xFFFF1744), rHand, saberA, strokeWidth = 5.6f * effScale, cap = StrokeCap.Round)
+        drawLine(Color.White, rHand, saberA, strokeWidth = 2.0f * effScale, cap = StrokeCap.Round)
+      }
+      "boss_shao_kahn" -> {
+        val hammerHead = Offset(rHand.x + 18f * effScale, rHand.y - 22f * effScale)
+        drawLine(inkBlack, rHand, hammerHead, strokeWidth = 6f * effScale, cap = StrokeCap.Round)
+        drawLine(Color(0xFFFFD54F), rHand, hammerHead, strokeWidth = 3.5f * effScale, cap = StrokeCap.Round)
+        drawRect(Color(0xFFFFAB40), topLeft = Offset(hammerHead.x - 10f * effScale, hammerHead.y - 6f * effScale), size = Size(20f * effScale, 12f * effScale))
+        drawRect(inkBlack, topLeft = Offset(hammerHead.x - 10f * effScale, hammerHead.y - 6f * effScale), size = Size(20f * effScale, 12f * effScale), style = Stroke(width = 2f * effScale))
+      }
+      "boss_goro", "mk_shokan" -> {
+        val upperL = Offset(lSh.x - 16f * effScale, lSh.y - 12f * effScale + armSwing)
+        val upperR = Offset(rSh.x + 16f * effScale, rSh.y - 12f * effScale - armSwing)
+        drawLine(inkBlack, lSh, upperL, strokeWidth = armStroke + 2f * effScale, cap = StrokeCap.Round)
+        drawLine(primary, lSh, upperL, strokeWidth = armStroke * 0.85f, cap = StrokeCap.Round)
+        drawLine(inkBlack, rSh, upperR, strokeWidth = armStroke + 2f * effScale, cap = StrokeCap.Round)
+        drawLine(primary, rSh, upperR, strokeWidth = armStroke * 0.85f, cap = StrokeCap.Round)
+      }
+      "ds_leaper", "ds_brute", "boss_hivemind", "mk_tarkatan" -> {
+        val bladeCol = if (archetype == "mk_tarkatan") Color(0xFFECEFF1) else primary
+        drawLine(inkBlack, lHand, Offset(lHand.x - 17f * effScale, lHand.y - 18f * effScale), strokeWidth = 6.5f * effScale, cap = StrokeCap.Round)
+        drawLine(bladeCol, lHand, Offset(lHand.x - 17f * effScale, lHand.y - 18f * effScale), strokeWidth = 3.8f * effScale, cap = StrokeCap.Round)
+        drawLine(inkBlack, rHand, Offset(rHand.x + 18f * effScale, rHand.y - 20f * effScale), strokeWidth = 7f * effScale, cap = StrokeCap.Round)
+        drawLine(bladeCol, rHand, Offset(rHand.x + 18f * effScale, rHand.y - 20f * effScale), strokeWidth = 4f * effScale, cap = StrokeCap.Round)
+        if (archetype == "boss_hivemind") {
+          drawLine(Color(0xFFFF3D71), headCenter, Offset(headCenter.x - 18f * effScale, headCenter.y - 22f * effScale), strokeWidth = 4f * effScale, cap = StrokeCap.Round)
+          drawLine(Color(0xFFFF3D71), headCenter, Offset(headCenter.x + 18f * effScale, headCenter.y - 22f * effScale), strokeWidth = 4f * effScale, cap = StrokeCap.Round)
+        }
+      }
+      "boss_thanos", "boss_ultron", "sentinel_titan" -> {
+        val gauntletCol = if (archetype == "boss_thanos") Color(0xFFFFD54F) else primary
+        drawCircle(inkBlack, radius = 9f * effScale, center = lHand)
+        drawCircle(gauntletCol, radius = 6.4f * effScale, center = lHand)
+        if (archetype == "boss_thanos") {
+          drawCircle(Color(0xFFE040FB), radius = 2.6f * effScale, center = lHand)
+          drawCircle(Color(0xFF00E5FF), radius = 2.2f * effScale, center = Offset(lHand.x + 3.5f * effScale, lHand.y - 2f * effScale))
+        }
+        drawLine(gauntletCol, rHand, Offset(rHand.x + 18f * effScale, rHand.y - 8f * effScale), strokeWidth = 4.2f * effScale, cap = StrokeCap.Round)
+      }
+      "oscorp_goblin_drone", "boss_goblin" -> {
+        drawLine(Color(0xFF90A4AE), Offset(center.x - charPx * 0.55f, footY), Offset(center.x + charPx * 0.55f, footY), strokeWidth = 4.5f * effScale, cap = StrokeCap.Round)
+        drawCircle(Color(0xFFFF6D00), radius = 5f * effScale, center = Offset(rHand.x + 4f * effScale, rHand.y - 8f * effScale))
+      }
+      else -> {
+        // Handheld rifle / energy blaster
+        val gunEnd = Offset(rHand.x + 15f * effScale, rHand.y - 3f * effScale)
+        drawLine(inkBlack, rHand, gunEnd, strokeWidth = 6f * effScale, cap = StrokeCap.Round)
+        drawLine(Color(0xFF90A4AE), rHand, gunEnd, strokeWidth = 3.4f * effScale, cap = StrokeCap.Round)
+        drawCircle(primary, radius = 3f * effScale, center = gunEnd)
+      }
+    }
+
+    // 6. Neck & Proportional Character Head / Helmet / Visor / Glowing Eyes
+    val headR = charPx * 0.145f
+    drawLine(inkBlack, Offset(center.x, shoulderY), Offset(center.x, headCenter.y + headR * 0.7f), strokeWidth = headR * 0.75f)
+    drawCircle(color = suitBase, radius = headR, center = headCenter)
+    drawCircle(color = inkBlack, radius = headR, center = headCenter, style = Stroke(width = inkW))
+    drawCircle(color = primary, radius = headR, center = headCenter, style = Stroke(width = 1.6f * effScale))
+
+    // Distinct visor / eyes
+    val eyeColor = if (stasisActive) Color(0xFFFFD54F) else if (isElite || isBoss || highContrast) Color.White else primary
+    drawRoundRect(
+      color = Color(0xFF060911),
+      topLeft = Offset(headCenter.x - headR * 0.72f, headCenter.y - headR * 0.26f),
+      size = Size(headR * 1.44f, headR * 0.42f),
+      cornerRadius = CornerRadius(3f * effScale, 3f * effScale),
     )
-    val pipY = barY - (if (maxArmor > 0 && armor > 0) 11.5f else 6.5f) * effScale
-    immuneColors.take(2).forEachIndexed { idx, immCol ->
-      val pipX = center.x + ((idx - (immuneColors.size.coerceAtMost(2) - 1) / 2f) * 11f * effScale)
-      drawCircle(Color.Black, radius = 4.6f * effScale, center = Offset(pipX, pipY))
-      drawCircle(immCol, radius = 3.2f * effScale, center = Offset(pipX, pipY))
+    drawCircle(eyeColor, radius = (if (isBoss) 3.0f else 2.2f) * effScale, center = Offset(headCenter.x - headR * 0.34f, headCenter.y - headR * 0.05f))
+    drawCircle(eyeColor, radius = (if (isBoss) 3.0f else 2.2f) * effScale, center = Offset(headCenter.x + headR * 0.34f, headCenter.y - headR * 0.05f))
+
+    // 7. Boss / Elite / Armored / Damaged HP & Armor pip bars
+    val barW = charPx * 0.76f
+    val barY = headCenter.y - headR - 9f * effScale
+    if (isBoss || isElite || hp < maxHp || armor > 0) {
+      val ratio = (hp.toFloat() / maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+      drawLine(Color(0xAA000000), Offset(center.x - barW * 0.5f, barY), Offset(center.x + barW * 0.5f, barY), strokeWidth = 5f * effScale, cap = StrokeCap.Round)
+      drawLine(primary, Offset(center.x - barW * 0.5f, barY), Offset(center.x - barW * 0.5f + barW * ratio, barY), strokeWidth = 3.5f * effScale, cap = StrokeCap.Round)
     }
-  }
+    if (maxArmor > 0 && armor > 0) {
+      val armRatio = (armor.toFloat() / maxArmor.coerceAtLeast(1)).coerceIn(0f, 1f)
+      val armY = barY - 5.5f * effScale
+      drawLine(Color(0xBB0A192F), Offset(center.x - barW * 0.5f, armY), Offset(center.x + barW * 0.5f, armY), strokeWidth = 4.2f * effScale, cap = StrokeCap.Round)
+      drawLine(Color(0xFFB0BEC5), Offset(center.x - barW * 0.5f, armY), Offset(center.x - barW * 0.5f + barW * armRatio, armY), strokeWidth = 3f * effScale, cap = StrokeCap.Round)
+    }
+    if (immuneColors.isNotEmpty()) {
+      drawCircle(
+        color = immuneColors.first().copy(alpha = 0.38f),
+        radius = charPx * 0.52f,
+        center = center,
+        style = Stroke(width = 2.2f * effScale),
+      )
+      val pipY = barY - (if (maxArmor > 0 && armor > 0) 11.5f else 6.5f) * effScale
+      immuneColors.take(2).forEachIndexed { idx, immCol ->
+        val pipX = center.x + ((idx - (immuneColors.size.coerceAtMost(2) - 1) / 2f) * 11f * effScale)
+        drawCircle(Color.Black, radius = 4.6f * effScale, center = Offset(pipX, pipY))
+        drawCircle(immCol, radius = 3.2f * effScale, center = Offset(pipX, pipY))
+      }
+    }
   } catch (t: Throwable) {
     android.util.Log.e("ArenaHostile", "Error drawing hostile", t)
   }

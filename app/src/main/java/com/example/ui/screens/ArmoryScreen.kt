@@ -1384,6 +1384,20 @@ private fun ArmoryModuleCard(
               color = Color(starMeta.colorHex),
               fontWeight = FontWeight.Bold,
             )
+            if (item.equipped) {
+              Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = Color(0xFF00E676).copy(alpha = 0.22f),
+              ) {
+                Text(
+                  text = "EQUIPPED",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.ExtraBold,
+                  color = Color(0xFF00E676),
+                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+              }
+            }
           }
           Spacer(Modifier.height(2.dp))
           Text(
@@ -1746,7 +1760,7 @@ private fun VehiclesCollectionTab(
               ),
               modifier = Modifier.heightIn(min = 48.dp).testTag("equip_vehicle_btn_${spec.id}"),
             ) {
-              Text(if (isEquipped) "DEPLOYED" else "EQUIP", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+              Text(if (isEquipped) "EQUIPPED" else "EQUIP", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
             }
           }
 

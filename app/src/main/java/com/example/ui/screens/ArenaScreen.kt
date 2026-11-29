@@ -11,6 +11,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -419,7 +420,11 @@ fun ArenaScreen(
             KeyEvent.KEYCODE_M -> { sim.triggerMagicSpell(); true }
             KeyEvent.KEYCODE_H -> { sim.triggerSpiritThoughtHeal(); true }
             KeyEvent.KEYCODE_K -> { sim.triggerAegisBarrier(); true }
-            KeyEvent.KEYCODE_U -> { showFieldUpgradesDialog = !showFieldUpgradesDialog; true }
+            KeyEvent.KEYCODE_U -> {
+              if (!showFieldUpgradesDialog) sim.openInGameXpMenu()
+              showFieldUpgradesDialog = !showFieldUpgradesDialog
+              true
+            }
             KeyEvent.KEYCODE_B -> { sim.triggerBaseDefenseRaid(); true }
             KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_BUTTON_B -> { sim.triggerDash(); true }
             else -> false
@@ -468,8 +473,16 @@ fun ArenaScreen(
               )
             }
             Column {
-              val elimTarget = if (mode.id == "multiplayer") "${sim.hudElims}/25" else "${sim.hudElims}"
+              val isMpMode = mode.id == "multiplayer" || mode.id.startsWith("mp_")
+              val elimTarget = if (isMpMode) "${sim.hudElims}/${sim.hudMpTargetScore}" else "${sim.hudElims}"
               val densStr = String.format(Locale.US, "%.2fx", progression.levelCustom.enemyDensityMultiplier)
+              val wpnRarityTag = sim.hudActiveWeaponRarity.label.uppercase()
+              val wonderTag = sim.hudActiveWonder?.let { " • ★${it.shortTag}[${sim.hudActiveWonderRarity.label.uppercase()}]" }.orEmpty()
+              val travTag = when {
+                sim.hudOnZipline -> " • ⚡ZIP"
+                sim.hudInWater -> " • 💧WATER"
+                else -> ""
+              }
               Text(
                 text = "${activeAreaSpec.name.substringBefore(" (")} • ${mode.shortTag} • PACK ${formatRoundRoman(sim.hudPackTier.toLong())} • COL-${sim.collectionDifficulty.shortTag} • ${sim.ngPlusSpec.shortTag} $densStr",
                 style = MaterialTheme.typography.titleSmall,
@@ -477,20 +490,50 @@ fun ArenaScreen(
                 maxLines = 1,
               )
               Text(
-                text = "SEC: ${sim.hudCurrentSectionName} • SCORE ${sim.hudScore} • ELIMS $elimTarget • SHD ${sim.hudShield}/${sim.effectiveMaxShield()} • MP ${sim.hudMana.toInt()}/${sim.hudManaMax.toInt()}",
+                text = "SEC: ${sim.hudCurrentSectionName} • SCORE ${sim.hudScore} • ELIMS $elimTarget • SHD ${sim.hudShield}/${sim.effectiveMaxShield()} • MP ${sim.hudMana.toInt()}/${sim.hudManaMax.toInt()}$travTag",
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White,
                 maxLines = 1,
               )
+              if (mode.id.startsWith("mp_")) {
+                val mpDetails = when (mode.id) {
+                  "mp_one_in_chamber" -> "OITC • AMMO ${sim.hudMpOitcAmmo} • LIVES ${sim.hudMpLivesLeft} • TARGET ${sim.hudMpTargetScore}"
+                  "mp_attack_undead" -> "UNDEAD SURVIVAL • ${sim.hudMpInfectSecLeft}s LEFT • KILLS ${sim.hudMpScoreAlly}"
+                  "mp_gun_game" -> "GUN GAME • TIER ${sim.hudMpGunGameTier}/${sim.hudMpTargetScore}"
+                  "mp_domination", "mp_hardpoint" -> "ALLY ${sim.hudMpScoreAlly} - ${sim.hudMpScoreEnemy} ENEMY (${sim.hudMpTargetScore}) ${sim.hudMpZoneSummary?.let { "• $it" }.orEmpty()}"
+                  else -> "ALLY ${sim.hudMpScoreAlly} - ${sim.hudMpScoreEnemy} ENEMY • TARGET ${sim.hudMpTargetScore}"
+                }
+                Text(
+                  text = mpDetails,
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = Color(0xFF00E5FF),
+                  maxLines = 1,
+                  modifier = Modifier.testTag("arena_mp_hud_badge"),
+                )
+              }
+              Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = if (sim.hudPendingDraftCount > 0) Color(0xFFFFD54F).copy(alpha = 0.22f) else Color.Transparent,
+                modifier = Modifier
+                  .clip(RoundedCornerShape(6.dp))
+                  .clickable {
+                    sim.openInGameXpMenu()
+                    showFieldUpgradesDialog = true
+                  }
+                  .testTag("arena_survival_protection_hud"),
+              ) {
+                Text(
+                  text = "DOA x${String.format(Locale.US, "%.1f", sim.hudDoaMultiplier)} • ${sim.hudEpoch.shortTag} • LV ${sim.hudMatchLevel} • PLATES ${sim.hudArmorPlates}/${sim.hudMaxArmorPlates}${if (sim.hudPendingDraftCount > 0) " • ⭐ UPGRADE READY (${sim.hudPendingDraftCount})" else ""}",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = if (sim.hudPendingDraftCount > 0) FontWeight.Bold else FontWeight.Normal,
+                  color = if (sim.hudPendingDraftCount > 0) Color(0xFFFFD54F) else Color(sim.hudEpoch.accentHex),
+                  modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                  maxLines = 1,
+                )
+              }
               Text(
-                text = "DOA x${String.format(Locale.US, "%.1f", sim.hudDoaMultiplier)} • ${sim.hudEpoch.shortTag} • LV ${sim.hudMatchLevel} • PLATES ${sim.hudArmorPlates}/${sim.hudMaxArmorPlates} • TURRETS ${sim.hudTurretCount} • BASE ${sim.hudBaseHp}",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(sim.hudEpoch.accentHex),
-                modifier = Modifier.testTag("arena_survival_protection_hud"),
-                maxLines = 1,
-              )
-              Text(
-                text = "${activeOutfit.nameWithVersion} • 🚗 ${sim.activeVehicleSpec?.name ?: "Escort"} • ${sim.hudActiveWeaponName} • G:${sim.goldEarned} D:${sim.availableDiamondsInMatch()} $:${sim.availableTuuCashInMatch()}",
+                text = "${activeOutfit.nameWithVersion} • 🚗 ${sim.activeVehicleSpec?.name ?: "Escort"} • ${sim.hudActiveWeaponName} [$wpnRarityTag]$wonderTag • G:${sim.goldEarned} D:${sim.availableDiamondsInMatch()} $:${sim.availableTuuCashInMatch()}",
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(sim.loadout.activePassVersion.accentHex),
                 modifier = Modifier.testTag("arena_level_weapon_hud"),
@@ -582,13 +625,16 @@ fun ArenaScreen(
               }
             }
             OutlinedButton(
-              onClick = { showFieldUpgradesDialog = true },
+              onClick = {
+                sim.openInGameXpMenu()
+                showFieldUpgradesDialog = true
+              },
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
               modifier = Modifier.height(48.dp).testTag("arena_field_upgrades_btn"),
             ) {
               Text(
-                text = if (sim.hudPendingDraftCount > 0) "UPG (${sim.hudPendingDraftCount})" else "UPG/AGE",
+                text = if (sim.hudPendingDraftCount > 0) "⭐ LEVEL UP (${sim.hudPendingDraftCount})" else "XP & UPGRADES",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = if (sim.hudPendingDraftCount > 0) Color(0xFFFFD54F) else MaterialTheme.colorScheme.primary,
@@ -705,16 +751,26 @@ fun ArenaScreen(
             Box(
               modifier = Modifier
                 .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .height(10.dp)
+                .clip(RoundedCornerShape(4.dp))
                 .background(Color(0xFF0E1B24))
+                .border(
+                  width = if (sim.hudPendingDraftCount > 0) 1.dp else 0.5.dp,
+                  color = if (sim.hudPendingDraftCount > 0) Color(0xFFFFD54F) else Color(0xFF69F0AE).copy(alpha = 0.45f),
+                  shape = RoundedCornerShape(4.dp),
+                )
+                .clickable {
+                  sim.openInGameXpMenu()
+                  showFieldUpgradesDialog = true
+                }
+                .testTag("arena_xp_progress_bar"),
             ) {
               val xpPct = (sim.hudMatchXp.toFloat() / sim.hudMatchXpNext.coerceAtLeast(1L)).let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
               Box(
                 modifier = Modifier
                   .fillMaxWidth(xpPct)
-                  .height(4.dp)
-                  .background(Color(0xFF69F0AE))
+                  .height(10.dp)
+                  .background(if (sim.hudPendingDraftCount > 0) Color(0xFFFFD54F) else Color(0xFF69F0AE))
               )
             }
           }
@@ -760,8 +816,9 @@ fun ArenaScreen(
                 color = Color(activeWonder.accentHex).copy(alpha = 0.22f),
                 modifier = Modifier.border(1.dp, Color(activeWonder.accentHex), RoundedCornerShape(6.dp)).testTag("arena_wonder_badge"),
               ) {
+                val boostSuffix = if (sim.hudWonderMapBoosted) " ⚡MAP x1.65" else ""
                 Text(
-                  text = "WONDER: ${activeWonder.shortTag} (${sim.hudWonderSecLeft}s)",
+                  text = "WONDER: ${activeWonder.shortTag} (${sim.hudWonderSecLeft}s)$boostSuffix",
                   style = MaterialTheme.typography.labelSmall,
                   fontWeight = FontWeight.Bold,
                   color = Color(activeWonder.accentHex),
@@ -967,31 +1024,32 @@ fun ArenaScreen(
           drawCircle(Color.White, radius = 4f * dScale, center = pos)
         }
 
-        // Random Mystery Wonder Weapon Pickups
+        // Random Mystery Wonder Weapon Pickups (scaled by Rarity)
         for (i in 0 until sim.wonderPickups.size) {
           val wp = sim.wonderPickups.getOrNull(i) ?: continue
           val pos = worldToPerspectiveScreen(wp.x, wp.y, camX, camY, w, h)
           val wpScale = perspectiveScaleForRelY(wp.y - camY, w, h)
           if (pos.x < -30f * resScale || pos.x > w + 30f * resScale || pos.y < -30f * resScale || pos.y > h + 30f * resScale) continue
+          val rCol = Color(wp.rarity.colorHex)
           val wCol = Color(wp.kind.accentHex)
           val boxHalf = 11f * wpScale
-          if (glowOn) drawCircle(wCol.copy(alpha = 0.28f + pulse * 0.22f), radius = 22f * wpScale, center = pos)
+          if (glowOn) drawCircle(rCol.copy(alpha = 0.28f + pulse * 0.22f), radius = 22f * wpScale, center = pos)
           drawRect(color = Color(0xFF0A1222), topLeft = Offset(pos.x - boxHalf, pos.y - boxHalf), size = Size(boxHalf * 2f, boxHalf * 2f))
-          drawRect(color = wCol, topLeft = Offset(pos.x - boxHalf, pos.y - boxHalf), size = Size(boxHalf * 2f, boxHalf * 2f), style = Stroke(width = 3f * resScale))
-          drawCircle(Color.White, radius = 4.5f * wpScale, center = pos)
+          drawRect(color = rCol, topLeft = Offset(pos.x - boxHalf, pos.y - boxHalf), size = Size(boxHalf * 2f, boxHalf * 2f), style = Stroke(width = 3f * resScale))
+          drawCircle(wCol, radius = 4.5f * wpScale, center = pos)
         }
 
-        // Random Non-Wonder Weapon Pickups
+        // Random Non-Wonder Weapon Pickups (scaled by Rarity)
         for (i in 0 until sim.weaponPickups.size) {
           val wpnPk = sim.weaponPickups.getOrNull(i) ?: continue
           val pos = worldToPerspectiveScreen(wpnPk.x, wpnPk.y, camX, camY, w, h)
           val wpScale = perspectiveScaleForRelY(wpnPk.y - camY, w, h)
           if (pos.x < -30f * resScale || pos.x > w + 30f * resScale || pos.y < -30f * resScale || pos.y > h + 30f * resScale) continue
-          val wCol = Color(0xFF00E676)
+          val rCol = Color(wpnPk.rarity.colorHex)
           val boxHalf = 10f * wpScale
-          if (glowOn) drawCircle(wCol.copy(alpha = 0.28f + pulse * 0.22f), radius = 20f * wpScale, center = pos)
+          if (glowOn) drawCircle(rCol.copy(alpha = 0.28f + pulse * 0.22f), radius = 20f * wpScale, center = pos)
           drawRect(color = Color(0xFF0F172A), topLeft = Offset(pos.x - boxHalf, pos.y - boxHalf), size = Size(boxHalf * 2f, boxHalf * 2f))
-          drawRect(color = wCol, topLeft = Offset(pos.x - boxHalf, pos.y - boxHalf), size = Size(boxHalf * 2f, boxHalf * 2f), style = Stroke(width = 2.5f * resScale))
+          drawRect(color = rCol, topLeft = Offset(pos.x - boxHalf, pos.y - boxHalf), size = Size(boxHalf * 2f, boxHalf * 2f), style = Stroke(width = 2.6f * resScale))
           drawCircle(Color.White, radius = 3.5f * wpScale, center = pos)
         }
 
@@ -1268,7 +1326,32 @@ fun ArenaScreen(
           for (si in 0 until sim.worldStations.size) {
             val st = sim.worldStations.getOrNull(si) ?: continue
             plotRadar(st.x, st.y)?.let { pt ->
-              drawCircle(st.kind.color, radius = 2.4f * rScale, center = pt)
+              val rad = if (st.kind == ArenaStationKind.MYSTERY_BOX) 3.0f * rScale else 2.3f * rScale
+              drawCircle(st.kind.color, radius = rad, center = pt)
+            }
+          }
+          for (ci in 0 until sim.controlZones.size) {
+            val cz = sim.controlZones.getOrNull(ci) ?: continue
+            if (mode.id == "mp_hardpoint" && !cz.isActiveHardpoint) continue
+            plotRadar(cz.x, cz.y)?.let { pt ->
+              val zCol = when {
+                cz.ownerTeam > 0 -> Color(0xFF00E5FF)
+                cz.ownerTeam < 0 -> Color(0xFFFF3D71)
+                else -> Color(0xFFFFD54F)
+              }
+              drawCircle(zCol, radius = 3.4f * rScale, center = pt, style = Stroke(width = 1.6f * rScale))
+            }
+          }
+          for (ti in 0 until sim.teleporters.size) {
+            val tp = sim.teleporters.getOrNull(ti) ?: continue
+            plotRadar(tp.x, tp.y)?.let { pt ->
+              drawCircle(tp.accentColor, radius = 2.2f * rScale, center = pt)
+            }
+          }
+          for (pi in 0 until sim.portals.size) {
+            val pr = sim.portals.getOrNull(pi) ?: continue
+            plotRadar(pr.x, pr.y)?.let { pt ->
+              drawCircle(Color(0xFFE040FB), radius = 2.6f * rScale, center = pt, style = Stroke(width = 1.4f * rScale))
             }
           }
           for (li in 0 until sim.lootCrates.size) {
@@ -1284,6 +1367,22 @@ fun ArenaScreen(
             if (!cat.found) {
               plotRadar(cat.x, cat.y)?.let { pt ->
                 drawCircle(Color(0xFFFFD54F), radius = 2.4f * rScale, center = pt)
+              }
+            }
+          }
+          for (di in 0 until sim.dogEasterEggs.size) {
+            val dog = sim.dogEasterEggs.getOrNull(di) ?: continue
+            if (!dog.found) {
+              plotRadar(dog.x, dog.y)?.let { pt ->
+                drawCircle(Color(0xFFFFAB40), radius = 2.4f * rScale, center = pt)
+              }
+            }
+          }
+          for (ri in 0 until sim.drawingEasterEggs.size) {
+            val dr = sim.drawingEasterEggs.getOrNull(ri) ?: continue
+            if (!dr.found) {
+              plotRadar(dr.x, dr.y)?.let { pt ->
+                drawCircle(dr.accentColor, radius = 2.6f * rScale, center = pt)
               }
             }
           }
@@ -1444,7 +1543,10 @@ fun ArenaScreen(
         }
       }
 
-      if (sim.hudPendingDraftChoices.isNotEmpty() && !sim.hudRunEnded && !settings.simplifiedHud) {
+      if ((sim.hudPendingDraftChoices.isNotEmpty() || sim.hudPendingDraftCount > 0) && !sim.hudRunEnded) {
+        if (sim.hudPendingDraftChoices.isEmpty()) {
+          sim.rollInGameUpgradeDraft()
+        }
         Surface(
           shape = RoundedCornerShape(12.dp),
           color = Color(0xEC08101E),
@@ -1455,12 +1557,37 @@ fun ArenaScreen(
             .testTag("arena_upgrade_draft_panel"),
         ) {
           Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-              text = "SURVIVAL LV.${sim.hudMatchLevel} DRAFT — PICK 1 BUFF (${sim.hudPendingDraftCount} READY)",
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.Bold,
-              color = Color(0xFFFFD54F),
-            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "SURVIVAL LV.${sim.hudMatchLevel} DRAFT — PICK 1 BUFF (${sim.hudPendingDraftCount} READY)",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFFD54F),
+              )
+              Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                  onClick = { sim.rerollInGameUpgradeDraft(costScore = if (sim.hudScore >= 50L) 50L else 0L) },
+                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                  modifier = Modifier.height(32.dp),
+                ) {
+                  Text("🎲 Reroll", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD54F))
+                }
+                TextButton(
+                  onClick = {
+                    sim.openInGameXpMenu()
+                    showFieldUpgradesDialog = true
+                  },
+                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                  modifier = Modifier.height(32.dp),
+                ) {
+                  Text("Open Menu", style = MaterialTheme.typography.labelSmall, color = Color(0xFF00E5FF))
+                }
+              }
+            }
             Row(
               modifier = Modifier.horizontalScroll(rememberScrollState()),
               horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1787,9 +1914,9 @@ fun ArenaScreen(
             },
           )
           ConsoleMultiButton(
-            primary = if (sim.hudNearbyPrompt != null) (if (isConsolePad) "Y:USE" else "USE") else "PK ${formatRoundRoman(sim.hudPackTier.toLong())}",
-            secondary = "WPN ${sim.activeWeaponIndex + 1}/${sim.equippedWeaponIds.size}",
-            bgColor = if (sim.hudPackTier >= com.example.data.model.PowerTier.MAX_TIER) Color(0xFF00E5FF) else Color(0xFFE040FB),
+            primary = sim.hudNearbyPrompt?.take(11) ?: "PK ${formatRoundRoman(sim.hudPackTier.toLong())}",
+            secondary = if (sim.hudNearbyPrompt != null) (if (isConsolePad) "Y:USE" else "TAP USE") else "WPN ${sim.activeWeaponIndex + 1}/${sim.equippedWeaponIds.size}",
+            bgColor = if (sim.hudNearbyPrompt != null) Color(0xFFFFD54F) else if (sim.hudPackTier >= com.example.data.model.PowerTier.MAX_TIER) Color(0xFF00E5FF) else Color(0xFFE040FB),
             fgColor = Color.Black,
             tag = "arena_interact_btn",
             onTap = {
@@ -1822,7 +1949,10 @@ fun ArenaScreen(
             fgColor = Color.Black,
             tag = "arena_aegis_btn",
             onTap = { sim.triggerAegisBarrier() },
-            onHold = { showFieldUpgradesDialog = true },
+            onHold = {
+              sim.openInGameXpMenu()
+              showFieldUpgradesDialog = true
+            },
           )
           ConsoleMultiButton(
             primary = sim.hudActiveDamageType.shortTag,
@@ -2156,24 +2286,227 @@ fun ArenaScreen(
       )
     }
 
-    if (showFieldUpgradesDialog) {
+    val isXpMenuOpen = showFieldUpgradesDialog || sim.hudShowXpSelectionMenu
+    if (isXpMenuOpen) {
+      if (sim.hudPendingDraftChoices.isEmpty()) {
+        sim.rollInGameUpgradeDraft()
+      }
       val nextEpoch = sim.hudEpoch.next()
       val epochCost = 350L + (sim.hudEpoch.tier * 150L)
       AlertDialog(
-        onDismissRequest = { showFieldUpgradesDialog = false },
-        title = { Text("SURVIVAL EPOCH, BARRIERS & IN-GAME BUFFS", fontWeight = FontWeight.Bold) },
-        text = {
-          Column(modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        onDismissRequest = {
+          showFieldUpgradesDialog = false
+          sim.hudShowXpSelectionMenu = false
+        },
+        title = {
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-              text = "Score: ${sim.hudScore} • Diamonds: ${sim.availableDiamondsInMatch()} • TUUCash: ${sim.availableTuuCashInMatch()} • Turrets: ${sim.hudTurretCount}",
-              style = MaterialTheme.typography.labelSmall,
-              color = Color(sim.hudEpoch.accentHex),
+              text = if (sim.hudPendingDraftCount > 0) "⭐ LEVEL UP SELECTION (${sim.hudPendingDraftCount} PICKS READY)" else "IN-GAME XP & UPGRADE SELECTION MENU",
+              style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.Bold,
+              color = if (sim.hudPendingDraftCount > 0) Color(0xFFFFD54F) else MaterialTheme.colorScheme.primary,
             )
             Text(
-              text = "DOA x${String.format(Locale.US, "%.1f", sim.hudDoaMultiplier)} • ${sim.hudEpoch.label} • Plates ${sim.hudArmorPlates}/${sim.hudMaxArmorPlates} • Sentinels ${sim.hudOrbitalBladesCount}",
+              text = "SURVIVAL LV.${sim.hudMatchLevel} • MATCH XP: ${sim.hudMatchXp}/${sim.hudMatchXpNext} • SCORE: ${sim.hudScore}",
               style = MaterialTheme.typography.labelSmall,
-              color = Color(0xFF80D8FF),
+              color = Color(0xFF69F0AE),
+            )
+          }
+        },
+        text = {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(min = 280.dp, max = 540.dp)
+              .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            // Stats summary card
+            Surface(
+              shape = RoundedCornerShape(8.dp),
+              color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Row(
+                modifier = Modifier.padding(8.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text = "Diamonds: ${sim.availableDiamondsInMatch()} • TUUCash: ${sim.availableTuuCashInMatch()}",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = Color(sim.hudEpoch.accentHex),
+                )
+                Text(
+                  text = "${sim.hudEpoch.label} • Plates: ${sim.hudArmorPlates}/${sim.hudMaxArmorPlates}",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = Color(0xFF80D8FF),
+                )
+              }
+            }
+
+            // PRIMARY SELECTION MENU (Drafted Choices)
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = if (sim.hudPendingDraftCount > 0) "CHOOSE AN UPGRADE (FREE PICK)" else "CHOOSE AN UPGRADE (DRAFT)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFFD54F),
+              )
+              OutlinedButton(
+                onClick = { sim.rerollInGameUpgradeDraft(costScore = if (sim.hudScore >= 50L) 50L else 0L) },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                modifier = Modifier.height(36.dp).testTag("field_upg_reroll_btn"),
+              ) {
+                Text("🎲 Reroll (50 Sc)", style = MaterialTheme.typography.labelSmall)
+              }
+            }
+
+            sim.hudPendingDraftChoices.forEachIndexed { idx, spec ->
+              val curRank = sim.inGameUpgradeRanks[spec.id] ?: 0
+              val isMax = curRank >= spec.maxStacks
+              val accent = Color(spec.accentHex)
+              Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = accent.copy(alpha = 0.12f),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .border(1.5.dp, accent, RoundedCornerShape(12.dp))
+                  .testTag("xp_selection_card_$idx"),
+              ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Surface(
+                      shape = RoundedCornerShape(4.dp),
+                      color = accent.copy(alpha = 0.25f),
+                    ) {
+                      Text(
+                        text = spec.category,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                      )
+                    }
+                    Text(
+                      text = if (isMax) "MAX (Lv.${spec.maxStacks})" else "Lv. $curRank ➔ Lv. ${curRank + 1} / ${spec.maxStacks}",
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = if (isMax) Color(0xFF00E676) else Color.White,
+                    )
+                  }
+                  Text(
+                    text = spec.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                  )
+                  Text(
+                    text = spec.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFE2E8F0),
+                  )
+                  Button(
+                    onClick = {
+                      triggerHaptic()
+                      sim.selectInGameUpgrade(spec.id)
+                    },
+                    enabled = !isMax,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .height(48.dp)
+                      .testTag("xp_select_btn_${spec.id}"),
+                  ) {
+                    Text(
+                      text = if (isMax) "ALREADY MAXED" else if (sim.hudPendingDraftCount > 0) "SELECT UPGRADE (FREE PICK)" else "SELECT UPGRADE (200 Score)",
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                      color = Color.Black,
+                    )
+                  }
+                }
+              }
+            }
+
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+
+            // ALL MATCH UPGRADES CATALOG (Searchable/Directly Clickable)
+            Text(
+              text = "ALL MATCH UPGRADES (${InGameUpgradeCatalog.upgrades.size}) — TAP TO UPGRADE",
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary,
+            )
+            InGameUpgradeCatalog.upgrades.forEach { spec ->
+              val rank = sim.inGameUpgradeRanks[spec.id] ?: 0
+              val isMax = rank >= spec.maxStacks
+              val accent = Color(spec.accentHex)
+              val directCost = 200L + (rank * 50L)
+              Surface(
+                onClick = {
+                  if (!isMax) {
+                    triggerHaptic()
+                    sim.selectInGameUpgrade(spec.id)
+                  }
+                },
+                shape = RoundedCornerShape(8.dp),
+                color = if (rank > 0) accent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .border(1.dp, if (rank > 0) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                  .testTag("catalog_upg_${spec.id}"),
+              ) {
+                Row(
+                  modifier = Modifier.padding(10.dp).fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                      Text(spec.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                      Text("(${spec.category})", style = MaterialTheme.typography.labelSmall, color = accent)
+                    }
+                    Text(spec.summary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  }
+                  Spacer(Modifier.width(8.dp))
+                  Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                      text = "Lv.$rank/${spec.maxStacks}",
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = if (isMax) Color(0xFF00E676) else accent,
+                    )
+                    if (!isMax) {
+                      Text(
+                        text = if (sim.hudPendingDraftCount > 0) "Free Pick" else "${directCost} Sc",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (sim.hudPendingDraftCount > 0) Color(0xFFFFD54F) else Color(0xFF80D8FF),
+                        fontWeight = FontWeight.Bold,
+                      )
+                    }
+                  }
+                }
+              }
+            }
+
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+
+            // TACTICAL FIELD DEFENSES & SUPPLIES ROW
+            Text(
+              text = "TACTICAL FIELD DEFENSES & SUPPLIES",
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary,
             )
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
               Button(
@@ -2223,39 +2556,16 @@ fun ArenaScreen(
                 ) { Text("-> ${nextEpoch.shortTag} ($epochCost Sc)", style = MaterialTheme.typography.labelSmall) }
               }
             }
-            if (sim.hudPendingDraftChoices.isNotEmpty()) {
-              Text("PENDING DRAFT PICKS (${sim.hudPendingDraftCount})", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold)
-              sim.hudPendingDraftChoices.forEach { spec ->
-                OutlinedButton(
-                  onClick = { sim.selectInGameUpgrade(spec.id) },
-                  modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                  Text("${spec.title}: ${spec.summary}", style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                }
-              }
-            }
-            Text("ACTIVE IN-MATCH UPGRADES (${sim.inGameUpgradeRanks.size})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              items(InGameUpgradeCatalog.upgrades, key = { it.id }) { spec ->
-                val rank = sim.inGameUpgradeRanks[spec.id] ?: 0
-                Surface(
-                  shape = RoundedCornerShape(8.dp),
-                  color = if (rank > 0) Color(spec.accentHex).copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
-                  modifier = Modifier.fillMaxWidth().border(1.dp, if (rank > 0) Color(spec.accentHex) else MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)),
-                ) {
-                  Row(modifier = Modifier.padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                      Text("${spec.title} (${spec.category})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                      Text(spec.summary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text("Lv.$rank/${spec.maxStacks}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(spec.accentHex))
-                  }
-                }
-              }
-            }
           }
         },
-        confirmButton = { TextButton(onClick = { showFieldUpgradesDialog = false }) { Text("Close") } },
+        confirmButton = {
+          TextButton(onClick = {
+            showFieldUpgradesDialog = false
+            sim.hudShowXpSelectionMenu = false
+          }) {
+            Text("Close")
+          }
+        },
       )
     }
   }

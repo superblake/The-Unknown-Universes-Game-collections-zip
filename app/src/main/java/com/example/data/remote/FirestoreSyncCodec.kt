@@ -24,6 +24,14 @@ object FirestoreSyncCodec {
     "boss_rush",
     "onslaught",
     "conduit_ctf",
+    "mp_tdm",
+    "mp_kill_confirmed",
+    "mp_free_for_all",
+    "mp_domination",
+    "mp_one_in_chamber",
+    "mp_attack_undead",
+    "mp_hardpoint",
+    "mp_gun_game",
   )
   private val allowedPresets = setOf(
     "universal_web",

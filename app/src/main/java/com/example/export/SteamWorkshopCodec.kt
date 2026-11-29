@@ -313,6 +313,108 @@ object SteamWorkshopCodec {
       description = "FHS Apotheosis orbital hero powers, squad shield bubbles, and crossover gateway rigs.",
     ),
     GameCollectionWorkshopPreset(
+      key = "mk_onslaught",
+      appId = "1971870",
+      label = "MK Onslaught (1971870)",
+      gameTitle = "Mortal Kombat Onslaught",
+      universeTag = "MK Onslaught",
+      linkedWorldId = "mortal_kombat_onslaught",
+      linkedAreaId = "area_col_custom_mk_onslaught",
+      archetype = "infernal",
+      accentHex = "#FFD54F",
+      sampleWorkshopId = "197187001",
+      modNames = listOf(
+        "Shirai Ryu Kunai Overdrive" to "power",
+        "Dragon Fire Mortal Kombo" to "perk",
+      ),
+      description = "Netherrealm hellfire spears, Lin Kuei cryo strikes, and Shao Kahn coliseum arenas.",
+    ),
+    GameCollectionWorkshopPreset(
+      key = "sw_prequels",
+      appId = "32430",
+      label = "Star Wars Ep I–III",
+      gameTitle = "Star Wars Episode I, II & III",
+      universeTag = "Star Wars Ep I-III",
+      linkedWorldId = "sector_star_wars_nexus",
+      linkedAreaId = "area_col_custom_sw_prequels",
+      archetype = "starblade",
+      accentHex = "#FF1744",
+      sampleWorkshopId = "32430099",
+      modNames = listOf(
+        "Dathomir Twin-Blade Tempest" to "power",
+        "501st Clone Troopers Armor" to "perk",
+      ),
+      description = "Naboo Hangar, Geonosis Petranaki Arena, Coruscant Temple, and Mustafar Lava Refinery.",
+    ),
+    GameCollectionWorkshopPreset(
+      key = "dead_space",
+      appId = "1693980",
+      label = "Dead Space 1–3 (1693980)",
+      gameTitle = "Dead Space Ishimura & Sprawl",
+      universeTag = "Dead Space RIG",
+      linkedWorldId = "dead_space_ishimura",
+      linkedAreaId = "area_col_custom_dead_space",
+      archetype = "operator",
+      accentHex = "#00E5FF",
+      sampleWorkshopId = "169398001",
+      modNames = listOf(
+        "211-V Plasma Cutter Overclock" to "power",
+        "3-Bar Cyan RIG Stasis Suit" to "perk",
+      ),
+      description = "USG Ishimura Medical Deck, Titan Station Sprawl, and Tau Volantis Marker chambers.",
+    ),
+    GameCollectionWorkshopPreset(
+      key = "cod_series",
+      appId = "311210",
+      label = "CoD Series Anthology",
+      gameTitle = "Call of Duty WaW–MW Series",
+      universeTag = "CoD Series",
+      linkedWorldId = "sector_zero",
+      linkedAreaId = "area_col_custom_cod_mw_warzone",
+      archetype = "operator",
+      accentHex = "#00E676",
+      sampleWorkshopId = "311210099",
+      modNames = listOf(
+        "Pack-a-Punch Mk.II Amplifier" to "power",
+        "TF-141 Juggernog Plate Vest" to "perk",
+      ),
+      description = "Kino der Toten, TranZit Diner, Terminal, Rust, Nuketown, and Verdansk Gulag.",
+    ),
+    GameCollectionWorkshopPreset(
+      key = "h1z1",
+      appId = "433850",
+      label = "H1Z1 Just Survive & KOTK (433850)",
+      gameTitle = "H1Z1: Pleasant Valley Outbreak",
+      universeTag = "H1Z1 Outbreak",
+      linkedWorldId = "h1z1_outbreak",
+      linkedAreaId = "area_col_custom_h1z1_pleasant_valley",
+      archetype = "operator",
+      accentHex = "#76FF03",
+      sampleWorkshopId = "43385001",
+      modNames = listOf(
+        "Military Airdrop Flare Call" to "power",
+        "KOTK Kevlar Hazard Suit" to "perk",
+      ),
+      description = "Pleasant Valley streets, Cranberry toxic fog, and King of the Kill airdrop skirmishes.",
+    ),
+    GameCollectionWorkshopPreset(
+      key = "marvel",
+      appId = "1158310",
+      label = "Marvel Games Nexus",
+      gameTitle = "Marvel Alliance, X-Men & Hulk",
+      universeTag = "Marvel Multiverse",
+      linkedWorldId = "marvel_multiverse_alliance",
+      linkedAreaId = "area_col_custom_marvel_heli_sanctum",
+      archetype = "infernal",
+      accentHex = "#00E676",
+      sampleWorkshopId = "115831001",
+      modNames = listOf(
+        "Mjolnir & Vibranium Shield Combo" to "power",
+        "Weapon-X & Gamma Titan Mutagen" to "perk",
+      ),
+      description = "SHIELD Helicarrier, Sanctum Sanctorum, Xavier X-Mansion, and Hulk Ultimate Destruction.",
+    ),
+    GameCollectionWorkshopPreset(
       key = "generic",
       appId = "480",
       label = "Generic / Empire City (480)",
@@ -338,6 +440,12 @@ object SteamWorkshopCodec {
       it.key == token || it.appId == token
     } ?: collectionGamePresets.firstOrNull { preset ->
       when (preset.key) {
+        "mk_onslaught" -> token.contains("mortal kombat") || token.contains("onslaught") || token.contains("mk_")
+        "sw_prequels" -> token.contains("prequel") || token.contains("episode i") || token.contains("naboo") || token.contains("geonosis") || token.contains("mustafar")
+        "dead_space" -> token.contains("dead space") || token.contains("ishimura") || token.contains("necromorph") || token.contains("rig")
+        "cod_series" -> token.contains("mw") || token.contains("warzone") || token.contains("tranzit") || token.contains("kino") || token.contains("verdansk")
+        "h1z1" -> token.contains("h1z1") || token.contains("pleasant valley") || token.contains("kotk")
+        "marvel" -> token.contains("marvel") || token.contains("hulk") || token.contains("wolverine") || token.contains("x-men") || token.contains("helicarrier")
         "bo3" -> token.contains("bo3") || token.contains("black ops") || token.contains("zombies") || token.contains("treyarch")
         "prototype" -> token.contains("prototype") || token.contains("mercer") || token.contains("blacklight")
         "arkham" -> token.contains("batman") || token.contains("arkham") || token.contains("gotham") || token.contains("blackgate") || token.contains("black gate")
@@ -440,6 +548,19 @@ object SteamWorkshopCodec {
       lower.contains("oscorp") && lower.contains("helipad") || lower.contains("spidey_oscorp") -> "area_col_custom_spider_helipad"
       lower.contains("tartarus") || lower.contains("gow_tartarus") -> "area_col_custom_gow_tartarus"
       lower.contains("dz-09 mall") || lower.contains("dz09_mall") -> "area_col_custom_division_mall"
+      lower.contains("killing floor") || lower.contains("horzine") || lower.contains("kf_biolab") || lower.contains("kf_horzine") -> "area_col_custom_kf_biolab"
+      lower.contains("mortal kombat") || lower.contains("onslaught") || lower.contains("mk_onslaught") -> "area_col_custom_mk_onslaught"
+      lower.contains("geonosis") || lower.contains("naboo") || lower.contains("sw_prequels") || lower.contains("episode i") -> "area_col_custom_sw_prequels"
+      lower.contains("aegis") && lower.contains("marker") || lower.contains("ds1_v2") || lower.contains("dead_space_1_v2") -> "area_col_custom_dead_space_1_v2"
+      lower.contains("dead space 2") || lower.contains("sprawl") || lower.contains("titan") && lower.contains("ds2") || lower.contains("dead_space_2") -> "area_col_custom_dead_space_2"
+      lower.contains("dead space 3") || lower.contains("tau volantis") || lower.contains("ds3") || lower.contains("dead_space_3") -> "area_col_custom_dead_space_3"
+      lower.contains("dead space") || lower.contains("ishimura") || lower.contains("ds_ishimura") -> "area_col_custom_dead_space"
+      lower.contains("kino") || lower.contains("cod_waw") || lower.contains("cod_bo1") -> "area_col_custom_cod_waw_bo1"
+      lower.contains("tranzit") || lower.contains("buried") || lower.contains("cod_bo2") -> "area_col_custom_cod_bo2_tranzit"
+      lower.contains("verdansk") || lower.contains("terminal") || lower.contains("cod_mw") -> "area_col_custom_cod_mw_warzone"
+      lower.contains("h1z1") || lower.contains("pleasant valley") || lower.contains("kotk") -> "area_col_custom_h1z1_pleasant_valley"
+      lower.contains("x-mansion") || lower.contains("alkali") || lower.contains("marvel_xmen") -> "area_col_custom_marvel_xmen_hulk"
+      lower.contains("helicarrier") || lower.contains("sanctum") || lower.contains("marvel") -> "area_col_custom_marvel_heli_sanctum"
       else -> Bo3ModToolsImporter.resolveBo3AreaId(lower)
     }
   }
@@ -1026,9 +1147,24 @@ object SteamWorkshopCodec {
         "spiderman" -> CustomMapGameCategory.SPIDERMAN
         "godofwar" -> CustomMapGameCategory.GODOFWAR
         "division" -> CustomMapGameCategory.DIVISION
+        "killing_floor" -> CustomMapGameCategory.KILLING_FLOOR
+        "mk_onslaught" -> CustomMapGameCategory.MK_ONSLAUGHT
+        "sw_prequels" -> CustomMapGameCategory.STAR_WARS_PREQUELS
+        "dead_space" -> CustomMapGameCategory.DEAD_SPACE
+        "cod_series" -> CustomMapGameCategory.COD_SERIES
+        "h1z1" -> CustomMapGameCategory.H1Z1
+        "marvel" -> CustomMapGameCategory.MARVEL
         "bo3" -> CustomMapGameCategory.BO3
         "generic" -> CustomMapGameCategory.INFAMOUS
-        else -> if (lowerMeta.contains("zm_") || lowerMeta.contains("bo3")) CustomMapGameCategory.BO3 else CustomMapGameCategory.INFAMOUS
+        else -> when {
+          lowerMeta.contains("killing floor") || lowerMeta.contains("horzine") || lowerMeta.contains("kf_") -> CustomMapGameCategory.KILLING_FLOOR
+          lowerMeta.contains("mortal kombat") || lowerMeta.contains("onslaught") -> CustomMapGameCategory.MK_ONSLAUGHT
+          lowerMeta.contains("dead space") || lowerMeta.contains("ishimura") -> CustomMapGameCategory.DEAD_SPACE
+          lowerMeta.contains("h1z1") || lowerMeta.contains("pleasant valley") -> CustomMapGameCategory.H1Z1
+          lowerMeta.contains("marvel") || lowerMeta.contains("x-men") || lowerMeta.contains("hulk") -> CustomMapGameCategory.MARVEL
+          lowerMeta.contains("zm_") || lowerMeta.contains("bo3") -> CustomMapGameCategory.BO3
+          else -> CustomMapGameCategory.INFAMOUS
+        }
       }
       val mapCodeMatch = Regex("""zm_[a-z0-9_]{2,28}""", RegexOption.IGNORE_CASE).find(lowerMeta)?.value
         ?: "${cat.id}_ws_${idToken.take(10)}"

@@ -996,7 +996,7 @@ fun AreasAndAgingTab(
               shape = RoundedCornerShape(10.dp),
               modifier = Modifier.weight(1f).height(48.dp).testTag("select_area_${spec.id}"),
             ) {
-              Text(if (isSelected) "ACTIVE AREA" else "Mount Area", fontWeight = FontWeight.Bold)
+              Text(if (isSelected) "EQUIPPED" else "Mount Area", fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
               onClick = { onAdvanceAreaAge(spec.id, 18) },

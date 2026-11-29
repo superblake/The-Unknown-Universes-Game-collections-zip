@@ -296,6 +296,20 @@ fun WeaponCustomizationTab(
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
+                if (selected) {
+                  Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFF00E676).copy(alpha = 0.22f),
+                  ) {
+                    Text(
+                      text = "EQUIPPED",
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.ExtraBold,
+                      color = Color(0xFF00E676),
+                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                  }
+                }
                 Text("Lv.$lvl", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 if (weapon.isCustomWeapon) {
                   IconButton(
@@ -322,7 +336,7 @@ fun WeaponCustomizationTab(
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("multi_equip_weapon_${weapon.id}"),
               ) {
                 Text(
-                  text = if (inMulti) "In Loadout (${multiWeapons.size}/3)" else "+ Add to Loadout",
+                  text = if (inMulti) "EQUIPPED (${multiWeapons.size}/3)" else "+ Add to Loadout",
                   style = MaterialTheme.typography.labelSmall,
                   color = if (inMulti) Color(0xFF00E676) else MaterialTheme.colorScheme.primary,
                 )
@@ -434,8 +448,13 @@ fun WeaponCustomizationTab(
     }
 
     item {
+      val activeAreaSpec = progression.activeAreaSpec()
+      val activeMapWonderName = com.example.data.model.CuratedCustomMapsCatalog.findById(
+        progression.activeAreaId,
+        progression.customGameMaps,
+      )?.wonderWeapon.orEmpty()
       Text(
-        text = "WONDER WEAPONS (${multiWonders.size}/3 EQUIPPED • TIERS T1–T25 MULTIVERSAL)",
+        text = "WONDER WEAPONS, BOWS, SWORDS & PAST STAFFS (${multiWonders.size}/3 EQUIPPED • MAP BOOSTED FOR ${activeAreaSpec.name.substringBefore(" (").uppercase()})",
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary,
       )
@@ -448,11 +467,17 @@ fun WeaponCustomizationTab(
           val wCost = UpgradeCosts.wonderTier(wt)
           val wStarCost = UpgradeCosts.wonderStar(wStar)
           val inWonderLoadout = multiWonders.contains(kind.id)
+          val isMapBoosted = kind.isBoostedForMap(
+            areaId = activeAreaSpec.id,
+            areaName = activeAreaSpec.name,
+            worldId = activeAreaSpec.linkedWorldId,
+            areaWonderName = activeMapWonderName,
+          )
           Surface(
             shape = RoundedCornerShape(14.dp),
-            color = if (inWonderLoadout) Color(kind.accentHex).copy(alpha = 0.10f) else MaterialTheme.colorScheme.surface,
+            color = if (inWonderLoadout) Color(kind.accentHex).copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
             modifier = Modifier
-              .width(240.dp)
+              .width(250.dp)
               .clip(RoundedCornerShape(14.dp))
               .combinedClickable(
                 onClick = { onToggleMultiWonderEquip(kind.id) },
@@ -468,9 +493,24 @@ fun WeaponCustomizationTab(
               ),
           ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(kind.shortTag, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(kind.accentHex))
-                Text("T$wt/25 • ${wStar}★ • ${wMeta.label}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(wMeta.colorHex))
+              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("${kind.categoryTag} • ${kind.shortTag}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(kind.accentHex))
+                Text("T$wt/25 • ${wStar}★", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(wMeta.colorHex))
+              }
+              if (isMapBoosted) {
+                Surface(
+                  shape = RoundedCornerShape(6.dp),
+                  color = Color(0xFF00E676).copy(alpha = 0.22f),
+                  modifier = Modifier.border(1.dp, Color(0xFF00E676), RoundedCornerShape(6.dp)),
+                ) {
+                  Text(
+                    text = "⚡ MAP HOME BOOST (+65% DMG / +45% DUR)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF00E676),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                  )
+                }
               }
               Text(kind.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
               Text(kind.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
@@ -894,7 +934,7 @@ fun CharacterCustomizationTab(
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                  text = if (selected) "ACTIVE CHARACTER" else "Tap to Play",
+                  text = if (selected) "EQUIPPED" else "Tap to Play",
                   style = MaterialTheme.typography.labelSmall,
                   fontWeight = FontWeight.Bold,
                   color = if (selected) Color(0xFF00E676) else MaterialTheme.colorScheme.primary,
@@ -950,7 +990,7 @@ fun CharacterCustomizationTab(
                 it.copy(suitThemeId = id, primaryArmorHex = colors.first, accentArmorHex = colors.second)
               }
             },
-            label = { Text(label) },
+            label = { Text(if (selected) "$label • EQUIPPED" else label) },
             modifier = Modifier.testTag("suit_chip_$id"),
           )
         }
@@ -1478,7 +1518,7 @@ fun EquipmentCustomizationTab(
                 FilterChip(
                   selected = isPrimary,
                   onClick = { onEquipEquipment(slotType.id, item.id) },
-                  label = { Text(item.name) },
+                  label = { Text(if (isPrimary) "${item.name} • EQUIPPED" else item.name) },
                   modifier = Modifier.heightIn(min = 48.dp).testTag("equip_item_${item.id}"),
                 )
                 OutlinedButton(
@@ -1488,7 +1528,7 @@ fun EquipmentCustomizationTab(
                   modifier = Modifier.height(48.dp).testTag("multi_equip_${item.id}"),
                 ) {
                   Text(
-                    text = if (inMulti) "Loaded (${multiList.size}/2)" else "+ Dual-Load",
+                    text = if (inMulti) "EQUIPPED (${multiList.size}/2)" else "+ Dual-Load",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (inMulti) Color(0xFF00E676) else MaterialTheme.colorScheme.primary,
                   )
@@ -1615,12 +1655,18 @@ fun EquipmentCustomizationTab(
               }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              val isCustomEqEquipped = progression.equipmentState(cEq.slotType.id).equippedItemId == cEq.id ||
+                (if (cEq.slotType == com.example.data.model.EquipmentSlotType.LETHAL) progression.equippedLethalIds else progression.equippedTacticalIds).contains(cEq.id)
               Button(
                 onClick = { onEquipEquipment(cEq.slotType.id, cEq.id) },
+                colors = ButtonDefaults.buttonColors(
+                  containerColor = if (isCustomEqEquipped) Color(0xFF00E676) else MaterialTheme.colorScheme.primary,
+                  contentColor = if (isCustomEqEquipped) Color.Black else MaterialTheme.colorScheme.onPrimary,
+                ),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.weight(1f).height(48.dp).testTag("equip_ceq_${cEq.id}"),
               ) {
-                Text("Equip", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(if (isCustomEqEquipped) "EQUIPPED" else "Equip", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
               }
               OutlinedButton(
                 onClick = { onUpgradeCustomEquipmentTier(cEq.id) },
@@ -1879,7 +1925,7 @@ fun GearCustomizationTab(
         val accent = Color(cGear.accentHex)
         val tierCost = UpgradeCosts.gearTier(cGear.tier)
         val starCost = UpgradeCosts.gearStar(cGear.starLevel)
-        val isEquipped = progression.gearMap[cGear.slot.id]?.colorHex == cGear.accentHex
+        val isEquipped = progression.equippedCustomGearMap[cGear.slot.id] == cGear.id || progression.gearMap[cGear.slot.id]?.colorHex == cGear.accentHex
         Surface(
           shape = RoundedCornerShape(14.dp),
           color = MaterialTheme.colorScheme.surface,
@@ -1908,10 +1954,14 @@ fun GearCustomizationTab(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Button(
                 onClick = { onEquipCustomGear(cGear.slot, cGear.id) },
+                colors = ButtonDefaults.buttonColors(
+                  containerColor = if (isEquipped) Color(0xFF00E676) else MaterialTheme.colorScheme.primary,
+                  contentColor = if (isEquipped) Color.Black else MaterialTheme.colorScheme.onPrimary,
+                ),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.weight(1f).height(48.dp).testTag("equip_cgear_${cGear.id}"),
               ) {
-                Text("Equip", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(if (isEquipped) "EQUIPPED" else "Equip", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
               }
               OutlinedButton(
                 onClick = { onUpgradeCustomGearTier(cGear.id) },
@@ -2163,7 +2213,7 @@ private fun CustomizationChipGroup(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
           ) {
             Text(
-              text = label,
+              text = if (selected) "$label • EQUIPPED" else label,
               style = MaterialTheme.typography.labelMedium,
               fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
               color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
