@@ -125,6 +125,48 @@ class BorderedWorldAndRegionsTest {
   }
 
   @Test
+  fun dashCollisionHardpointAndFrameRatePhysics_stayConsistent() {
+    // 1. Dash must not tunnel through solid internal section walls
+    val wallSim = newSim()
+    wallSim.playerX = 7.90f
+    wallSim.playerY = 1.50f // outside y=4.0f gateway
+    wallSim.joyDx = 1.0f
+    wallSim.joyDy = 0.0f
+    wallSim.triggerDash()
+    repeat(10) { wallSim.stepFrame(0.016f) }
+    assertTrue("Dash must be blocked by solid wall at x=8.0f (was ${wallSim.playerX})", wallSim.playerX < 8.0f)
+
+    // 2. Hardpoint capture check must use squared dy symmetrically (never capture far north)
+    val hpSim = newSim(modeId = "mp_hardpoint")
+    val activeHp = hpSim.controlZones[hpSim.mpHardpointActiveIndex]
+    hpSim.playerX = activeHp.x
+    hpSim.playerY = activeHp.y - activeHp.radius * 3.0f
+    hpSim.stepFrame(0.016f)
+    assertEquals("Far north of Hardpoint must NOT capture zone", 0, activeHp.ownerTeam)
+    hpSim.playerY = activeHp.y - activeHp.radius * 0.4f
+    hpSim.stepFrame(0.016f)
+    assertEquals("Inside north half of Hardpoint MUST capture zone", 1, activeHp.ownerTeam)
+
+    // 3. Frame-rate independent exponential damping: 10x16ms == 20x8ms == 0.16s
+    val sim60 = newSim()
+    sim60.joyDx = 0f
+    sim60.joyDy = 0f
+    sim60.playerVelX = 0.04f
+    sim60.playerVelY = 0f
+    repeat(10) { sim60.stepFrame(0.016f) }
+
+    val sim120 = newSim()
+    sim120.joyDx = 0f
+    sim120.joyDy = 0f
+    sim120.playerVelX = 0.04f
+    sim120.playerVelY = 0f
+    repeat(20) { sim120.stepFrame(0.008f) }
+
+    assertEquals("Elapsed ticks must stay consistent across 60Hz and 120Hz", sim60.elapsedTicks, sim120.elapsedTicks)
+    assertEquals("Continuous exponential damping should match across frame rates", sim60.playerVelX, sim120.playerVelX, 0.0005f)
+  }
+
+  @Test
   fun enemyImmunityDecaysOverTime_andEnemyAttacksOnlyMirrorPlayerTypeRandomly() {
     val sim = newSim(modeId = "hero_patrol")
     sim.hostiles.clear()

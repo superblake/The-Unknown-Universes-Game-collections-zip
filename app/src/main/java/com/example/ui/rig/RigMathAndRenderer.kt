@@ -58,9 +58,11 @@ object RigEvaluator {
   ): EvaluatedSkeleton {
     val safeOrigin = if (origin.x.isFinite() && origin.y.isFinite()) origin else Offset(160f, 160f)
     val safeScale = if (scalePx.isFinite() && scalePx > 10f) scalePx else 120f
-    val safeFrame = if (frame.isFinite()) (frame % 60f + 60f) % 60f else 0f
+    val safeFrame = if (frame.isFinite()) frame else 0f
     val safeSpeed = if (animationSpeedMultiplier.isFinite()) animationSpeedMultiplier.coerceIn(0.2f, 3.0f) else 1.0f
-    val t = (safeFrame / 60f) * (2f * PI.toFloat()) * safeSpeed
+    val scaledCycles = (safeFrame / 60f) * safeSpeed
+    val wrappedCycles = ((scaledCycles % 1f) + 1f) % 1f
+    val t = wrappedCycles * (2f * PI.toFloat())
 
     var bobYOff = 0f
     var torsoOff = 0f
@@ -141,7 +143,7 @@ object RigEvaluator {
         torsoOff = st * 3f
         lUpperOff = st * 5f
         rUpperOff = -st * 5f
-        headOff = cos(t * 0.5f) * 4f
+        headOff = cos(t) * 4f
       }
     }
 

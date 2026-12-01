@@ -57,6 +57,34 @@ class RigAndExportTest {
   }
 
   @Test
+  fun rigEvaluator_loopsSmoothlyAcrossFrameWrapAtArbitrarySpeeds() {
+    val origin = Offset(200f, 300f)
+    val pose = UniverseCatalog.defaultPoseMap()
+    val clips = listOf("idle", "sprint", "lunge", "slam", "vault", "inspect")
+    val speeds = listOf(0.5f, 1.0f, 1.5f, 2.3f)
+
+    // Continuous frame stepping across frame = 60f must have zero discontinuity at any speed
+    clips.forEach { clip ->
+      speeds.forEach { speed ->
+        val before = RigEvaluator.evaluate(origin, 120f, pose, clip, frame = 59.95f, ikEnabled = true, animationSpeedMultiplier = speed)
+        val after = RigEvaluator.evaluate(origin, 120f, pose, clip, frame = 60.05f, ikEnabled = true, animationSpeedMultiplier = speed)
+        val headJump = kotlin.math.hypot(after.head.x - before.head.x, after.head.y - before.head.y)
+        val handJump = kotlin.math.hypot(after.rHand.x - before.rHand.x, after.rHand.y - before.rHand.y)
+        assertTrue("Continuous step jump too large for $clip @ ${speed}x (head=$headJump, hand=$handJump)", headJump < 3.5f && handJump < 5.0f)
+      }
+    }
+
+    // Standard 60-frame loop (idle & sprint at 1.0x) wraps 59.95f -> 0.05f with zero snap
+    listOf("idle", "sprint").forEach { clip ->
+      val endLoop = RigEvaluator.evaluate(origin, 120f, pose, clip, frame = 59.95f, ikEnabled = true, animationSpeedMultiplier = 1.0f)
+      val startLoop = RigEvaluator.evaluate(origin, 120f, pose, clip, frame = 0.05f, ikEnabled = true, animationSpeedMultiplier = 1.0f)
+      val headGap = kotlin.math.hypot(startLoop.head.x - endLoop.head.x, startLoop.head.y - endLoop.head.y)
+      val handGap = kotlin.math.hypot(startLoop.rHand.x - endLoop.rHand.x, startLoop.rHand.y - endLoop.rHand.y)
+      assertTrue("60-frame wrap discontinuity for $clip (head=$headGap, hand=$handGap)", headGap < 2.0f && handGap < 4.0f)
+    }
+  }
+
+  @Test
   fun portablePackageGenerator_producesHtmlBlenderAndJson() {
     val profile = OperatorProfile(
       userId = "u1",

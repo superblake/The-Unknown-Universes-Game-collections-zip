@@ -78,6 +78,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -265,8 +266,8 @@ fun ArenaScreen(
   val torsoPathScratch = remember { Path() }
   val focusRequester = remember { FocusRequester() }
   val heldKeys = remember { mutableSetOf<Int>() }
-  var thumbOffsetX by remember { mutableFloatStateOf(0f) }
-  var thumbOffsetY by remember { mutableFloatStateOf(0f) }
+  var thumbNormX by remember { mutableFloatStateOf(0f) }
+  var thumbNormY by remember { mutableFloatStateOf(0f) }
   var hudFps by remember { mutableIntStateOf(60) }
   var showTacticalLiveChatDialog by remember { mutableStateOf(false) }
   var showMapSwitcherDialog by remember { mutableStateOf(false) }
@@ -309,10 +310,18 @@ fun ArenaScreen(
     gamepad.l2Trigger,
   ) {
     if (!gamepad.connected || isPausedForSettings || sim.hudRunEnded) return@LaunchedEffect
-    sim.joyDx = gamepad.leftX
-    sim.joyDy = gamepad.leftY
-    thumbOffsetX = gamepad.leftX * 22f * settings.joystickScale
-    thumbOffsetY = gamepad.leftY * 22f * settings.joystickScale
+    var lx = gamepad.leftX
+    var ly = gamepad.leftY
+    val lMagSq = lx * lx + ly * ly
+    if (lMagSq > 1f) {
+      val lMag = sqrt(lMagSq)
+      lx /= lMag
+      ly /= lMag
+    }
+    sim.joyDx = lx
+    sim.joyDy = ly
+    thumbNormX = lx
+    thumbNormY = ly
 
     val rx = gamepad.rightX
     val ry = gamepad.rightY
@@ -350,10 +359,16 @@ fun ArenaScreen(
     if (heldKeys.contains(KeyEvent.KEYCODE_D) || heldKeys.contains(KeyEvent.KEYCODE_DPAD_RIGHT)) dx += 1f
     if (heldKeys.contains(KeyEvent.KEYCODE_W) || heldKeys.contains(KeyEvent.KEYCODE_DPAD_UP)) dy -= 1f
     if (heldKeys.contains(KeyEvent.KEYCODE_S) || heldKeys.contains(KeyEvent.KEYCODE_DPAD_DOWN)) dy += 1f
+    val magSq = dx * dx + dy * dy
+    if (magSq > 1f) {
+      val mag = sqrt(magSq)
+      dx /= mag
+      dy /= mag
+    }
     sim.joyDx = dx
     sim.joyDy = dy
-    thumbOffsetX = dx * 22f * settings.joystickScale
-    thumbOffsetY = dy * 22f * settings.joystickScale
+    thumbNormX = dx
+    thumbNormY = dy
   }
 
   LaunchedEffect(sim, isPausedForSettings, showMapSwitcherDialog, settings.targetFpsCap, settings.showFpsCounter) {
@@ -372,9 +387,12 @@ fun ArenaScreen(
 
     while (!sim.hudRunEnded && !isPausedForSettings) {
       val frameNanos = withFrameNanos { it }
-      val rawDeltaNanos = (frameNanos - lastNanos).coerceAtLeast(1_000_000L)
+      val rawDeltaNanos = (frameNanos - lastNanos).coerceIn(1_000_000L, 100_000_000L)
       lastNanos = frameNanos
       accumNanos += rawDeltaNanos
+      if (settings.showFpsCounter) {
+        fpsAccumNanos += rawDeltaNanos
+      }
 
       if (accumNanos >= minStepNanos) {
         val dtSec = (accumNanos / 1_000_000_000f).coerceIn(0.001f, 0.06f)
@@ -385,7 +403,6 @@ fun ArenaScreen(
           android.util.Log.e("ArenaScreen", "Suppressed simulation step error", e)
         }
         if (settings.showFpsCounter) {
-          fpsAccumNanos += rawDeltaNanos
           fpsFrames++
           if (fpsAccumNanos >= 500_000_000L) {
             hudFps = ((fpsFrames * 1_000_000_000.0) / fpsAccumNanos.coerceAtLeast(1L)).roundToInt()
@@ -1247,11 +1264,16 @@ fun ArenaScreen(
     }
 
     // Playable 2.2x2.2 Scrolling Multiverse Arena Canvas + Touch-to-Aim
+    val canvasDensity = LocalDensity.current
+    val canvasDragSlopPx = with(canvasDensity) { 12.dp.toPx() }
+    val canvasSlideThreshPx = with(canvasDensity) { 28.dp.toPx() }
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
       Canvas(
         modifier = Modifier
           .fillMaxSize()
-          .pointerInput(sim, settings.touchCanvasAimEnabled) {
+          .pointerInput(sim, settings.touchCanvasAimEnabled, canvasDragSlopPx, canvasSlideThreshPx) {
+            val dragSlopSq = canvasDragSlopPx * canvasDragSlopPx
+            val slideThreshSq = canvasSlideThreshPx * canvasSlideThreshPx
             awaitEachGesture {
               val down = awaitFirstDown(requireUnconsumed = false)
               val w = size.width.toFloat().coerceAtLeast(1f)
@@ -1267,7 +1289,7 @@ fun ArenaScreen(
                 val change = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
                 if (change == null || !change.pressed) {
                   val elapsed = System.currentTimeMillis() - downMs
-                  if (maxDistSq >= 44f * 44f && elapsed <= 320L) {
+                  if (maxDistSq >= slideThreshSq && elapsed <= 320L) {
                     triggerHaptic()
                     sim.triggerSlide(lastDx, lastDy)
                   } else if (!aimStarted && elapsed <= 280L) {
@@ -1286,7 +1308,7 @@ fun ArenaScreen(
                 lastDy = dy
                 val dSq = dx * dx + dy * dy
                 if (dSq > maxDistSq) maxDistSq = dSq
-                if (maxDistSq > 20f * 20f) {
+                if (maxDistSq > dragSlopSq) {
                   if (settings.touchCanvasAimEnabled) {
                     val cx = sim.cameraOriginX()
                     val cy = sim.cameraOriginY()
@@ -1295,8 +1317,10 @@ fun ArenaScreen(
                     if (!aimStarted) {
                       sim.fireVolley(forceManual = true)
                     }
+                    aimStarted = true
+                  } else if (maxDistSq >= slideThreshSq) {
+                    aimStarted = true
                   }
-                  aimStarted = true
                 }
                 change.consume()
               }
@@ -1317,7 +1341,7 @@ fun ArenaScreen(
           settings.graphicsQuality != GraphicsQuality.LOW &&
           settings.ramGraphicsMode != com.example.data.local.RamGraphicsMode.LOW_RAM_BOOST
         val highContrast = settings.effectiveHighContrast
-        val pulse = if (settings.reduceMotion || settings.reduceFlashes) 0.3f else (sin(sim.elapsedTicks * 0.12f) + 1f) * 0.5f
+        val pulse = if (settings.reduceMotion || settings.reduceFlashes) 0.3f else (sin(sim.animRad(0.12f)) + 1f) * 0.5f
 
         try {
         drawWorldArenaBackdrop(
@@ -1346,6 +1370,7 @@ fun ArenaScreen(
           ramGraphicsMode = settings.ramGraphicsMode,
           ramGraphicsBudgetMb = settings.ramGraphicsBudgetMb,
           ramShaderCacheEnabled = settings.ramShaderCacheEnabled,
+          animTimeTicks = sim.simTimeTicks,
         )
 
         drawSectionBiomesAndBorders(
@@ -1549,7 +1574,7 @@ fun ArenaScreen(
             stasisActive = sim.stasisTicks > 0f,
             hp = e.hp,
             maxHp = e.maxHp,
-            animPhase = sim.elapsedTicks * 0.14f + i,
+            animPhase = sim.animRad(0.14f, i.toFloat()),
             archetype = e.archetype,
             isBoss = e.isBoss,
             reduceMotion = settings.reduceMotion,
@@ -1582,9 +1607,9 @@ fun ArenaScreen(
             scalePx = 68f * botScale,
             poseAngles = UniverseCatalog.defaultPoseMap(),
             clip = if (settings.reduceMotion) "idle" else "sprint",
-            frame = if (settings.reduceMotion) 0f else (sim.frameTick + i * 11f),
+            frame = if (settings.reduceMotion) 0f else (sim.botAnimFrame + i * 11f),
             ikEnabled = true,
-            animationSpeedMultiplier = progression.characterCustom.animationSpeedMultiplier,
+            animationSpeedMultiplier = 1.0f,
           )
           drawRigCharacter(
             skeleton = botSkel,
@@ -1651,12 +1676,16 @@ fun ArenaScreen(
         )
 
         // Player Character with Active Outfit & Rig
-        val isMoving = (sim.joyDx * sim.joyDx + sim.joyDy * sim.joyDy) > 0.0064f
+        val isMoving = (sim.joyDx * sim.joyDx + sim.joyDy * sim.joyDy) > 0.0064f ||
+          (sim.playerVelX * sim.playerVelX + sim.playerVelY * sim.playerVelY) > 0.00008f
         val playerClip = when {
           settings.reduceMotion -> "idle"
           sim.hudInVehicle -> "idle"
-          isMoving || sim.hudSliding -> "sprint"
-          else -> activeRig?.activeClip ?: "idle"
+          sim.meleeCd > 22f || sim.hudSliding -> "lunge"
+          sim.dashInvulnTicks > 12f -> "vault"
+          sim.pulseRingRadius in 0.001f..0.22f || sim.magicWaveRadius in 0.001f..0.30f -> "slam"
+          isMoving -> "sprint"
+          else -> activeRig?.activeClip?.takeIf { it != "sprint" } ?: "idle"
         }
         val rawPlayerScreen = worldToPerspectiveScreen(sim.playerX, sim.playerY, camX, camY, w, h)
         val playerPerspScale = perspectiveScaleForRelY(sim.playerY - camY, w, h)
@@ -1685,7 +1714,7 @@ fun ArenaScreen(
           clip = playerClip,
           frame = if (settings.reduceMotion) 0f else sim.frameTick,
           ikEnabled = activeRig?.ikEnabled ?: true,
-          animationSpeedMultiplier = progression.characterCustom.animationSpeedMultiplier,
+          animationSpeedMultiplier = 1.0f,
         )
         val visorHex = ProgressionCatalog.visorStyles
           .firstOrNull { it.first == progression.characterCustom.visorStyleId }
@@ -2240,8 +2269,12 @@ fun ArenaScreen(
         "tactical_hex" -> RoundedCornerShape(6.dp)
         else -> RoundedCornerShape(10.dp)
       }
-      var aimThumbOffsetX by remember { mutableFloatStateOf(0f) }
-      var aimThumbOffsetY by remember { mutableFloatStateOf(0f) }
+      var aimNormX by remember { mutableFloatStateOf(0f) }
+      var aimNormY by remember { mutableFloatStateOf(0f) }
+      val joyDensity = LocalDensity.current
+      val aimPuckDiameter = puckDiameter * 0.9f
+      val moveMaxTravelPx = with(joyDensity) { ((stickDiameter - puckDiameter) * 0.48f).coerceAtLeast(10.dp).toPx() }
+      val aimMaxTravelPx = with(joyDensity) { ((aimStickDiameter - aimPuckDiameter) * 0.48f).coerceAtLeast(8.dp).toPx() }
 
       val stickWidget: @Composable () -> Unit = {
         Box(
@@ -2261,12 +2294,18 @@ fun ArenaScreen(
                 fun updateStick(posX: Float, posY: Float) {
                   val cx = size.width / 2f
                   val cy = size.height / 2f
-                  val nx = ((posX - cx) / cx.coerceAtLeast(1f)).coerceIn(-1f, 1f)
-                  val ny = ((posY - cy) / cy.coerceAtLeast(1f)).coerceIn(-1f, 1f)
+                  var nx = (posX - cx) / cx.coerceAtLeast(1f)
+                  var ny = (posY - cy) / cy.coerceAtLeast(1f)
+                  val magSq = nx * nx + ny * ny
+                  if (magSq > 1f) {
+                    val mag = sqrt(magSq)
+                    nx /= mag
+                    ny /= mag
+                  }
                   sim.joyDx = nx
                   sim.joyDy = ny
-                  thumbOffsetX = nx * 16f * settings.joystickScale
-                  thumbOffsetY = ny * 16f * settings.joystickScale
+                  thumbNormX = nx
+                  thumbNormY = ny
                 }
                 down.consume()
                 updateStick(down.position.x, down.position.y)
@@ -2276,8 +2315,8 @@ fun ArenaScreen(
                   if (ch == null || !ch.pressed) {
                     sim.joyDx = 0f
                     sim.joyDy = 0f
-                    thumbOffsetX = 0f
-                    thumbOffsetY = 0f
+                    thumbNormX = 0f
+                    thumbNormY = 0f
                     break
                   }
                   ch.consume()
@@ -2289,7 +2328,7 @@ fun ArenaScreen(
         ) {
           Box(
             modifier = Modifier
-              .offset { IntOffset(thumbOffsetX.roundToInt(), thumbOffsetY.roundToInt()) }
+              .offset { IntOffset((thumbNormX * moveMaxTravelPx).roundToInt(), (thumbNormY * moveMaxTravelPx).roundToInt()) }
               .size(puckDiameter)
               .clip(CircleShape)
               .background(if (sim.hudSprinting) Color(0xFF00E676) else palette.playerAccent)
@@ -2311,15 +2350,21 @@ fun ArenaScreen(
                 fun updateAim(posX: Float, posY: Float) {
                   val cx = size.width / 2f
                   val cy = size.height / 2f
-                  val nx = ((posX - cx) / cx.coerceAtLeast(1f)).coerceIn(-1f, 1f)
-                  val ny = ((posY - cy) / cy.coerceAtLeast(1f)).coerceIn(-1f, 1f)
+                  var nx = (posX - cx) / cx.coerceAtLeast(1f)
+                  var ny = (posY - cy) / cy.coerceAtLeast(1f)
                   val magSq = nx * nx + ny * ny
-                  if (magSq > 0.04f) {
-                    val len = sqrt(magSq).coerceAtLeast(0.01f)
+                  if (magSq > 1f) {
+                    val mag = sqrt(magSq)
+                    nx /= mag
+                    ny /= mag
+                  }
+                  val clampedMagSq = nx * nx + ny * ny
+                  if (clampedMagSq > 0.04f) {
+                    val len = sqrt(clampedMagSq).coerceAtLeast(0.01f)
                     sim.setTouchAim(sim.playerX + (nx / len) * 0.45f, sim.playerY + (ny / len) * 0.45f, active = true)
                   }
-                  aimThumbOffsetX = nx * 14f * settings.joystickScale
-                  aimThumbOffsetY = ny * 14f * settings.joystickScale
+                  aimNormX = nx
+                  aimNormY = ny
                 }
                 down.consume()
                 updateAim(down.position.x, down.position.y)
@@ -2329,8 +2374,8 @@ fun ArenaScreen(
                   val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
                   if (ch == null || !ch.pressed) {
                     sim.setTouchAim(0f, 0f, active = false)
-                    aimThumbOffsetX = 0f
-                    aimThumbOffsetY = 0f
+                    aimNormX = 0f
+                    aimNormY = 0f
                     break
                   }
                   ch.consume()
@@ -2342,8 +2387,8 @@ fun ArenaScreen(
         ) {
           Box(
             modifier = Modifier
-              .offset { IntOffset(aimThumbOffsetX.roundToInt(), aimThumbOffsetY.roundToInt()) }
-              .size((puckDiameter * 0.9f))
+              .offset { IntOffset((aimNormX * aimMaxTravelPx).roundToInt(), (aimNormY * aimMaxTravelPx).roundToInt()) }
+              .size(aimPuckDiameter)
               .clip(CircleShape)
               .background(Color(0xFFFF3D71))
           )

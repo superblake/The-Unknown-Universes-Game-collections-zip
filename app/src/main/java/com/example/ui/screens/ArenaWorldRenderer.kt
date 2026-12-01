@@ -396,13 +396,19 @@ fun DrawScope.drawWorldArenaBackdrop(
   ramGraphicsMode: RamGraphicsMode = RamGraphicsMode.BALANCED,
   ramGraphicsBudgetMb: Int = 256,
   ramShaderCacheEnabled: Boolean = true,
+  animTimeTicks: Double = elapsedTicks.toDouble(),
 ) {
   val w = size.width
   val h = size.height
   if (!w.isFinite() || !h.isFinite() || w <= 1f || h <= 1f) return
   backdropCache?.configure(ramShaderCacheEnabled, ramGraphicsBudgetMb)
+  fun backdropRad(rate: Float, offset: Float = 0f): Float {
+    val tau = 2.0 * PI
+    val raw = (animTimeTicks * rate.toDouble() + offset.toDouble()) % tau
+    return (if (raw < 0.0) raw + tau else raw).toFloat()
+  }
   val horizonY = h * HORIZON_RATIO
-  val pulse = if (reduceMotion || reduceFlashes) 0.35f else (sin(elapsedTicks * 0.06f) + 1f) * 0.5f
+  val pulse = if (reduceMotion || reduceFlashes) 0.35f else (sin(backdropRad(0.06f)) + 1f) * 0.5f
   val effAccent = floorAccentOverride ?: accentColor
   val envPalette = resolveEnvironmentPalette(
     worldId = worldId,
@@ -715,7 +721,7 @@ fun DrawScope.drawWorldArenaBackdrop(
       drawCircle(outerWallGlow, radius = 26f * cScale, center = corner, style = Stroke(width = 4f * cScale))
       drawCircle(outerWallCore, radius = 11f * cScale, center = corner)
       if (!lowGraphics) {
-        val beamAng = elapsedTicks * 0.025f + cIdx * 1.57f
+        val beamAng = backdropRad(0.025f, cIdx * 1.57f)
         val beamLen = 95f * cScale
         val beamPath = Path().apply {
           moveTo(corner.x, corner.y)
@@ -740,7 +746,7 @@ fun DrawScope.drawWorldArenaBackdrop(
         drawCircle(Color(0xFFFFD54F), radius = r * 0.95f, center = cCenter, style = Stroke(width = 6f * cScale))
         drawCircle(Color(0xFF00E5FF).copy(alpha = 0.5f + pulse * 0.3f), radius = r * 0.65f, center = cCenter, style = Stroke(width = 4f * cScale, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f))))
         for (sp in 0..7) {
-          val ang = sp * (PI.toFloat() / 4f) + (elapsedTicks * 0.02f)
+          val ang = backdropRad(0.02f, sp * (PI.toFloat() / 4f))
           val spX = cCenter.x + cos(ang) * r * 0.8f
           val spY = cCenter.y + sin(ang) * r * 0.58f
           drawLine(Color(0xFFFFD54F), cCenter, Offset(spX, spY), strokeWidth = 3.5f * cScale)
@@ -983,7 +989,7 @@ fun DrawScope.drawSectionBiomesAndBorders(
           drawCircle(Color(0xFF9C27B0).copy(alpha = 0.85f + pulse * 0.2f), radius = ringR, center = pCenter, style = Stroke(width = 4.5f * sScale, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))))
           drawCircle(Color(0xFF00E5FF).copy(alpha = 0.9f), radius = ringR * 0.45f, center = pCenter)
           for (shard in 0..3) {
-            val a = shard * 1.57f + sim.elapsedTicks * 0.03f
+            val a = sim.animRad(0.03f, shard * 1.57f)
             val sp = Offset(pCenter.x + cos(a) * ringR * 1.25f, pCenter.y + sin(a) * ringR * 0.75f)
             drawRect(Color(0xFFE040FB), topLeft = Offset(sp.x - 4f, sp.y - 4f), size = Size(8f, 8f))
           }
@@ -995,7 +1001,7 @@ fun DrawScope.drawSectionBiomesAndBorders(
           for (wx in -1..1) {
             for (wy in -2..1) {
               drawRect(
-                Color(0xFFFFD54F).copy(alpha = if ((wx + wy + sim.elapsedTicks.toInt()) % 2 == 0) 0.85f else 0.3f),
+                Color(0xFFFFD54F).copy(alpha = if ((wx + wy + (sim.simTimeTicks / 30.0).toInt()) % 2 == 0) 0.85f else 0.3f),
                 topLeft = Offset(pCenter.x + wx * 12f * sScale - 4f, pCenter.y + wy * 14f * sScale - 6f),
                 size = Size(8f * sScale, 10f * sScale),
               )
@@ -1052,7 +1058,7 @@ fun DrawScope.drawSectionBiomesAndBorders(
       style = Stroke(width = 3.0f * scale),
     )
     if (!lowGraphics) {
-      val waveShift = ((sim.elapsedTicks * 0.05f) % 1f) * 10f * scale
+      val waveShift = sim.animCycle01(0.05f) * 10f * scale
       for (rIdx in -1..1) {
         val wyOff = wp.y + rIdx * ry * 0.38f
         drawLine(
@@ -1082,7 +1088,7 @@ fun DrawScope.drawSectionBiomesAndBorders(
       )
     }
     if (ln.isSearchlight && !lowGraphics) {
-      val sweepAng = sim.elapsedTicks * 0.03f + i * 1.1f
+      val sweepAng = sim.animRad(0.03f, i * 1.1f)
       val tip = Offset(lp.x + cos(sweepAng) * radPx * 1.15f, lp.y + sin(sweepAng) * radPx * 0.78f)
       val beamPath = Path().apply {
         moveTo(lp.x, lp.y - 36f * scale)
@@ -1307,7 +1313,7 @@ fun DrawScope.drawBuildingsAndTraps(
       StructurePropKind.RADAR_DISH -> {
         drawRect(propEnv.wallBody, topLeft = Offset(p.x - 8f * scale, p.y - 24f * scale), size = Size(16f * scale, 24f * scale))
         drawRect(propInk, topLeft = Offset(p.x - 8f * scale, p.y - 24f * scale), size = Size(16f * scale, 24f * scale), style = Stroke(width = 2.2f * scale))
-        val dishAng = sim.elapsedTicks * 0.04f + i
+        val dishAng = sim.animRad(0.04f, i.toFloat())
         drawArc(
           color = ac,
           startAngle = 200f + sin(dishAng) * 28f,
@@ -1413,7 +1419,7 @@ fun DrawScope.drawBuildingsAndTraps(
         drawRoundRect(Color(0xFFCFD8DC), Offset(p.x - 6f * scale, hubY - 3f * scale), Size(12f * scale, 6f * scale), CornerRadius(2f * scale, 2f * scale))
         drawCircle(Color(0xFFFF1744), radius = 2.2f * scale, center = Offset(p.x - 5f * scale, hubY - 3f * scale))
         // 3 Animated Rotating Blades
-        val rot = sim.elapsedTicks * 0.08f + (sp.x * 3f)
+        val rot = sim.animRad(0.08f, sp.x * 3f)
         for (bIdx in 0..2) {
           val bAng = rot + bIdx * 2.094f
           val tipX = p.x + cos(bAng) * 26f * scale
@@ -1696,7 +1702,7 @@ fun DrawScope.drawBuildingsAndTraps(
     drawLine(z.accentColor, p2, t2, strokeWidth = 2.4f * s2)
     drawLine(Color(0xFF05070C), t1, t2, strokeWidth = 4.6f)
     drawLine(z.accentColor, t1, t2, strokeWidth = 2.2f)
-    val trolleyFrac = if (sim.activeZipLine?.id == z.id) sim.zipProgress else ((sim.elapsedTicks * 0.015f + i * 0.3f) % 1f)
+    val trolleyFrac = if (sim.activeZipLine?.id == z.id) sim.zipProgress else sim.animCycle01(0.015f, i * 0.3f)
     val trolley = Offset(t1.x + (t2.x - t1.x) * trolleyFrac, t1.y + (t2.y - t1.y) * trolleyFrac)
     drawCircle(Color(0xFF05070C), radius = 6f * ((s1 + s2) * 0.5f), center = trolley)
     drawCircle(Color(0xFF00E5FF), radius = 4f * ((s1 + s2) * 0.5f), center = trolley)
@@ -1830,7 +1836,7 @@ fun DrawScope.drawBuildingsAndTraps(
       primaryCol = Color(cat.primaryHex),
       secondaryCol = Color(cat.secondaryHex),
       accentCol = Color(cat.accentHex),
-      animPhase = sim.elapsedTicks * 0.10f + i,
+      animPhase = sim.animRad(0.10f, i.toFloat()),
       glowOn = glowOn,
       pulse = pulse,
     )
@@ -1849,7 +1855,7 @@ fun DrawScope.drawBuildingsAndTraps(
       primaryCol = Color(dog.primaryHex),
       secondaryCol = Color(dog.secondaryHex),
       accentCol = Color(dog.accentHex),
-      animPhase = sim.elapsedTicks * 0.11f + i + 1.5f,
+      animPhase = sim.animRad(0.11f, i + 1.5f),
       glowOn = glowOn,
       pulse = pulse,
     )
@@ -1862,7 +1868,7 @@ fun DrawScope.drawBuildingsAndTraps(
     val p = worldToPerspectiveScreen(relic.x, relic.y, camX, camY, w, h)
     val scale = perspectiveScaleForRelY(relic.y - camY, w, h)
     if (p.x < -60f || p.x > w + 60f || p.y < -60f || p.y > h + 60f) continue
-    drawSketchbookRelic(center = p, scale = scale, kind = relic.kind, accent = relic.accentColor, pulse = pulse, glowOn = glowOn, ticks = sim.elapsedTicks)
+    drawSketchbookRelic(center = p, scale = scale, kind = relic.kind, accent = relic.accentColor, pulse = pulse, glowOn = glowOn, animTimeTicks = sim.simTimeTicks)
   }
 
   // 8. Customizable Player Base Citadel Keep, Energy Shield Dome & Automated Turrets
@@ -2083,7 +2089,7 @@ fun DrawScope.drawVacuumAndCollectibles(
     drawCircle(ghostEyeCol.copy(alpha = 0.26f + pulse * 0.18f), radius = 18f * ghostScale, center = ghostPos)
   }
   // Floating 4-prong / 8-pointed geometric Ghost Shell facets
-  val shellAngleOffset = sim.elapsedTicks * 0.03f
+  val shellAngleOffset = sim.animRad(0.03f)
   for (i in 0..3) {
     val a = shellAngleOffset + i * (PI.toFloat() / 2f)
     val tipX = ghostPos.x + cos(a) * (gRad * 1.35f)
@@ -2147,7 +2153,7 @@ fun DrawScope.drawPlayerProtectionAndCompanions(
   val bladeCount = sim.hudOrbitalBladesCount
   if (bladeCount > 0) {
     val orbRad = 0.145f
-    val baseAng = sim.elapsedTicks * 0.11f
+    val baseAng = sim.animRad(0.11f)
     val stepAng = (2f * PI.toFloat()) / bladeCount.coerceAtLeast(1)
     for (k in 0 until bladeCount) {
       val ang = baseAng + k * stepAng
@@ -2238,7 +2244,7 @@ fun DrawScope.drawActiveHealingCats(
       primaryCol = primaryCol,
       secondaryCol = secondaryCol,
       accentCol = accentCol,
-      animPhase = sim.elapsedTicks * 0.14f + ci * 1.9f,
+      animPhase = sim.animRad(0.14f, ci * 1.9f),
       glowOn = glowOn,
       pulse = pulse,
       hasLongFluffyHair = cat.spec.hasLongFluffyHair,
@@ -2303,7 +2309,7 @@ fun DrawScope.drawActiveDogCompanions(
       primaryCol = primaryCol,
       secondaryCol = secondaryCol,
       accentCol = accentCol,
-      animPhase = sim.elapsedTicks * 0.16f + di * 2.3f,
+      animPhase = sim.animRad(0.16f, di * 2.3f),
       glowOn = glowOn,
       pulse = pulse,
       hasLongFluffyHair = false,
@@ -2753,11 +2759,16 @@ private fun DrawScope.drawSketchbookRelic(
   accent: Color,
   pulse: Float,
   glowOn: Boolean,
-  ticks: Long,
+  animTimeTicks: Double,
 ) {
   val ink = Color(0xFF05070C)
   val s = scale.coerceAtLeast(0.45f)
   val hover = Offset(center.x, center.y - (18f + pulse * 6f) * s)
+  fun relicRad(rate: Float, offset: Float = 0f): Float {
+    val tau = 2.0 * PI
+    val raw = (animTimeTicks * rate.toDouble() + offset.toDouble()) % tau
+    return (if (raw < 0.0) raw + tau else raw).toFloat()
+  }
   if (glowOn) {
     drawCircle(accent.copy(alpha = 0.22f + pulse * 0.16f), radius = 28f * s, center = hover)
   }
@@ -2768,7 +2779,7 @@ private fun DrawScope.drawSketchbookRelic(
       drawCircle(accent, radius = r, center = hover, style = Stroke(width = 3.2f * s, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 5f))))
       drawCircle(Color(0xFF00E5FF), radius = 7f * s, center = hover, style = Stroke(width = 2.4f * s))
       for (k in 0..3) {
-        val a = k * 1.57f + ticks * 0.03f
+        val a = relicRad(0.03f, k * 1.57f)
         drawLine(accent, hover, Offset(hover.x + cos(a) * r * 0.9f, hover.y + sin(a) * r * 0.9f), strokeWidth = 2.4f * s)
       }
     }
@@ -2792,7 +2803,7 @@ private fun DrawScope.drawSketchbookRelic(
     DrawingEasterEggKind.PROTOTYPE_MUTANT_STAR -> {
       val star = Path()
       for (ptIdx in 0..9) {
-        val ang = ptIdx * (PI.toFloat() / 5f) - PI.toFloat() * 0.5f + ticks * 0.02f
+        val ang = relicRad(0.02f, ptIdx * (PI.toFloat() / 5f) - PI.toFloat() * 0.5f)
         val rad = if (ptIdx % 2 == 0) 19f * s else 8f * s
         val px = hover.x + cos(ang) * rad
         val py = hover.y + sin(ang) * rad
@@ -2836,7 +2847,7 @@ private fun DrawScope.drawSketchbookRelic(
     DrawingEasterEggKind.DUP_CONDUIT_SLAB -> {
       val r = 16f * s
       for (shard in 0..3) {
-        val a = shard * 1.57f + ticks * 0.04f
+        val a = relicRad(0.04f, shard * 1.57f)
         val sp = Offset(hover.x + cos(a) * r, hover.y + sin(a) * r * 0.72f)
         drawRect(Color(0xFF455A64), topLeft = Offset(sp.x - 5f * s, sp.y - 5f * s), size = Size(10f * s, 10f * s))
         drawRect(ink, topLeft = Offset(sp.x - 5f * s, sp.y - 5f * s), size = Size(10f * s, 10f * s), style = Stroke(width = 1.8f * s))

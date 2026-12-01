@@ -488,6 +488,7 @@ data class ArenaTrap(
   val radius: Float = 0.14f,
   var activeTicks: Float = 0f,
   var cooldownTicks: Float = 0f,
+  var damageAccumTicks: Float = 0f,
 )
 
 data class ArenaDefenseTurret(
@@ -1124,7 +1125,13 @@ class ArenaSimState(
   var robotGhostY = ARENA_CENTER - 0.055f
 
   var elapsedTicks = 0L
+  var simTimeTicks = 0.0
+  private var elapsedTickFract = 0f
   var frameTick = 0f
+  var botAnimFrame = 0f
+  private var manaHudAccum = 0f
+  private var orbitalBladeDamageAccum = 0f
+  private var baseRaidDamageAccum = 0f
   var fireAutoTicker = 0f
   var powerCd = 0f
   var consumableCd = 0f
@@ -1156,6 +1163,86 @@ class ArenaSimState(
   var activeWonderWeapon: WonderWeaponKind? = null
   var wonderWeaponTicks = 0f
   var playerShotCounter = 0
+
+  fun animRad(ratePerTick: Float, offset: Float = 0f): Float {
+    val tau = 2.0 * PI
+    val raw = (simTimeTicks * ratePerTick.toDouble() + offset.toDouble()) % tau
+    return (if (raw < 0.0) raw + tau else raw).toFloat()
+  }
+
+  fun animCycle01(ratePerTick: Float, offset: Float = 0f): Float {
+    val raw = (simTimeTicks * ratePerTick.toDouble() + offset.toDouble()) % 1.0
+    return (if (raw < 0.0) raw + 1.0 else raw).toFloat()
+  }
+
+  private fun movePlayerWithWalls(dx: Float, dy: Float): Boolean {
+    val prevX = playerX
+    val prevY = playerY
+    val wallPad = 0.18f
+    val wallHalfThick = 0.09f
+    var hitBorderWall = false
+
+    var nextX = (prevX + dx).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
+    if ((prevX + dx) != nextX) {
+      hitBorderWall = true
+      if ((playerVelX > 0f && dx > 0f) || (playerVelX < 0f && dx < 0f)) playerVelX = 0f
+      if ((dashVelX > 0f && dx > 0f) || (dashVelX < 0f && dx < 0f)) dashVelX = 0f
+    }
+    for (wallX in floatArrayOf(8.0f, 16.0f)) {
+      if (!isOpenGateway(prevY)) {
+        val minBand = wallX - wallHalfThick
+        val maxBand = wallX + wallHalfThick
+        if (prevX < wallX && nextX >= minBand) {
+          nextX = minBand
+          playerVelX = 0f
+          dashVelX = 0f
+          hitBorderWall = true
+        } else if (prevX > wallX && nextX <= maxBand) {
+          nextX = maxBand
+          playerVelX = 0f
+          dashVelX = 0f
+          hitBorderWall = true
+        } else if (prevX == wallX && nextX in minBand..maxBand) {
+          nextX = if (dx >= 0f) minBand else maxBand
+          playerVelX = 0f
+          dashVelX = 0f
+          hitBorderWall = true
+        }
+      }
+    }
+    playerX = nextX
+
+    var nextY = (prevY + dy).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
+    if ((prevY + dy) != nextY) {
+      hitBorderWall = true
+      if ((playerVelY > 0f && dy > 0f) || (playerVelY < 0f && dy < 0f)) playerVelY = 0f
+      if ((dashVelY > 0f && dy > 0f) || (dashVelY < 0f && dy < 0f)) dashVelY = 0f
+    }
+    for (wallY in floatArrayOf(8.0f, 16.0f)) {
+      if (!isOpenGateway(playerX)) {
+        val minBand = wallY - wallHalfThick
+        val maxBand = wallY + wallHalfThick
+        if (prevY < wallY && nextY >= minBand) {
+          nextY = minBand
+          playerVelY = 0f
+          dashVelY = 0f
+          hitBorderWall = true
+        } else if (prevY > wallY && nextY <= maxBand) {
+          nextY = maxBand
+          playerVelY = 0f
+          dashVelY = 0f
+          hitBorderWall = true
+        } else if (prevY == wallY && nextY in minBand..maxBand) {
+          nextY = if (dy >= 0f) minBand else maxBand
+          playerVelY = 0f
+          dashVelY = 0f
+          hitBorderWall = true
+        }
+      }
+    }
+    playerY = nextY
+    return hitBorderWall
+  }
 
   val mapSections = ArrayList<ArenaMapSection>(9)
   val hostiles = ArrayList<ArenaHostile>(64)
@@ -5760,10 +5847,9 @@ class ArenaSimState(
     val dashDist = if (lowGrav) 0.22f else 0.16f
     val oldX = playerX
     val oldY = playerY
-    // Crisp 45% initial evade snap + smooth decaying kinetic dash velocity (never rigid teleport or watery drift)
+    // Crisp 45% initial evade snap (respecting outer/section border walls) + smooth decaying kinetic dash velocity
     val snapDist = dashDist * 0.45f
-    playerX += aimX * snapDist
-    playerY += aimY * snapDist
+    movePlayerWithWalls(aimX * snapDist, aimY * snapDist)
     val impulse = dashDist * 0.135f
     dashVelX = aimX * impulse
     dashVelY = aimY * impulse
@@ -6397,10 +6483,26 @@ class ArenaSimState(
     // Slightly slower calibrated tactical pacing while preserving user speed multiplier ordering
     val pace = liveSettings.gameSpeedMultiplier.coerceIn(0.55f, 1.3f) * 0.88f
     val paceDt = dt * pace
-    elapsedTicks++
+    simTimeTicks += dt.toDouble()
+    elapsedTickFract += dt
+    val wholeTicks = elapsedTickFract.toLong()
+    if (wholeTicks > 0L) {
+      elapsedTicks += wholeTicks
+      elapsedTickFract -= wholeTicks.toFloat()
+    }
 
     val moving = (joyDx * joyDx + joyDy * joyDy) > 0.0064f
-    frameTick = (frameTick + (if (moving) 1.35f else 0.7f) * dt) % 60f
+    val animSpeed = progression.characterCustom.animationSpeedMultiplier.let {
+      if (it.isFinite()) it.coerceIn(0.2f, 3.0f) else 1.0f
+    }
+    val clipRate = when {
+      meleeCd > 22f -> 1.85f
+      hudSliding -> 1.55f
+      moving -> 1.35f
+      else -> 0.7f
+    }
+    frameTick = (frameTick + clipRate * dt * animSpeed) % 60f
+    botAnimFrame = (botAnimFrame + 1.25f * dt * animSpeed) % 60f
 
     val cdRate = if (modeId == "onslaught") dt * 1.35f else dt
     if (powerCd > 0f) powerCd = (powerCd - cdRate).coerceAtLeast(0f)
@@ -6450,7 +6552,11 @@ class ArenaSimState(
     }
     if (progression.magicState.unlocked && manaCurrent < manaMax) {
       manaCurrent = (manaCurrent + (5.5f + progression.magicState.magicTier * 0.4f) * dtSec).coerceAtMost(manaMax)
-      if (elapsedTicks % 6L == 0L) hudMana = manaCurrent
+      manaHudAccum += dt
+      if (manaHudAccum >= 6f) {
+        manaHudAccum -= 6f
+        hudMana = manaCurrent
+      }
     }
     if (dashInvulnTicks > 0f) dashInvulnTicks = (dashInvulnTicks - dt).coerceAtLeast(0f)
     if (overdriveTicks > 0f) overdriveTicks = (overdriveTicks - dt).coerceAtLeast(0f)
@@ -6546,8 +6652,11 @@ class ArenaSimState(
     // Protection Orbital Aegis Blades (intercept enemy bolts & slice nearby hostiles)
     if (hudOrbitalBladesCount > 0) {
       val orbRad = 0.145f
-      val baseOrbAng = elapsedTicks * 0.11f
+      val baseOrbAng = animRad(0.11f)
       val orbStep = (2f * PI.toFloat()) / hudOrbitalBladesCount.coerceAtLeast(1)
+      orbitalBladeDamageAccum += dt
+      val dealBladeDamageNow = orbitalBladeDamageAccum >= 10f
+      if (dealBladeDamageNow) orbitalBladeDamageAccum -= 10f
       for (k in 0 until hudOrbitalBladesCount) {
         val ang = baseOrbAng + k * orbStep
         val ox = playerX + cos(ang) * orbRad
@@ -6556,7 +6665,7 @@ class ArenaSimState(
         bolts.removeAll { b ->
           b.isEnemyShot && ((b.x - ox) * (b.x - ox) + (b.y - oy) * (b.y - oy)) <= 0.055f * 0.055f
         }
-        if (elapsedTicks % 10L == 0L) {
+        if (dealBladeDamageNow) {
           val bladeDmg = (2 + (hudPackTier / 6) + hudEpoch.tier).coerceAtLeast(2)
           val hIterOrb = hostiles.iterator()
           while (hIterOrb.hasNext()) {
@@ -6574,11 +6683,13 @@ class ArenaSimState(
           }
         }
       }
+    } else {
+      orbitalBladeDamageAccum = 0f
     }
 
     // Dead Ops Arcade Wingman Companion Drone
     if (wingmanLevel > 0) {
-      val wAng = -elapsedTicks * 0.065f
+      val wAng = -animRad(0.065f)
       wingmanX = playerX + cos(wAng) * 0.095f
       wingmanY = playerY + sin(wAng) * 0.095f
       wingmanFireCd -= dt
@@ -6786,7 +6897,9 @@ class ArenaSimState(
     if (hudBaseRaidActive) {
       baseRaidTicksLeft = (baseRaidTicksLeft - dt).coerceAtLeast(0f)
       hudBaseRaidSecLeft = (baseRaidTicksLeft / 60f).toInt().coerceAtLeast(0)
-      if (elapsedTicks % 30L == 0L) {
+      baseRaidDamageAccum += dt
+      if (baseRaidDamageAccum >= 30f) {
+        baseRaidDamageAccum -= 30f
         val breaching = hostiles.count { (it.x - baseX) * (it.x - baseX) + (it.y - baseY) * (it.y - baseY) <= 0.30f * 0.30f }
         if (breaching > 0) {
           hudBaseHp = (hudBaseHp - breaching * 12).coerceAtLeast(0)
@@ -6837,9 +6950,8 @@ class ArenaSimState(
     if (hudActiveHazardLabel != hazLabel) hudActiveHazardLabel = hazLabel
 
     if (activeHaz != null) {
-      if (activeHaz.kind == ArenaHazardKind.WINDY) {
-        playerX += activeHaz.windDx * dt
-        playerY += activeHaz.windDy * dt
+      if (activeHaz.kind == ArenaHazardKind.WINDY && activeZipLine == null) {
+        movePlayerWithWalls(activeHaz.windDx * dt, activeHaz.windDy * dt)
       }
       if (modeId != "sandbox" && dashInvulnTicks <= 0f && !insideCamp &&
         (activeHaz.kind == ArenaHazardKind.FIRE || activeHaz.kind == ArenaHazardKind.TOXIC || activeHaz.kind == ArenaHazardKind.ELECTRIC)
@@ -6928,7 +7040,7 @@ class ArenaSimState(
         playerVelX += (targetVx - playerVelX) * accelLerp
         playerVelY += (targetVy - playerVelY) * accelLerp
       } else {
-        val stopDamp = (1f - 0.36f * dt).coerceIn(0.15f, 0.92f)
+        val stopDamp = kotlin.math.exp(-0.446f * dt)
         playerVelX *= stopDamp
         playerVelY *= stopDamp
         if (kotlin.math.abs(playerVelX) < 0.00005f) playerVelX = 0f
@@ -6936,30 +7048,9 @@ class ArenaSimState(
       }
 
       // Integrate X then Y with Fortified Outer Borders & Internal Section Border Walls (passable via Checkpoint Gateways)
-      val prevX = playerX
-      val prevY = playerY
       val stepX = (playerVelX + dashVelX) * dt
       val stepY = (playerVelY + dashVelY) * dt
-      val wallPad = 0.18f
-      var nextX = (prevX + stepX).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
-      var hitBorderWall = (prevX + stepX) != nextX
-      for (wallX in floatArrayOf(8.0f, 16.0f)) {
-        if (((prevX < wallX && nextX >= wallX - 0.08f) || (prevX > wallX && nextX <= wallX + 0.08f)) && !isOpenGateway(prevY)) {
-          nextX = if (prevX < wallX) wallX - 0.09f else wallX + 0.09f
-          hitBorderWall = true
-        }
-      }
-      playerX = nextX
-
-      var nextY = (prevY + stepY).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
-      if ((prevY + stepY) != nextY) hitBorderWall = true
-      for (wallY in floatArrayOf(8.0f, 16.0f)) {
-        if (((prevY < wallY && nextY >= wallY - 0.08f) || (prevY > wallY && nextY <= wallY + 0.08f)) && !isOpenGateway(playerX)) {
-          nextY = if (prevY < wallY) wallY - 0.09f else wallY + 0.09f
-          hitBorderWall = true
-        }
-      }
-      playerY = nextY
+      val hitBorderWall = movePlayerWithWalls(stepX, stepY)
       if (hudInVehicle && activeVehicleSpec != null) {
         vehicleX = playerX
         vehicleY = playerY
@@ -6972,7 +7063,7 @@ class ArenaSimState(
         postCallout("SECTION BORDER WALL • PASS VIA CHECKPOINT GATEWAY")
       }
 
-      val dashDamp = (1f - 0.24f * dt).coerceIn(0.30f, 0.90f)
+      val dashDamp = kotlin.math.exp(-0.274f * dt)
       dashVelX *= dashDamp
       dashVelY *= dashDamp
       if (kotlin.math.abs(dashVelX) < 0.00004f) dashVelX = 0f
@@ -6993,7 +7084,7 @@ class ArenaSimState(
     // Tight damped camera tracking
     val targetCamX = playerX - 0.5f
     val targetCamY = playerY - 0.5f
-    val camFollow = (1f - kotlin.math.exp(-0.42f * dt)).coerceIn(0.22f, 0.65f)
+    val camFollow = (1f - kotlin.math.exp(-0.42f * dt)).coerceIn(0.05f, 0.72f)
     camX += (targetCamX - camX) * camFollow
     camY += (targetCamY - camY) * camFollow
     camX = camX.coerceIn(targetCamX - 0.14f, targetCamX + 0.14f)
@@ -7085,12 +7176,12 @@ class ArenaSimState(
     if (hudNearbyPrompt != nearPrompt) hudNearbyPrompt = nearPrompt
 
     // Vacuum Bot companion orbit + auto suction of nearby pickups/drops/orbs
-    val vacAngle = elapsedTicks * 0.055f
+    val vacAngle = animRad(0.055f)
     vacuumBotX = playerX + cos(vacAngle) * 0.068f
     vacuumBotY = playerY + sin(vacAngle) * 0.068f
 
     // Destiny Robot Ghost Companion hovering orbit on opposite shoulder
-    val ghostAngle = elapsedTicks * 0.042f + PI.toFloat()
+    val ghostAngle = animRad(0.042f, PI.toFloat())
     robotGhostX = playerX + cos(ghostAngle) * 0.062f
     robotGhostY = playerY + sin(ghostAngle) * 0.062f - 0.018f
 
@@ -7195,7 +7286,9 @@ class ArenaSimState(
       }
       val activeHp = controlZones.getOrNull(mpHardpointActiveIndex)
       if (activeHp != null) {
-        val inZone = (playerX - activeHp.x) * (playerX - activeHp.x) + (playerY - activeHp.y) * (activeHp.y - playerY).let { it * it } <= activeHp.radius * activeHp.radius
+        val hpDx = playerX - activeHp.x
+        val hpDy = playerY - activeHp.y
+        val inZone = hpDx * hpDx + hpDy * hpDy <= activeHp.radius * activeHp.radius
         activeHp.ownerTeam = if (inZone) 1 else 0
         mpBotScoreAccum += dt
         if (mpBotScoreAccum >= 45f) {
@@ -7248,13 +7341,16 @@ class ArenaSimState(
       val rSq = trap.radius * trap.radius
       val hIterT = hostiles.iterator()
       var triggeredNow = false
+      trap.damageAccumTicks += dt
+      val trapStrikeNow = trap.damageAccumTicks >= 12f
+      if (trapStrikeNow) trap.damageAccumTicks -= 12f
       while (hIterT.hasNext()) {
         val h = hIterT.next()
         val dx = h.x - trap.x
         val dy = h.y - trap.y
         if (dx * dx + dy * dy <= rSq && (trap.activeTicks > 0f || trap.cooldownTicks <= 0f)) {
           triggeredNow = true
-          if (elapsedTicks % 12L == 0L) {
+          if (trapStrikeNow) {
             val tDmgType = if (trap.kind == ArenaTrapKind.ELECTRIC) ArenaDamageType.ENERGY else ArenaDamageType.THERMAL
             applyDamageToHostile(h, 2 + loadout.trapDamageBonus / 2, tDmgType)
             addArcIfAllowed(trap.x, trap.y, h.x, h.y, trap.kind.color, 12f)
@@ -7313,8 +7409,9 @@ class ArenaSimState(
         }
         val moveDx = targetX - bot.x
         val moveDy = targetY - bot.y
-        bot.x += moveDx * 0.03f * dt
-        bot.y += moveDy * 0.03f * dt
+        val botLerp = (1f - kotlin.math.exp(-0.0305f * dt)).coerceIn(0.005f, 0.65f)
+        bot.x = (bot.x + moveDx * botLerp).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+        bot.y = (bot.y + moveDy * botLerp).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
 
         bot.fireCdTicks -= dt * botDiff.fireRateScale
         if (bot.fireCdTicks <= 0f && nearestHostile != null && bolts.size < 75) {
@@ -7347,11 +7444,12 @@ class ArenaSimState(
       for (ci in 0 until catCount) {
         val cat = activeHealingCats.getOrNull(ci) ?: continue
         if (cat.pulseAnimTicks > 0f) cat.pulseAnimTicks = (cat.pulseAnimTicks - dt).coerceAtLeast(0f)
-        val orbitAng = elapsedTicks * 0.042f + (ci * (2f * PI.toFloat() / catCount.coerceAtLeast(1)))
+        val orbitAng = animRad(0.042f, ci * (2f * PI.toFloat() / catCount.coerceAtLeast(1)))
         val targetCatX = (playerX + cos(orbitAng) * 0.145f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
         val targetCatY = (playerY + sin(orbitAng) * 0.145f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
-        cat.x += (targetCatX - cat.x) * (0.14f * dt).coerceIn(0.05f, 0.75f)
-        cat.y += (targetCatY - cat.y) * (0.14f * dt).coerceIn(0.05f, 0.75f)
+        val catFollow = (1f - kotlin.math.exp(-0.15f * dt)).coerceIn(0.02f, 0.75f)
+        cat.x += (targetCatX - cat.x) * catFollow
+        cat.y += (targetCatY - cat.y) * catFollow
 
         cat.healCooldownTicks -= dt
         if (cat.healCooldownTicks <= 0f) {
@@ -7413,11 +7511,12 @@ class ArenaSimState(
       for (di in 0 until dogCount) {
         val dog = activeDogCompanions.getOrNull(di) ?: continue
         if (dog.barkAnimTicks > 0f) dog.barkAnimTicks = (dog.barkAnimTicks - dt).coerceAtLeast(0f)
-        val dogOrbitAng = elapsedTicks * 0.052f + (di * PI.toFloat()) + (PI.toFloat() * 0.5f)
+        val dogOrbitAng = animRad(0.052f, (di * PI.toFloat()) + (PI.toFloat() * 0.5f))
         val targetDogX = (playerX + cos(dogOrbitAng) * 0.175f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
         val targetDogY = (playerY + sin(dogOrbitAng) * 0.175f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
-        dog.x += (targetDogX - dog.x) * (0.16f * dt).coerceIn(0.06f, 0.85f)
-        dog.y += (targetDogY - dog.y) * (0.16f * dt).coerceIn(0.06f, 0.85f)
+        val dogFollow = (1f - kotlin.math.exp(-0.174f * dt)).coerceIn(0.03f, 0.85f)
+        dog.x += (targetDogX - dog.x) * dogFollow
+        dog.y += (targetDogY - dog.y) * dogFollow
 
         dog.actionCooldownTicks -= dt
         if (dog.actionCooldownTicks <= 0f) {
@@ -7700,10 +7799,15 @@ class ArenaSimState(
       if (stasisTicks <= 0f) {
         if (h.cryoSlowTicks > 0f) h.cryoSlowTicks = (h.cryoSlowTicks - dt).coerceAtLeast(0f)
         if (h.hitStaggerTicks > 0f) h.hitStaggerTicks = (h.hitStaggerTicks - dt).coerceAtLeast(0f)
-        h.x += h.knockVelX * dt
-        h.y += h.knockVelY * dt
-        h.knockVelX *= (1f - 0.28f * dt).coerceIn(0.2f, 0.9f)
-        h.knockVelY *= (1f - 0.28f * dt).coerceIn(0.2f, 0.9f)
+        val knockDamp = kotlin.math.exp(-0.328f * dt)
+        val nextHx = (h.x + h.knockVelX * dt).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+        val nextHy = (h.y + h.knockVelY * dt).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+        h.x = nextHx
+        h.y = nextHy
+        h.knockVelX *= knockDamp
+        h.knockVelY *= knockDamp
+        if (kotlin.math.abs(h.knockVelX) < 0.00003f) h.knockVelX = 0f
+        if (kotlin.math.abs(h.knockVelY) < 0.00003f) h.knockVelY = 0f
         val slowMult = (if (h.cryoSlowTicks > 0f) 0.42f else 1.0f) *
           (if (insideCamp) 0.45f else 1.0f) *
           (if (h.hitStaggerTicks > 0f) 0.25f else 1.0f)

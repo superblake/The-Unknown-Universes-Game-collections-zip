@@ -263,11 +263,15 @@ fun ForgeRigScreen(
     try {
       var lastNanos = withFrameNanos { it }
       var accumNanos = 0L
-      val minStepNanos = if (settings.targetFpsCap <= 30) 30_000_000L else 14_000_000L
+      val minStepNanos = when {
+        settings.targetFpsCap <= 30 -> 30_000_000L
+        settings.targetFpsCap >= 120 -> 4_000_000L
+        else -> 14_000_000L
+      }
       val safeSpeed = if (playbackSpeed.isFinite() && playbackSpeed > 0f) playbackSpeed else 1.0f
       while (isPlaying) {
         val now = withFrameNanos { it }
-        accumNanos += (now - lastNanos).coerceAtLeast(1_000_000L)
+        accumNanos += (now - lastNanos).coerceIn(1_000_000L, 100_000_000L)
         lastNanos = now
         if (accumNanos >= minStepNanos) {
           val dtSec = (accumNanos / 1_000_000_000f).coerceIn(0.001f, 0.06f)
@@ -474,14 +478,47 @@ fun ForgeRigScreen(
                         if (dx != 0f || dy != 0f) {
                           val rawDeg = atan2(dy, dx) * (180f / PI.toFloat())
                           if (rawDeg.isFinite()) {
-                            val spec = UniverseCatalog.rigBones.firstOrNull { it.id == selectedBoneId }
-                            val clamped = if (spec != null) {
-                              rawDeg.coerceIn(spec.minAngle, spec.maxAngle)
-                            } else {
-                              rawDeg.coerceIn(-120f, 120f)
+                            fun wrap180(deg: Float): Float {
+                              var d = deg % 360f
+                              if (d > 180f) d -= 360f
+                              if (d <= -180f) d += 360f
+                              return d
                             }
-                            if (clamped.isFinite()) {
-                              poseMap[selectedBoneId] = clamped.toDouble()
+                            fun segDeg(a: Offset, b: Offset, fallback: Float): Float {
+                              val sdx = b.x - a.x
+                              val sdy = b.y - a.y
+                              return if (sdx != 0f || sdy != 0f) atan2(sdy, sdx) * (180f / PI.toFloat()) else fallback
+                            }
+                            val torsoWorldDeg = segDeg(skel.pelvis, skel.chest, -90f)
+                            val torsoRelDeg = torsoWorldDeg + 90f
+                            val (parentRefDeg, gain) = when (selectedBoneId) {
+                              "torso" -> -90f to 1f
+                              "head" -> torsoWorldDeg to 0.6f
+                              "lUpperArm" -> (110f + torsoRelDeg * 0.4f) to 1f
+                              "lForearm" -> segDeg(skel.lShoulder, skel.lElbow, 110f + torsoRelDeg * 0.4f) to 0.65f
+                              "rUpperArm" -> (70f + torsoRelDeg * 0.4f) to 1f
+                              "rForearm" -> segDeg(skel.rShoulder, skel.rElbow, 70f + torsoRelDeg * 0.4f) to 0.65f
+                              "weaponAngle" -> (segDeg(skel.rElbow, skel.rHand, 70f) - 25f) to 1f
+                              "lThigh" -> 95f to 1f
+                              "lShin" -> segDeg(skel.lHip, skel.lKnee, 95f) to 0.6f
+                              "rThigh" -> 85f to 1f
+                              "rShin" -> segDeg(skel.rHip, skel.rKnee, 85f) to 0.6f
+                              else -> 0f to 1f
+                            }
+                            val localDelta = wrap180(rawDeg - parentRefDeg)
+                            val spec = UniverseCatalog.rigBones.firstOrNull { it.id == selectedBoneId }
+                            val minA = spec?.minAngle ?: -120f
+                            val maxA = spec?.maxAngle ?: 120f
+                            val candidates = floatArrayOf(
+                              (localDelta / gain).coerceIn(minA, maxA),
+                              ((localDelta + 360f) / gain).coerceIn(minA, maxA),
+                              ((localDelta - 360f) / gain).coerceIn(minA, maxA),
+                            )
+                            val best = candidates.minByOrNull { c ->
+                              kotlin.math.abs(wrap180(c * gain - localDelta))
+                            } ?: (localDelta / gain).coerceIn(minA, maxA)
+                            if (best.isFinite()) {
+                              poseMap[selectedBoneId] = best.toDouble()
                             }
                           }
                         }
