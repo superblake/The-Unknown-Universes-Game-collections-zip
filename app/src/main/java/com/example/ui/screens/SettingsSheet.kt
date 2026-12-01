@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -21,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -209,7 +212,7 @@ fun SettingsDialog(
         // Scrollable Settings Cards
         LazyColumn(
           modifier = Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth(),
-          contentPadding = PaddingValues(16.dp),
+          contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 36.dp),
           verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
           if (selectedCategory == SettingsCategory.ALL) {
@@ -1115,29 +1118,35 @@ fun SettingsDialog(
         onDismissRequest = { showPinDialog = false },
         title = { Text(if (pinEnabled) "Update App Lock PIN" else "Set Free App Lock PIN") },
         text = {
-          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-              text = "Enter a 4 to 6 digit numeric PIN. Stored locally using salted 1000-round SHA-256.",
-              style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedTextField(
-              value = pinDraft,
-              onValueChange = { raw ->
-                pinDraft = raw.filter { it.isDigit() }.take(6)
-                pinError = null
-              },
-              label = { Text("4–6 Digit PIN") },
-              singleLine = true,
-              visualTransformation = PasswordVisualTransformation(),
-              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-              modifier = Modifier.fillMaxWidth().testTag("pin_setup_input"),
-            )
-            pinError?.let { err ->
+          BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(120.dp, 400.dp) else 360.dp
+            Column(
+              modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
               Text(
-                text = err,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
+                text = "Enter a 4 to 6 digit numeric PIN. Stored locally using salted 1000-round SHA-256.",
+                style = MaterialTheme.typography.bodyMedium,
               )
+              OutlinedTextField(
+                value = pinDraft,
+                onValueChange = { raw ->
+                  pinDraft = raw.filter { it.isDigit() }.take(6)
+                  pinError = null
+                },
+                label = { Text("4–6 Digit PIN") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                modifier = Modifier.fillMaxWidth().testTag("pin_setup_input"),
+              )
+              pinError?.let { err ->
+                Text(
+                  text = err,
+                  color = MaterialTheme.colorScheme.error,
+                  style = MaterialTheme.typography.bodySmall,
+                )
+              }
             }
           }
         },

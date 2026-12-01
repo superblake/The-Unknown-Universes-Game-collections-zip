@@ -102,7 +102,7 @@ fun OutfitsMenuTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("outfits_menu_list"),
-    contentPadding = PaddingValues(12.dp),
+    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
@@ -540,7 +540,7 @@ fun ShardsPerksAndCoresTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("shards_perks_cores_list"),
-    contentPadding = PaddingValues(12.dp),
+    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
@@ -957,7 +957,7 @@ fun AreasAndAgingTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("areas_aging_list"),
-    contentPadding = PaddingValues(16.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {

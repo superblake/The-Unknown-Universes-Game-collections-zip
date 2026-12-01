@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -64,11 +65,13 @@ fun TierBoostCodesDialog(
       }
     },
     text = {
-      LazyColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 420.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(vertical = 4.dp),
-      ) {
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val listMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 420.dp
+        LazyColumn(
+          modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = listMaxH),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+          contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
+        ) {
         // Direct Code Input Field
         item {
           OutlinedTextField(
@@ -182,6 +185,7 @@ fun TierBoostCodesDialog(
             }
           }
         }
+      }
       }
     },
     confirmButton = {

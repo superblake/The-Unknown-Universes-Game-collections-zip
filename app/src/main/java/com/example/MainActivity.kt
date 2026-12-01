@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -627,7 +630,7 @@ fun UnknownOsShell(
                     contentDescription = tabText,
                   )
                 },
-                label = { Text(tabText, maxLines = 1) },
+                label = { Text(tabText, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("nav_${tab.routeTag}"),
               )
             }
@@ -648,20 +651,29 @@ fun UnknownOsShell(
             containerColor = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxHeight(),
           ) {
-            OsWorkspaceTab.entries.forEach { tab ->
-              val tabText = tab.localizedLabel(gameStrings)
-              NavigationRailItem(
-                selected = activeTab == tab,
-                onClick = { viewModel.selectTab(tab) },
-                icon = {
-                  Icon(
-                    imageVector = tabIcon(tab),
-                    contentDescription = tabText,
-                  )
-                },
-                label = { Text(tabText) },
-                modifier = Modifier.testTag("rail_${tab.routeTag}"),
-              )
+            Column(
+              modifier = Modifier
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 4.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              OsWorkspaceTab.entries.forEach { tab ->
+                val tabText = tab.localizedLabel(gameStrings)
+                NavigationRailItem(
+                  selected = activeTab == tab,
+                  onClick = { viewModel.selectTab(tab) },
+                  icon = {
+                    Icon(
+                      imageVector = tabIcon(tab),
+                      contentDescription = tabText,
+                    )
+                  },
+                  label = { Text(tabText, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                  modifier = Modifier.testTag("rail_${tab.routeTag}"),
+                )
+              }
             }
           }
         }

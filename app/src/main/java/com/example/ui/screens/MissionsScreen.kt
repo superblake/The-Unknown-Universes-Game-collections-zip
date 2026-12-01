@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -75,7 +76,7 @@ fun MissionsTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("missions_tab_list"),
-    contentPadding = PaddingValues(16.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
@@ -240,14 +241,17 @@ fun MissionsDialog(
     onDismissRequest = onDismiss,
     title = { Text("Multiverse & Campaign Missions") },
     text = {
-      Column(modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 440.dp)) {
-        MissionsTab(
-          missions = missions,
-          activeWorldId = activeWorldId,
-          activeAreaId = activeAreaId,
-          onClaimMission = onClaimMission,
-          onDeployTarget = onDeployTarget,
-        )
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val missionsMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 500.dp) else 440.dp
+        Column(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = missionsMaxH)) {
+          MissionsTab(
+            missions = missions,
+            activeWorldId = activeWorldId,
+            activeAreaId = activeAreaId,
+            onClaimMission = onClaimMission,
+            onDeployTarget = onDeployTarget,
+          )
+        }
       }
     },
     confirmButton = {

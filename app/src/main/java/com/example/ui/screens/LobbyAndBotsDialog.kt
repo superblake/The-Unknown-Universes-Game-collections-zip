@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -213,7 +215,7 @@ fun LobbyAndBotsDialog(
       color = MaterialTheme.colorScheme.background,
       modifier = Modifier.fillMaxSize().testTag("lobby_roster_dialog"),
     ) {
-      Column(modifier = Modifier.fillMaxSize()) {
+      Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         Surface(
           color = MaterialTheme.colorScheme.surface,
           modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline),

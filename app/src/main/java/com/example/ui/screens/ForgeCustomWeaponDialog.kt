@@ -6,14 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -109,17 +113,20 @@ fun ForgeCustomWeaponDialog(
     properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
   ) {
     com.example.util.SyncDialogFullscreen()
-    Box(
+    BoxWithConstraints(
       modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 20.dp, vertical = 24.dp),
+        .fillMaxSize()
+        .safeDrawingPadding()
+        .imePadding()
+        .padding(horizontal = 20.dp, vertical = 16.dp),
       contentAlignment = Alignment.Center,
     ) {
+      val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.94f).coerceAtLeast(240.dp) else 660.dp
       Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).testTag("forge_custom_weapon_dialog"),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).heightIn(max = dialogMaxH).testTag("forge_custom_weapon_dialog"),
       ) {
         Column(
           modifier = Modifier
@@ -142,7 +149,7 @@ fun ForgeCustomWeaponDialog(
           Column(
             modifier = Modifier
               .fillMaxWidth()
-              .heightIn(max = 440.dp)
+              .weight(1f, fill = false)
               .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {

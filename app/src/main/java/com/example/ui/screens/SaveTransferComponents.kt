@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,8 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -294,19 +297,25 @@ fun CloudSyncAndSaveCard(
       onDismissRequest = { showPasteDialog = false },
       title = { Text("Paste Shared Save Data JSON") },
       text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(
-            text = "Paste save JSON exported from The Unknown Universes to preview and load it.",
-            style = MaterialTheme.typography.bodySmall,
-          )
-          OutlinedTextField(
-            value = pasteDraft,
-            onValueChange = { pasteDraft = it },
-            label = { Text("Save JSON") },
-            minLines = 4,
-            maxLines = 8,
-            modifier = Modifier.fillMaxWidth().testTag("paste_save_input"),
-          )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 400.dp) else 360.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = "Paste save JSON exported from The Unknown Universes to preview and load it.",
+              style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+              value = pasteDraft,
+              onValueChange = { pasteDraft = it },
+              label = { Text("Save JSON") },
+              minLines = 4,
+              maxLines = 8,
+              modifier = Modifier.fillMaxWidth().testTag("paste_save_input"),
+            )
+          }
         }
       },
       confirmButton = {
@@ -334,32 +343,38 @@ fun CloudSyncAndSaveCard(
       onDismissRequest = { pendingImportPreview = null },
       title = { Text("Import Save: ${preview.callsign}") },
       text = {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text(
-            text = "Source v${preview.sourceAppVersion} • Blue Essence: ${preview.totalEssence} • High Score: ${preview.highScore} • Best Wave: ${preview.highestWave}",
-            style = MaterialTheme.typography.bodyMedium,
-          )
-          val (sealColor, sealText) = when (preview.integrityStatus) {
-            SaveIntegrityStatus.VERIFIED -> Color(0xFF00E676) to "SHA-256 INTEGRITY VERIFIED"
-            SaveIntegrityStatus.UNSEALED_LEGACY -> Color(0xFFFFAB40) to "LEGACY PORTABLE SAVE (UNSEALED)"
-            SaveIntegrityStatus.TAMPERED -> Color(0xFFFF5252) to "WARNING: MODIFIED SAVE SEAL"
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 420.dp) else 380.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Text(
+              text = "Source v${preview.sourceAppVersion} • Blue Essence: ${preview.totalEssence} • High Score: ${preview.highScore} • Best Wave: ${preview.highestWave}",
+              style = MaterialTheme.typography.bodyMedium,
+            )
+            val (sealColor, sealText) = when (preview.integrityStatus) {
+              SaveIntegrityStatus.VERIFIED -> Color(0xFF00E676) to "SHA-256 INTEGRITY VERIFIED"
+              SaveIntegrityStatus.UNSEALED_LEGACY -> Color(0xFFFFAB40) to "LEGACY PORTABLE SAVE (UNSEALED)"
+              SaveIntegrityStatus.TAMPERED -> Color(0xFFFF5252) to "WARNING: MODIFIED SAVE SEAL"
+            }
+            Text(
+              text = sealText,
+              style = MaterialTheme.typography.labelMedium,
+              color = sealColor,
+              modifier = Modifier.testTag("save_integrity_badge"),
+            )
+            Text(
+              text = "Includes ${preview.armoryCount} Armory modules, ${preview.rigsCount} Blender Rigs, and ${preview.matchLogsCount} Match Logs.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+              text = "Choose Load & Replace to adopt this exact save, or Merge to keep your highest scores and combine custom Rigs/Modules.",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.primary,
+            )
           }
-          Text(
-            text = sealText,
-            style = MaterialTheme.typography.labelMedium,
-            color = sealColor,
-            modifier = Modifier.testTag("save_integrity_badge"),
-          )
-          Text(
-            text = "Includes ${preview.armoryCount} Armory modules, ${preview.rigsCount} Blender Rigs, and ${preview.matchLogsCount} Match Logs.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Text(
-            text = "Choose Load & Replace to adopt this exact save, or Merge to keep your highest scores and combine custom Rigs/Modules.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-          )
         }
       },
       confirmButton = {

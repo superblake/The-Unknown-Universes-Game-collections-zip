@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,14 +15,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -149,7 +154,7 @@ fun MatchBrowserDialog(
       color = MaterialTheme.colorScheme.background,
       modifier = Modifier.fillMaxSize().testTag("match_browser_dialog"),
     ) {
-      Column(modifier = Modifier.fillMaxSize()) {
+      Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         // Top Header
         Surface(
           color = MaterialTheme.colorScheme.surface,
@@ -243,6 +248,7 @@ fun MatchBrowserDialog(
         }
 
         // Body content based on tab
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         when (selectedTabIdx) {
           0, 1, 2, 3 -> {
             // Browse Matches list with Search and Filter bar
@@ -333,7 +339,7 @@ fun MatchBrowserDialog(
               } else {
                 LazyColumn(
                   modifier = Modifier.fillMaxSize(),
-                  contentPadding = PaddingValues(16.dp),
+                  contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
                   verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                   items(filteredMatches.distinctBy { it.id }, key = { it.id }) { match ->
@@ -414,6 +420,7 @@ fun MatchBrowserDialog(
             )
           }
         }
+        }
       }
     }
   }
@@ -424,16 +431,22 @@ fun MatchBrowserDialog(
       onDismissRequest = { matchPendingPasscode = null },
       title = { Text("Private Match Passcode") },
       text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("Enter the security passcode to join '${pending.roomName}' (Host: ${pending.hostCallsign})")
-          OutlinedTextField(
-            value = passcodeDraft,
-            onValueChange = { passcodeDraft = it },
-            label = { Text("Passcode") },
-            placeholder = { Text("e.g. 7744") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("match_passcode_input"),
-          )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(120.dp, 360.dp) else 320.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text("Enter the security passcode to join '${pending.roomName}' (Host: ${pending.hostCallsign})")
+            OutlinedTextField(
+              value = passcodeDraft,
+              onValueChange = { passcodeDraft = it },
+              label = { Text("Passcode") },
+              placeholder = { Text("e.g. 7744") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().testTag("match_passcode_input"),
+            )
+          }
         }
       },
       confirmButton = {
@@ -641,7 +654,7 @@ private fun HostPrivateMatchTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("host_private_match_tab"),
-    contentPadding = PaddingValues(16.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     item {
@@ -925,7 +938,11 @@ private fun DirectCodeJoinTab(
   var passcode by remember { mutableStateOf("") }
 
   Column(
-    modifier = Modifier.fillMaxSize().padding(24.dp).testTag("direct_code_join_tab"),
+    modifier = Modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(24.dp)
+      .testTag("direct_code_join_tab"),
     verticalArrangement = Arrangement.spacedBy(16.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {

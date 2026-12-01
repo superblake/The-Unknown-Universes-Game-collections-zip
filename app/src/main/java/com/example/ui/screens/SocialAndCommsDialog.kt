@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -118,7 +123,7 @@ fun SocialAndCommsDialog(
       color = MaterialTheme.colorScheme.background,
       modifier = Modifier.fillMaxSize().testTag("social_and_comms_dialog"),
     ) {
-      Column(modifier = Modifier.fillMaxSize()) {
+      Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         // Header
         Surface(
           color = MaterialTheme.colorScheme.surface,
@@ -278,16 +283,22 @@ fun SocialAndCommsDialog(
       onDismissRequest = { showAddFriendDialog = false },
       title = { Text("Add Multiverse Friend") },
       text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("Enter an operator's Callsign or User ID to add them to your friends list.")
-          OutlinedTextField(
-            value = addFriendCallsignDraft,
-            onValueChange = { addFriendCallsignDraft = it },
-            label = { Text("Operator Callsign") },
-            placeholder = { Text("e.g. Cole_Kessler, Miles_1610") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("add_friend_callsign_input"),
-          )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(120.dp, 380.dp) else 340.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text("Enter an operator's Callsign or User ID to add them to your friends list.")
+            OutlinedTextField(
+              value = addFriendCallsignDraft,
+              onValueChange = { addFriendCallsignDraft = it },
+              label = { Text("Operator Callsign") },
+              placeholder = { Text("e.g. Cole_Kessler, Miles_1610") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().testTag("add_friend_callsign_input"),
+            )
+          }
         }
       },
       confirmButton = {
@@ -318,30 +329,36 @@ fun SocialAndCommsDialog(
       onDismissRequest = { showCreateClanDialog = false },
       title = { Text("Found New Multiverse Clan") },
       text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(
-            value = clanNameDraft,
-            onValueChange = { clanNameDraft = it },
-            label = { Text("Clan Name") },
-            placeholder = { Text("e.g. Avengers Syndicate") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("create_clan_name_input"),
-          )
-          OutlinedTextField(
-            value = clanTagDraft,
-            onValueChange = { clanTagDraft = it.uppercase() },
-            label = { Text("Clan Tag (2-5 letters)") },
-            placeholder = { Text("e.g. AVNG") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("create_clan_tag_input"),
-          )
-          OutlinedTextField(
-            value = clanMottoDraft,
-            onValueChange = { clanMottoDraft = it },
-            label = { Text("Clan Motto") },
-            placeholder = { Text("e.g. United across all realities.") },
-            modifier = Modifier.fillMaxWidth().testTag("create_clan_motto_input"),
-          )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 420.dp) else 380.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            OutlinedTextField(
+              value = clanNameDraft,
+              onValueChange = { clanNameDraft = it },
+              label = { Text("Clan Name") },
+              placeholder = { Text("e.g. Avengers Syndicate") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().testTag("create_clan_name_input"),
+            )
+            OutlinedTextField(
+              value = clanTagDraft,
+              onValueChange = { clanTagDraft = it.uppercase() },
+              label = { Text("Clan Tag (2-5 letters)") },
+              placeholder = { Text("e.g. AVNG") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().testTag("create_clan_tag_input"),
+            )
+            OutlinedTextField(
+              value = clanMottoDraft,
+              onValueChange = { clanMottoDraft = it },
+              label = { Text("Clan Motto") },
+              placeholder = { Text("e.g. United across all realities.") },
+              modifier = Modifier.fillMaxWidth().testTag("create_clan_motto_input"),
+            )
+          }
         }
       },
       confirmButton = {
@@ -370,23 +387,29 @@ fun SocialAndCommsDialog(
       onDismissRequest = { showDonateDialog = false },
       title = { Text("Contribute to Clan Bank") },
       text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("Donate Blue Essence to level up Clan [${progression.clan.tag}] and increase perks for all members!")
-          Text("Current Clan Bank: ${progression.clan.totalEssenceDonated} Blue Essence • Level ${progression.clan.level}/25")
-          Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(120.dp, 360.dp) else 320.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            donationOptions.forEach { amount ->
-              OutlinedButton(
-                onClick = {
-                  onDonateClan(amount)
-                  showDonateDialog = false
-                },
-                enabled = totalBlueEssence >= amount,
-                modifier = Modifier.testTag("donate_chip_$amount"),
-              ) {
-                Text("$amount B.Ess")
+            Text("Donate Blue Essence to level up Clan [${progression.clan.tag}] and increase perks for all members!")
+            Text("Current Clan Bank: ${progression.clan.totalEssenceDonated} Blue Essence • Level ${progression.clan.level}/25")
+            Row(
+              modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              donationOptions.forEach { amount ->
+                OutlinedButton(
+                  onClick = {
+                    onDonateClan(amount)
+                    showDonateDialog = false
+                  },
+                  enabled = totalBlueEssence >= amount,
+                  modifier = Modifier.testTag("donate_chip_$amount"),
+                ) {
+                  Text("$amount B.Ess")
+                }
               }
             }
           }
@@ -568,6 +591,7 @@ private fun ChatStreamTab(
     LazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
       reverseLayout = false,
+      contentPadding = PaddingValues(vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       items(messages.distinctBy { it.id }, key = { it.id }) { msg ->
@@ -639,6 +663,7 @@ private fun LiveTacticalChatTab(
 
     LazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+      contentPadding = PaddingValues(vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       items(messages.distinctBy { it.id }, key = { it.id }) { msg ->
@@ -715,6 +740,7 @@ private fun WhisperChatTab(
     } else {
       LazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         items(messages.distinctBy { it.id }, key = { it.id }) { msg ->
@@ -848,10 +874,13 @@ private fun ClanAndCommsTab(
     if (showClanRoster) {
       Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier
+          .fillMaxWidth()
+          .heightIn(max = 160.dp)
+          .padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(8.dp),
       ) {
-        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text("CLAN MEMBERS ROSTER", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
           clan.members.forEach { m ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -866,10 +895,13 @@ private fun ClanAndCommsTab(
     if (showRecommendedClans) {
       Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier
+          .fillMaxWidth()
+          .heightIn(max = 180.dp)
+          .padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(8.dp),
       ) {
-        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("MULTIVERSE CLANS DIRECTORY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -922,6 +954,7 @@ private fun ClanAndCommsTab(
 
     LazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+      contentPadding = PaddingValues(vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       items(clanMessages.distinctBy { it.id }, key = { it.id }) { msg ->

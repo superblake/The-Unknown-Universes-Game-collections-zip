@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -90,13 +91,15 @@ fun CollectionCustomModeDialog(
       }
     },
     text = {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .heightIn(max = 460.dp)
-          .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val bodyMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 500.dp) else 460.dp
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = bodyMaxH)
+            .verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
         // Normal Mode <-> Custom Mode Switcher
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -412,6 +415,7 @@ fun CollectionCustomModeDialog(
           onCheckedChange = { draft = draft.copy(enabled = true, disableWonderDrops = it) },
           testTag = "custom_mode_no_wonder_switch",
         )
+      }
       }
     },
     confirmButton = {

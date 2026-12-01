@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,7 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -63,7 +66,7 @@ fun BlueEssenceStoreTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("blue_essence_store_list"),
-    contentPadding = PaddingValues(16.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
@@ -285,7 +288,7 @@ fun AchievementsMenuTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("achievements_menu_list"),
-    contentPadding = PaddingValues(16.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
@@ -429,7 +432,7 @@ fun BlueEssenceStoreDialog(
   ) {
     com.example.util.SyncDialogFullscreen()
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().testTag("blue_essence_store_dialog")) {
-      Column(modifier = Modifier.fillMaxSize()) {
+      Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         Row(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -440,12 +443,14 @@ fun BlueEssenceStoreDialog(
             Icon(AppIcons.Close, contentDescription = "Close Blue Essence Store")
           }
         }
-        BlueEssenceStoreTab(
-          progression = progression,
-          totalBlueEssence = totalBlueEssence,
-          onPurchaseItem = onPurchaseItem,
-          onExecuteTradeOffer = onExecuteTradeOffer,
-        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+          BlueEssenceStoreTab(
+            progression = progression,
+            totalBlueEssence = totalBlueEssence,
+            onPurchaseItem = onPurchaseItem,
+            onExecuteTradeOffer = onExecuteTradeOffer,
+          )
+        }
       }
     }
   }
@@ -463,7 +468,7 @@ fun AchievementsDialog(
   ) {
     com.example.util.SyncDialogFullscreen()
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().testTag("achievements_dialog")) {
-      Column(modifier = Modifier.fillMaxSize()) {
+      Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         Row(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -474,10 +479,12 @@ fun AchievementsDialog(
             Icon(AppIcons.Close, contentDescription = "Close Achievements Menu")
           }
         }
-        AchievementsMenuTab(
-          achievements = achievements,
-          onClaimAchievement = onClaimAchievement,
-        )
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+          AchievementsMenuTab(
+            achievements = achievements,
+            onClaimAchievement = onClaimAchievement,
+          )
+        }
       }
     }
   }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material.icons.Icons
@@ -231,8 +232,10 @@ fun OsDesktopScreen(
     modifier = Modifier.fillMaxSize().testTag("os_desktop_list"),
     horizontalAlignment = Alignment.CenterHorizontally,
     contentPadding = PaddingValues(
-      horizontal = if (isExpandedScreen) 20.dp else 12.dp,
-      vertical = 12.dp,
+      start = if (isExpandedScreen) 20.dp else 12.dp,
+      end = if (isExpandedScreen) 20.dp else 12.dp,
+      top = 12.dp,
+      bottom = 36.dp,
     ),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
@@ -1819,13 +1822,15 @@ fun OsDesktopScreen(
       onDismissRequest = { showCallsignDialog = false },
       title = { Text("Update Operator Callsign") },
       text = {
-        OutlinedTextField(
-          value = callsignDraft,
-          onValueChange = { callsignDraft = it.take(30) },
-          label = { Text("Callsign") },
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth(),
-        )
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+          OutlinedTextField(
+            value = callsignDraft,
+            onValueChange = { callsignDraft = it.take(30) },
+            label = { Text("Callsign") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
       },
       confirmButton = {
         Button(
@@ -1881,10 +1886,12 @@ fun OsDesktopScreen(
       onDismissRequest = { showLanguageDialog = false },
       title = { Text(gameStrings.chooseLanguageDialogTitle, fontWeight = FontWeight.Bold) },
       text = {
-        LazyColumn(
-          modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val langListMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.88f).coerceIn(140.dp, 420.dp) else 380.dp
+          LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = langListMaxH),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
           items(AppLanguage.entries, key = { it.code }) { lang ->
             val selected = lang == activeLanguage
             Surface(
@@ -1932,6 +1939,7 @@ fun OsDesktopScreen(
                 }
               }
             }
+          }
           }
         }
       },

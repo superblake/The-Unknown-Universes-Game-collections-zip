@@ -23,14 +23,19 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
@@ -191,7 +196,7 @@ fun MediaVaultScreen(
 
     LazyColumn(
       modifier = Modifier.fillMaxSize(),
-      contentPadding = PaddingValues(16.dp),
+      contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       // Header Banner
@@ -1000,30 +1005,37 @@ fun VaultArtworkLightboxContent(
   val highResBitmap = rememberAssetImageBitmap(artwork.assetPath, maxDim = 1440)
   val linkedWorld = remember(artwork.linkedWorldId) { UniverseCatalog.worldById(artwork.linkedWorldId) }
 
-  Surface(
-    shape = RoundedCornerShape(22.dp),
-    color = MaterialTheme.colorScheme.surface,
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(14.dp)
-      .border(1.5.dp, Color(linkedWorld.accentHex).copy(alpha = 0.7f), RoundedCornerShape(22.dp)),
+  BoxWithConstraints(
+    modifier = Modifier.fillMaxWidth().safeDrawingPadding().padding(14.dp),
+    contentAlignment = Alignment.Center,
   ) {
-    Column(
-      modifier = Modifier.padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
+    val maxDialogH = if (maxHeight.value.isFinite()) (maxHeight * 0.92f).coerceAtLeast(220.dp) else 640.dp
+    val artworkPreviewH = if (maxHeight.value.isFinite()) (maxHeight * 0.45f).coerceIn(150.dp, 340.dp) else 340.dp
+    Surface(
+      shape = RoundedCornerShape(22.dp),
+      color = MaterialTheme.colorScheme.surface,
+      modifier = Modifier
+        .fillMaxWidth()
+        .widthIn(max = 680.dp)
+        .heightIn(max = maxDialogH)
+        .border(1.5.dp, Color(linkedWorld.accentHex).copy(alpha = 0.7f), RoundedCornerShape(22.dp)),
     ) {
-      // Top Header + Rotate + Close
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+      Column(
+        modifier = Modifier.padding(14.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = artwork.seriesTag.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = Color(linkedWorld.accentHex),
-          )
+        // Top Header + Rotate + Close
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = artwork.seriesTag.uppercase(),
+              style = MaterialTheme.typography.labelSmall,
+              color = Color(linkedWorld.accentHex),
+            )
             Text(
               text = artwork.title,
               style = MaterialTheme.typography.titleMedium,
@@ -1060,7 +1072,7 @@ fun VaultArtworkLightboxContent(
         Box(
           modifier = Modifier
             .fillMaxWidth()
-            .height(340.dp)
+            .height(artworkPreviewH)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF04060C)),
           contentAlignment = Alignment.Center,
@@ -1144,6 +1156,7 @@ fun VaultArtworkLightboxContent(
       }
     }
   }
+}
 
 private fun formatDurationMs(ms: Int): String {
   val totalSec = (ms / 1000).coerceAtLeast(0)

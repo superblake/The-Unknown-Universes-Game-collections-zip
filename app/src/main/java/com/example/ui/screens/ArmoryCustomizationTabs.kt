@@ -130,7 +130,7 @@ fun WeaponCustomizationTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("weapon_customization_list"),
-    contentPadding = PaddingValues(16.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
@@ -685,7 +685,7 @@ fun CharacterCustomizationTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("character_customization_list"),
-    contentPadding = PaddingValues(12.dp),
+    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
@@ -1143,7 +1143,7 @@ fun LevelCustomizationTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().testTag("level_customization_list"),
-    contentPadding = PaddingValues(16.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
@@ -1471,7 +1471,7 @@ fun EquipmentCustomizationTab(
   val haptic = LocalHapticFeedback.current
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(12.dp),
+    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
@@ -1775,7 +1775,7 @@ fun GearCustomizationTab(
   val haptic = LocalHapticFeedback.current
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(12.dp),
+    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
@@ -2070,7 +2070,7 @@ fun SkillTreeTab(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(12.dp),
+    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {

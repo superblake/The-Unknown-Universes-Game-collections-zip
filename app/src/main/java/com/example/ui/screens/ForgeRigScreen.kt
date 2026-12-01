@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -285,7 +286,7 @@ fun ForgeRigScreen(
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-    contentPadding = PaddingValues(12.dp),
+    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
@@ -909,10 +910,12 @@ fun ForgeRigScreen(
       onDismissRequest = { showRigExportDialog = false },
       title = { Text("Export ${snapshotRig.name}") },
       text = {
-        Column(
-          modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val dlgMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 420.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = dlgMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
           Text(
             text = "Choose a BO3 Mod Tools skeleton target and export format:",
             style = MaterialTheme.typography.bodySmall,
@@ -1001,6 +1004,7 @@ fun ForgeRigScreen(
             modifier = Modifier.fillMaxWidth().height(48.dp).testTag("dialog_switch_prisma3d_btn"),
           ) { Text("Switch to Prisma3D Exporter (.prisma / .p3d)") }
         }
+        }
       },
       confirmButton = {
         TextButton(onClick = { showRigExportDialog = false }) { Text("Close") }
@@ -1038,10 +1042,12 @@ fun ForgeRigScreen(
         }
       },
       text = {
-        Column(
-          modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val p3dMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 420.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = p3dMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
           Text(
             text = "Export ${snapshotRig.name} for 3D animation, rigging, and rendering in Prisma3D on mobile & tablet.",
             style = MaterialTheme.typography.bodySmall,
@@ -1166,6 +1172,7 @@ fun ForgeRigScreen(
             Text("Share Scene JSON")
           }
         }
+        }
       },
       confirmButton = {
         TextButton(onClick = { showPrisma3dExportDialog = false }, modifier = Modifier.height(48.dp)) {
@@ -1182,10 +1189,12 @@ fun ForgeRigScreen(
       onDismissRequest = { showNewRigDialog = false },
       title = { Text("Create New Character Rig") },
       text = {
-        Column(
-          modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val newRigMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 400.dp) else 360.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = newRigMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
           OutlinedTextField(
             value = newName,
             onValueChange = { newName = it.take(50) },
@@ -1204,6 +1213,7 @@ fun ForgeRigScreen(
               )
             }
           }
+        }
         }
       },
       confirmButton = {
@@ -1239,10 +1249,12 @@ fun ForgeRigScreen(
       onDismissRequest = { showPrisma3dImportDialog = false },
       title = { Text("Import Prisma3D Rig / Model") },
       text = {
-        Column(
-          modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val importMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 420.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = importMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
           Text(
             text = "Pick any Prisma3D file (.p3d, .prisma, .prisma3d, .obj, .gltf, .glb, .zip) or tap a ready-to-rig template below.",
             style = MaterialTheme.typography.bodySmall,
@@ -1300,6 +1312,7 @@ fun ForgeRigScreen(
             maxLines = 5,
             modifier = Modifier.fillMaxWidth().testTag("prisma3d_paste_input"),
           )
+        }
         }
       },
       confirmButton = {

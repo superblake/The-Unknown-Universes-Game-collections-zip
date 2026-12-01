@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -333,15 +334,22 @@ fun ArmoryScreen(
   val powerLight = progression.computePowerAndLightLevel(totalEssence)
   val upgradedMaps = progression.upgradedAreaCount()
 
-  Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+  BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val isCompactHeight = maxHeight < 640.dp
+    val isUltraCompactHeight = maxHeight < 480.dp
+
+  Column(modifier = Modifier.fillMaxSize()) {
     Surface(
       color = MaterialTheme.colorScheme.surface,
       modifier = Modifier
         .fillMaxWidth()
-        .padding(start = 12.dp, end = 12.dp, top = 6.dp)
+        .padding(start = 12.dp, end = 12.dp, top = if (isCompactHeight) 4.dp else 6.dp)
         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp)),
     ) {
-      Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Column(
+        modifier = Modifier.padding(if (isCompactHeight) 8.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 4.dp else 6.dp),
+      ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -377,13 +385,15 @@ fun ArmoryScreen(
           }
         }
 
-        Text(
-          text = "R:${progression.redEssence} Y:${progression.yellowEssence} G:${progression.greenEssence} • $upgradedMaps/${EssenceResonanceBonuses.MAX_SYNERGY_MAPS} Maps • ${settings.activeRegion.shortTag}/${settings.activeServer.code} • ${resonance.summary}",
-          style = MaterialTheme.typography.labelSmall,
-          color = Color(0xFFE040FB),
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+        if (!isUltraCompactHeight) {
+          Text(
+            text = "R:${progression.redEssence} Y:${progression.yellowEssence} G:${progression.greenEssence} • $upgradedMaps/${EssenceResonanceBonuses.MAX_SYNERGY_MAPS} Maps • ${settings.activeRegion.shortTag}/${settings.activeServer.code} • ${resonance.summary}",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFFE040FB),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
 
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -450,7 +460,7 @@ fun ArmoryScreen(
               color = if (isSel) secAccent.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
               modifier = Modifier
                 .widthIn(min = 84.dp, max = 104.dp)
-                .heightIn(min = 62.dp)
+                .heightIn(min = if (isCompactHeight) 48.dp else 62.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .combinedClickable(
                   onClick = { setSelectedSection(sec) },
@@ -464,13 +474,13 @@ fun ArmoryScreen(
                 .testTag("armory_tab_${sec.tag}"),
             ) {
               Column(
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = if (isCompactHeight) 4.dp else 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
               ) {
                 Box(
                   modifier = Modifier
-                    .size(24.dp)
+                    .size(if (isCompactHeight) 20.dp else 24.dp)
                     .clip(CircleShape)
                     .background(secAccent.copy(alpha = if (isSel) 0.28f else 0.14f)),
                   contentAlignment = Alignment.Center,
@@ -479,7 +489,7 @@ fun ArmoryScreen(
                     imageVector = sec.icon,
                     contentDescription = sec.localizedLabel(gameStrings),
                     tint = secAccent,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(if (isCompactHeight) 13.dp else 15.dp),
                   )
                 }
                 Text(
@@ -492,16 +502,18 @@ fun ArmoryScreen(
                   overflow = TextOverflow.Ellipsis,
                   textAlign = TextAlign.Center,
                 )
-                Text(
-                  text = sec.gameRelation,
-                  style = MaterialTheme.typography.labelSmall,
-                  fontSize = 8.5.sp,
-                  lineHeight = 10.sp,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                  textAlign = TextAlign.Center,
-                )
+                if (!isUltraCompactHeight) {
+                  Text(
+                    text = sec.gameRelation,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 8.5.sp,
+                    lineHeight = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                  )
+                }
               }
             }
           }
@@ -1233,6 +1245,7 @@ fun ArmoryScreen(
       }
     }
   }
+  }
 
   if (showCreateDialog) {
     ForgeArmoryItemDialog(
@@ -1539,10 +1552,12 @@ fun ForgeArmoryItemDialog(
     onDismissRequest = onDismiss,
     title = { Text("Forge Custom Armory Module") },
     text = {
-      Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 440.dp
+        Column(
+          modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
         Text("1-TAP MODULE PRESETS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         Row(
           modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -1613,6 +1628,7 @@ fun ForgeArmoryItemDialog(
             modifier = Modifier.weight(1f),
           )
         }
+      }
       }
     },
     confirmButton = {

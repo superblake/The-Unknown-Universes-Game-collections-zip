@@ -4,16 +4,21 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -86,16 +91,27 @@ fun GameplayComputerTerminalDialog(
 
   Dialog(
     onDismissRequest = onDismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false),
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
   ) {
-    Surface(
+    com.example.util.SyncDialogFullscreen()
+    BoxWithConstraints(
       modifier = Modifier
-        .fillMaxWidth(0.96f)
-        .heightIn(max = 680.dp),
-      shape = RoundedCornerShape(22.dp),
-      color = Color(0xFF070F1C).copy(alpha = 0.98f),
-      border = BorderStroke(1.5.dp, Color(0xFF00E5FF).copy(alpha = 0.65f)),
+        .fillMaxSize()
+        .safeDrawingPadding()
+        .imePadding()
+        .padding(12.dp),
+      contentAlignment = Alignment.Center,
     ) {
+      val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.94f).coerceAtLeast(240.dp).coerceAtMost(700.dp) else 680.dp
+      Surface(
+        modifier = Modifier
+          .fillMaxWidth()
+          .widthIn(max = 780.dp)
+          .heightIn(max = dialogMaxH),
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFF070F1C).copy(alpha = 0.98f),
+        border = BorderStroke(1.5.dp, Color(0xFF00E5FF).copy(alpha = 0.65f)),
+      ) {
       Column(modifier = Modifier.padding(14.dp)) {
         // Header
         Row(
@@ -175,6 +191,7 @@ fun GameplayComputerTerminalDialog(
           0 -> {
             LazyColumn(
               modifier = Modifier.weight(1f).fillMaxWidth(),
+              contentPadding = PaddingValues(bottom = 24.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               item {
@@ -271,6 +288,7 @@ fun GameplayComputerTerminalDialog(
           1 -> {
             LazyColumn(
               modifier = Modifier.weight(1f).fillMaxWidth(),
+              contentPadding = PaddingValues(bottom = 24.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               item {
@@ -551,6 +569,7 @@ fun GameplayComputerTerminalDialog(
           2 -> {
             LazyColumn(
               modifier = Modifier.weight(1f).fillMaxWidth(),
+              contentPadding = PaddingValues(bottom = 24.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               item {
@@ -636,6 +655,7 @@ fun GameplayComputerTerminalDialog(
           }
         }
       }
+    }
     }
   }
 }

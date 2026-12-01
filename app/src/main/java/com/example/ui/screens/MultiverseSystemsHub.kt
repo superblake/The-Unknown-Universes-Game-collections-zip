@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -94,11 +97,14 @@ fun MultiverseSystemsHubDialog(
 
   Dialog(
     onDismissRequest = onDismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false),
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
   ) {
+    com.example.util.SyncDialogFullscreen()
     Surface(
       modifier = Modifier
         .fillMaxSize()
+        .safeDrawingPadding()
+        .imePadding()
         .padding(10.dp)
         .testTag("multiverse_systems_hub_dialog"),
       shape = RoundedCornerShape(18.dp),
@@ -149,6 +155,7 @@ fun MultiverseSystemsHubDialog(
         }
 
         // Body Content
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         when (activeTab) {
           0 -> HubWalletAndPlusTenTab(
             progression = progression,
@@ -199,6 +206,7 @@ fun MultiverseSystemsHubDialog(
             onUpgradeCollectionLevel = onUpgradeCollectionLevel,
           )
         }
+        }
       }
     }
   }
@@ -218,7 +226,7 @@ private fun HubWalletAndPlusTenTab(
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(10.dp),
-    contentPadding = PaddingValues(bottom = 12.dp),
+    contentPadding = PaddingValues(bottom = 32.dp),
   ) {
     item {
       Surface(
@@ -411,7 +419,7 @@ private fun HubSystemsUpgraderTab(
     LazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(8.dp),
-      contentPadding = PaddingValues(bottom = 12.dp),
+      contentPadding = PaddingValues(bottom = 32.dp),
     ) {
       items(targets, key = { it.first }) { (targetType, targetId, label) ->
         Surface(
@@ -452,7 +460,7 @@ private fun HubCrystalForgeTab(
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(10.dp),
-    contentPadding = PaddingValues(bottom = 12.dp),
+    contentPadding = PaddingValues(bottom = 32.dp),
   ) {
     item {
       Surface(
@@ -560,7 +568,7 @@ private fun HubMagicAndDifficultyTab(
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(10.dp),
-    contentPadding = PaddingValues(bottom = 12.dp),
+    contentPadding = PaddingValues(bottom = 32.dp),
   ) {
     item {
       Surface(
@@ -677,7 +685,7 @@ private fun HubPlayerBaseCitadelTab(
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(10.dp),
-    contentPadding = PaddingValues(bottom = 12.dp),
+    contentPadding = PaddingValues(bottom = 32.dp),
   ) {
     item {
       Surface(
@@ -773,7 +781,7 @@ private fun HubBankAndVaultTab(
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(10.dp),
-    contentPadding = PaddingValues(bottom = 12.dp),
+    contentPadding = PaddingValues(bottom = 32.dp),
   ) {
     item {
       Surface(
@@ -860,7 +868,7 @@ private fun HubGameLevelsTab(
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(10.dp),
-    contentPadding = PaddingValues(bottom = 12.dp),
+    contentPadding = PaddingValues(bottom = 32.dp),
   ) {
     item {
       Surface(

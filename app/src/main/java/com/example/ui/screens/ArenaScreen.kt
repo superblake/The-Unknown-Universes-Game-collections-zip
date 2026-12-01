@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -2175,7 +2177,7 @@ fun ArenaScreen(
           modifier = Modifier.fillMaxSize(),
         ) {
           Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
           ) {
@@ -2688,7 +2690,12 @@ fun ArenaScreen(
         onDismissRequest = { showQuickControllerDialog = false },
         title = { Text("CUSTOMIZE CONTROLLER DECK", fontWeight = FontWeight.Bold) },
         text = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 440.dp
+            Column(
+              modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             Text("CONTROLLER LAYOUT STYLE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
               styleChoices.forEach { (id, label) ->
@@ -2734,6 +2741,7 @@ fun ArenaScreen(
               OutlinedButton(onClick = { onUpdateSettings { s -> s.copy(controllerActionL1 = cycle(s.controllerActionL1)) } }, modifier = Modifier.height(48.dp)) { Text("L1:${settings.controllerActionL1.take(5)}") }
               OutlinedButton(onClick = { onUpdateSettings { s -> s.copy(controllerActionR1 = cycle(s.controllerActionR1)) } }, modifier = Modifier.height(48.dp)) { Text("R1:${settings.controllerActionR1.take(5)}") }
             }
+            }
           }
         },
         confirmButton = { TextButton(onClick = { showQuickControllerDialog = false }) { Text("Done") } },
@@ -2753,7 +2761,9 @@ fun ArenaScreen(
           }
         },
         text = {
-          Column(modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val chatMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(150.dp, 420.dp) else 380.dp
+            Column(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = chatMaxH), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
               modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
               horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2820,6 +2830,7 @@ fun ArenaScreen(
               singleLine = true,
               modifier = Modifier.fillMaxWidth().testTag("arena_live_chat_input"),
             )
+            }
           }
         },
         confirmButton = {
@@ -2860,7 +2871,9 @@ fun ArenaScreen(
           Text("SWITCH ARENA MAP & MODE (${allAreas.size} MAPS)", fontWeight = FontWeight.Bold)
         },
         text = {
-          Column(modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 440.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val mapMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(150.dp, 480.dp) else 440.dp
+            Column(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = mapMaxH), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (onSelectMode != null) {
               Text("DEPLOYMENT MODE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
               Row(
@@ -2921,6 +2934,7 @@ fun ArenaScreen(
             }
             LazyColumn(
               modifier = Modifier.weight(1f).fillMaxWidth(),
+              contentPadding = PaddingValues(bottom = 12.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               items(visibleAreas.distinctBy { it.id }, key = { it.id }) { area ->
@@ -2946,6 +2960,7 @@ fun ArenaScreen(
                   }
                 }
               }
+            }
             }
           }
         },
@@ -2995,13 +3010,15 @@ fun ArenaScreen(
           }
         },
         text = {
-          Column(
-            modifier = Modifier
-              .fillMaxWidth()
-              .heightIn(min = 280.dp, max = 540.dp)
-              .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
+          BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val xpMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(160.dp, 540.dp) else 500.dp
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 120.dp, max = xpMaxH)
+                .verticalScroll(rememberScrollState()),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             // Auto-open modal toggle
             Surface(
               shape = RoundedCornerShape(8.dp),
@@ -3268,6 +3285,7 @@ fun ArenaScreen(
                   modifier = Modifier.height(48.dp).testTag("field_upg_epoch_btn"),
                 ) { Text("-> ${nextEpoch.shortTag} ($epochCost Sc)", style = MaterialTheme.typography.labelSmall) }
               }
+            }
             }
           }
         },

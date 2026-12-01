@@ -6,14 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -88,22 +92,23 @@ fun ForgeCustomPerkDialog(
     properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
   ) {
     com.example.util.SyncDialogFullscreen()
-    Box(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+    BoxWithConstraints(
+      modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp, vertical = 16.dp),
       contentAlignment = Alignment.Center,
     ) {
+      val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.94f).coerceAtLeast(240.dp) else 620.dp
       Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 500.dp).testTag("forge_custom_perk_dialog"),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 500.dp).heightIn(max = dialogMaxH).testTag("forge_custom_perk_dialog"),
       ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text("FORGE CUSTOM PERK", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(accentHex))
           Text("1-tap preset or tune stats — instantly equipped & saved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
           Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 390.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -225,22 +230,23 @@ fun ForgeCustomGearDialog(
     properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
   ) {
     com.example.util.SyncDialogFullscreen()
-    Box(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+    BoxWithConstraints(
+      modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp, vertical = 16.dp),
       contentAlignment = Alignment.Center,
     ) {
+      val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.94f).coerceAtLeast(240.dp) else 620.dp
       Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 500.dp).testTag("forge_custom_gear_dialog"),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 500.dp).heightIn(max = dialogMaxH).testTag("forge_custom_gear_dialog"),
       ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text("FORGE CUSTOM GEAR", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(accentHex))
           Text("Pick a slot or 1-tap Real-Life preset — auto-equips immediately", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
           Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 390.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -349,22 +355,23 @@ fun ForgeCustomEquipmentDialog(
     properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
   ) {
     com.example.util.SyncDialogFullscreen()
-    Box(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+    BoxWithConstraints(
+      modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp, vertical = 16.dp),
       contentAlignment = Alignment.Center,
     ) {
+      val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.94f).coerceAtLeast(240.dp) else 620.dp
       Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 500.dp).testTag("forge_custom_equipment_dialog"),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 500.dp).heightIn(max = dialogMaxH).testTag("forge_custom_equipment_dialog"),
       ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text("FORGE CUSTOM EQUIPMENT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(accentHex))
           Text("Create custom Lethal or Tactical gear — instantly equipped", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
           Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 390.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

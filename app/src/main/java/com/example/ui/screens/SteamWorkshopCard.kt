@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -696,19 +697,25 @@ fun SteamWorkshopCard(
       onDismissRequest = { showPasteDialog = false },
       title = { Text("Paste Steam Workshop .VDF or .JSON") },
       text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(
-            text = "Paste a Valve KeyValues workshop_item.vdf manifest, GetPublishedFileDetails API JSON, or Unknown Universes Workshop JSON.",
-            style = MaterialTheme.typography.bodySmall,
-          )
-          OutlinedTextField(
-            value = pasteDraft,
-            onValueChange = { pasteDraft = it },
-            label = { Text("Workshop VDF or JSON") },
-            minLines = 4,
-            maxLines = 8,
-            modifier = Modifier.fillMaxWidth().testTag("workshop_paste_input"),
-          )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 400.dp) else 360.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = "Paste a Valve KeyValues workshop_item.vdf manifest, GetPublishedFileDetails API JSON, or Unknown Universes Workshop JSON.",
+              style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+              value = pasteDraft,
+              onValueChange = { pasteDraft = it },
+              label = { Text("Workshop VDF or JSON") },
+              minLines = 4,
+              maxLines = 8,
+              modifier = Modifier.fillMaxWidth().testTag("workshop_paste_input"),
+            )
+          }
         }
       },
       confirmButton = {
@@ -739,10 +746,12 @@ fun SteamWorkshopCard(
       onDismissRequest = { pendingImportPreview = null },
       title = { Text(preview.title) },
       text = {
-        Column(
-          modifier = Modifier.verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 420.dp
+          Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
           Text(
             text = buildString {
               append("Source: ${preview.sourceKind}")
@@ -839,6 +848,7 @@ fun SteamWorkshopCard(
               Text("Open Item Page on Steam Community")
             }
           }
+        }
         }
       },
       confirmButton = {
