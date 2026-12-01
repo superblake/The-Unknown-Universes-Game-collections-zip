@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CharacterCustomization
+import com.example.ui.components.EquipmentGlyphIcon
+import com.example.ui.components.WeaponGlyphIcon
 import com.example.data.model.CollectionDifficulty
 import com.example.data.model.DestinyGhostShellKind
 import com.example.data.model.GearSlot
@@ -325,12 +327,21 @@ fun WeaponCustomizationTab(
                   }
                 }
               }
-              Text(weapon.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              Text(
-                text = "${weapon.damageTypeId.uppercase()} • DMG ${weapon.baseDamage} • Spread ${weapon.baseSpreadCount} • Pierce ${weapon.basePierce}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                WeaponGlyphIcon(
+                  weaponId = weapon.id,
+                  accentColor = Color(weapon.defaultTracerHex),
+                  modifier = Modifier.size(36.dp),
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  Text(weapon.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  Text(
+                    text = "${weapon.damageTypeId.uppercase()} • DMG ${weapon.baseDamage} • Spread ${weapon.baseSpreadCount} • Pierce ${weapon.basePierce}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
               OutlinedButton(
                 onClick = { onToggleMultiWeaponEquip(weapon.id) },
                 shape = RoundedCornerShape(8.dp),
@@ -513,8 +524,18 @@ fun WeaponCustomizationTab(
                   )
                 }
               }
-              Text(kind.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-              Text(kind.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                WeaponGlyphIcon(
+                  weaponId = kind.id,
+                  accentColor = Color(kind.accentHex),
+                  modifier = Modifier.size(38.dp),
+                  isWonder = true,
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  Text(kind.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                  Text(kind.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                }
+              }
               OutlinedButton(
                 onClick = { onToggleMultiWonderEquip(kind.id) },
                 shape = RoundedCornerShape(8.dp),
@@ -1504,10 +1525,22 @@ fun EquipmentCustomizationTab(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Column(modifier = Modifier.weight(1f)) {
-              Text("${slotType.displayName} (${multiList.size}/2 Active) • T${eqState.tier}/25 • ${eqState.starLevel}★", style = MaterialTheme.typography.labelMedium, color = Color(eqTierMeta.colorHex))
-              Text(equippedItem.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-              Text(equippedItem.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+              modifier = Modifier.weight(1f),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              EquipmentGlyphIcon(
+                equipmentId = equippedItem.id,
+                slotType = slotType,
+                accentColor = Color(equippedItem.defaultColorHex),
+                modifier = Modifier.size(36.dp),
+              )
+              Column(modifier = Modifier.weight(1f)) {
+                Text("${slotType.displayName} (${multiList.size}/2 Active) • T${eqState.tier}/25 • ${eqState.starLevel}★", style = MaterialTheme.typography.labelMedium, color = Color(eqTierMeta.colorHex))
+                Text(equippedItem.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(equippedItem.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
             }
             Surface(
               shape = RoundedCornerShape(8.dp),
@@ -1543,6 +1576,14 @@ fun EquipmentCustomizationTab(
                 FilterChip(
                   selected = isPrimary,
                   onClick = { onEquipEquipment(slotType.id, item.id) },
+                  leadingIcon = {
+                    EquipmentGlyphIcon(
+                      equipmentId = item.id,
+                      slotType = slotType,
+                      accentColor = Color(item.defaultColorHex),
+                      modifier = Modifier.size(22.dp),
+                    )
+                  },
                   label = { Text(if (isPrimary) "${item.name} • EQUIPPED" else item.name) },
                   modifier = Modifier.heightIn(min = 48.dp).testTag("equip_item_${item.id}"),
                 )

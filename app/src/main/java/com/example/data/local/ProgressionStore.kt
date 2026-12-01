@@ -70,6 +70,10 @@ import com.example.data.model.PlayerBaseState
 import com.example.data.model.defaultCrystals
 import com.example.data.model.defaultEnvironmentalResources
 import com.example.data.model.defaultSystemShards
+import com.example.data.model.DogCompanionCatalog
+import com.example.data.model.HealingCatCatalog
+import com.example.data.model.StuffedAnimalCatalog
+import com.example.data.model.VoiceBindingSpec
 import com.example.security.AppSecurityManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -2643,6 +2647,196 @@ class ProgressionStore(
     return Result.success(updatedCrystal)
   }
 
+  fun upgradeGameLevel(gameId: String, currency: String = "gold"): Result<Int> {
+    val cur = current
+    val currentLvl = cur.gameLevel(gameId)
+    if (currentLvl >= 100) return Result.failure(IllegalStateException("Game $gameId is already Max Level 100"))
+    val cost = 250L * currentLvl
+    if (currency == "diamonds") {
+      if (cur.diamonds < cost) return Result.failure(IllegalStateException("Need $cost Diamonds"))
+      save(cur.copy(diamonds = cur.diamonds - cost, gameLevels = cur.gameLevels + (gameId to (currentLvl + 1))))
+    } else {
+      if (cur.gold < cost) return Result.failure(IllegalStateException("Need $cost Gold"))
+      save(cur.copy(gold = cur.gold - cost, gameLevels = cur.gameLevels + (gameId to (currentLvl + 1))))
+    }
+    return Result.success(currentLvl + 1)
+  }
+
+  fun upgradeCollectionLevel(collectionId: String, currency: String = "gold"): Result<Int> {
+    val cur = current
+    val currentLvl = cur.collectionLevel(collectionId)
+    if (currentLvl >= 100) return Result.failure(IllegalStateException("Collection $collectionId is already Max Level 100"))
+    val cost = 500L * currentLvl
+    if (currency == "diamonds") {
+      if (cur.diamonds < cost) return Result.failure(IllegalStateException("Need $cost Diamonds"))
+      save(cur.copy(diamonds = cur.diamonds - cost, collectionMasteryLevels = cur.collectionMasteryLevels + (collectionId to (currentLvl + 1))))
+    } else {
+      if (cur.gold < cost) return Result.failure(IllegalStateException("Need $cost Gold"))
+      save(cur.copy(gold = cur.gold - cost, collectionMasteryLevels = cur.collectionMasteryLevels + (collectionId to (currentLvl + 1))))
+    }
+    return Result.success(currentLvl + 1)
+  }
+
+  fun toggleHealingCatCompanion(catId: String): Boolean {
+    if (HealingCatCatalog.byId(catId) == null) return false
+    val cur = current
+    val currentlyActive = cur.activeHealingCatIds.contains(catId)
+    val nextSet = if (currentlyActive) {
+      cur.activeHealingCatIds - catId
+    } else {
+      cur.activeHealingCatIds + catId
+    }
+    save(cur.copy(activeHealingCatIds = nextSet))
+    return !currentlyActive
+  }
+
+  fun upgradeHealingCatCompanion(catId: String, currency: String = "gold"): Result<Int> {
+    val spec = HealingCatCatalog.byId(catId)
+      ?: return Result.failure(IllegalArgumentException("Unknown cat companion"))
+    val cur = current
+    val level = cur.catCompanionLevel(catId)
+    if (level >= 50) return Result.failure(IllegalStateException("${spec.name} is already Max Heal Level 50!"))
+    val cost = 220L * level
+    if (currency == "diamonds") {
+      if (cur.diamonds < cost) return Result.failure(IllegalStateException("Need $cost Diamonds"))
+      save(
+        cur.copy(
+          diamonds = cur.diamonds - cost,
+          catCompanionLevels = cur.catCompanionLevels + (catId to (level + 1)),
+        )
+      )
+    } else {
+      if (cur.gold < cost) return Result.failure(IllegalStateException("Need $cost Gold"))
+      save(
+        cur.copy(
+          gold = cur.gold - cost,
+          catCompanionLevels = cur.catCompanionLevels + (catId to (level + 1)),
+        )
+      )
+    }
+    return Result.success(level + 1)
+  }
+
+  fun toggleDogCompanion(dogId: String): Boolean {
+    if (DogCompanionCatalog.byId(dogId) == null) return false
+    val cur = current
+    val currentlyActive = cur.activeDogCompanionIds.contains(dogId)
+    val nextSet = if (currentlyActive) {
+      cur.activeDogCompanionIds - dogId
+    } else {
+      cur.activeDogCompanionIds + dogId
+    }
+    save(cur.copy(activeDogCompanionIds = nextSet))
+    return !currentlyActive
+  }
+
+  fun upgradeDogCompanion(dogId: String, currency: String = "gold"): Result<Int> {
+    val spec = DogCompanionCatalog.byId(dogId)
+      ?: return Result.failure(IllegalArgumentException("Unknown dog companion"))
+    val cur = current
+    val level = cur.dogCompanionLevel(dogId)
+    if (level >= 50) return Result.failure(IllegalStateException("${spec.name} is already Max Guardian Level 50!"))
+    val cost = 220L * level
+    if (currency == "diamonds") {
+      if (cur.diamonds < cost) return Result.failure(IllegalStateException("Need $cost Diamonds"))
+      save(
+        cur.copy(
+          diamonds = cur.diamonds - cost,
+          dogCompanionLevels = cur.dogCompanionLevels + (dogId to (level + 1)),
+        )
+      )
+    } else {
+      if (cur.gold < cost) return Result.failure(IllegalStateException("Need $cost Gold"))
+      save(
+        cur.copy(
+          gold = cur.gold - cost,
+          dogCompanionLevels = cur.dogCompanionLevels + (dogId to (level + 1)),
+        )
+      )
+    }
+    return Result.success(level + 1)
+  }
+
+  fun collectStuffedAnimal(plushId: String, amount: Int = 1): Int {
+    if (StuffedAnimalCatalog.byId(plushId) == null) return 0
+    val cur = current
+    val currentCount = (cur.stuffedAnimalsCollected[plushId] ?: 0).coerceIn(0, 20)
+    val nextCount = (currentCount + amount.coerceAtLeast(1)).coerceIn(0, 20)
+    save(
+      cur.copy(
+        stuffedAnimalsCollected = cur.stuffedAnimalsCollected + (plushId to nextCount),
+      )
+    )
+    return nextCount
+  }
+
+  fun upgradeStuffedAnimal(plushId: String, currency: String = "gold"): Result<Int> {
+    val spec = StuffedAnimalCatalog.byId(plushId)
+      ?: return Result.failure(IllegalArgumentException("Unknown stuffed animal"))
+    val cur = current
+    val currentLvl = (cur.stuffedAnimalsCollected[plushId] ?: 0).coerceIn(0, 20)
+    if (currentLvl >= 20) return Result.failure(IllegalStateException("${spec.name} is already Max Rank 20!"))
+    val cost = 180L * (currentLvl + 1)
+    if (currency == "diamonds") {
+      if (cur.diamonds < cost) return Result.failure(IllegalStateException("Need $cost Diamonds"))
+      save(
+        cur.copy(
+          diamonds = cur.diamonds - cost,
+          stuffedAnimalsCollected = cur.stuffedAnimalsCollected + (plushId to (currentLvl + 1)),
+        )
+      )
+    } else {
+      if (cur.gold < cost) return Result.failure(IllegalStateException("Need $cost Gold"))
+      save(
+        cur.copy(
+          gold = cur.gold - cost,
+          stuffedAnimalsCollected = cur.stuffedAnimalsCollected + (plushId to (currentLvl + 1)),
+        )
+      )
+    }
+    return Result.success(currentLvl + 1)
+  }
+
+  fun setVoiceActingBinding(binding: VoiceBindingSpec) {
+    val cur = current
+    val existing = cur.voiceActingBindings[binding.slotId]
+    if (existing != null && existing.localFilePath != binding.localFilePath) {
+      com.example.util.VoiceActingAudioManager.deleteLocalFile(existing.localFilePath)
+    }
+    save(
+      cur.copy(
+        voiceActingBindings = cur.voiceActingBindings + (binding.slotId to binding),
+      )
+    )
+  }
+
+  fun updateVoiceActingBinding(slotId: String, volume: Float, pitch: Float, enabled: Boolean) {
+    val cur = current
+    val existing = cur.voiceActingBindings[slotId] ?: return
+    save(
+      cur.copy(
+        voiceActingBindings = cur.voiceActingBindings + (
+          slotId to existing.copy(
+            volume = volume.coerceIn(0.05f, 1.0f),
+            pitch = pitch.coerceIn(0.6f, 1.6f),
+            enabled = enabled,
+          )
+        ),
+      )
+    )
+  }
+
+  fun clearVoiceActingBinding(slotId: String) {
+    val cur = current
+    val existing = cur.voiceActingBindings[slotId] ?: return
+    com.example.util.VoiceActingAudioManager.deleteLocalFile(existing.localFilePath)
+    save(
+      cur.copy(
+        voiceActingBindings = cur.voiceActingBindings - slotId,
+      )
+    )
+  }
+
   fun socketCrystal(crystalId: String, slot: String?): CrystalItem? {
     val cur = current
     val target = cur.crystals.firstOrNull { it.id == crystalId } ?: return null
@@ -3334,6 +3528,13 @@ class ProgressionStore(
     }
     val ngPlusCompletionsReport = if (report.extracted) cur.ngPlusCompletions + 1 else cur.ngPlusCompletions
 
+    val nextPlushies = cur.stuffedAnimalsCollected.toMutableMap()
+    report.stuffedAnimalsFound.forEach { (plushId, foundCount) ->
+      if (foundCount > 0 && StuffedAnimalCatalog.byId(plushId) != null) {
+        nextPlushies[plushId] = ((nextPlushies[plushId] ?: 0) + foundCount).coerceIn(0, 20)
+      }
+    }
+
     val nextState = cur.copy(
       playerXp = cur.playerXp + xpGained,
       weaponXpMap = nextWpnMap,
@@ -3369,6 +3570,7 @@ class ProgressionStore(
       environmentalResources = nextEnvRes,
       systemShards = nextSystemShards,
       playerBaseState = nextBase,
+      stuffedAnimalsCollected = nextPlushies,
     )
     save(nextState)
 
@@ -4005,6 +4207,35 @@ class ProgressionStore(
             put("luckBoostPct", c.luckBoostPct)
             put("socketedSlot", c.socketedSlot ?: "")
             put("level", c.level)
+          })
+        }
+      })
+      put("gameLevels", JSONObject().apply {
+        next.gameLevels.forEach { (k, v) -> put(k, v) }
+      })
+      put("collectionMasteryLevels", JSONObject().apply {
+        next.collectionMasteryLevels.forEach { (k, v) -> put(k, v) }
+      })
+      put("activeHealingCatIds", JSONArray(next.activeHealingCatIds.toList()))
+      put("catCompanionLevels", JSONObject().apply {
+        next.catCompanionLevels.forEach { (k, v) -> put(k, v) }
+      })
+      put("activeDogCompanionIds", JSONArray(next.activeDogCompanionIds.toList()))
+      put("dogCompanionLevels", JSONObject().apply {
+        next.dogCompanionLevels.forEach { (k, v) -> put(k, v) }
+      })
+      put("stuffedAnimalsCollected", JSONObject().apply {
+        next.stuffedAnimalsCollected.forEach { (k, v) -> put(k, v) }
+      })
+      put("voiceActingBindings", JSONObject().apply {
+        next.voiceActingBindings.forEach { (slotId, binding) ->
+          put(slotId, JSONObject().apply {
+            put("slotId", binding.slotId)
+            put("fileName", binding.fileName)
+            put("localFilePath", binding.localFilePath)
+            put("volume", binding.volume.toDouble())
+            put("pitch", binding.pitch.toDouble())
+            put("enabled", binding.enabled)
           })
         }
       })
@@ -4961,6 +5192,89 @@ class ProgressionStore(
       } else fallback.crystals
     }
 
+    val parsedGameLevels = safeParse(fallback.gameLevels) {
+      root.optJSONObject("gameLevels")?.let { obj ->
+        val map = mutableMapOf<String, Int>()
+        obj.keys().forEach { k -> map[k] = obj.optInt(k, 1).coerceIn(1, 100) }
+        map
+      } ?: fallback.gameLevels
+    }
+
+    val parsedCollectionMasteryLevels = safeParse(fallback.collectionMasteryLevels) {
+      root.optJSONObject("collectionMasteryLevels")?.let { obj ->
+        val map = mutableMapOf<String, Int>()
+        obj.keys().forEach { k -> map[k] = obj.optInt(k, 1).coerceIn(1, 100) }
+        map
+      } ?: fallback.collectionMasteryLevels
+    }
+
+    val parsedActiveCats = safeParse(fallback.activeHealingCatIds) {
+      root.optJSONArray("activeHealingCatIds")?.let { arr ->
+        val set = mutableSetOf<String>()
+        for (i in 0 until arr.length()) {
+          val id = arr.optString(i)
+          if (HealingCatCatalog.byId(id) != null) set.add(id)
+        }
+        set
+      } ?: fallback.activeHealingCatIds
+    }
+
+    val parsedCatLevels = safeParse(fallback.catCompanionLevels) {
+      root.optJSONObject("catCompanionLevels")?.let { obj ->
+        val map = fallback.catCompanionLevels.toMutableMap()
+        obj.keys().forEach { k -> map[k] = obj.optInt(k, 1).coerceIn(1, 50) }
+        map
+      } ?: fallback.catCompanionLevels
+    }
+
+    val parsedActiveDogs = safeParse(fallback.activeDogCompanionIds) {
+      root.optJSONArray("activeDogCompanionIds")?.let { arr ->
+        val set = mutableSetOf<String>()
+        for (i in 0 until arr.length()) {
+          val id = arr.optString(i)
+          if (DogCompanionCatalog.byId(id) != null) set.add(id)
+        }
+        set
+      } ?: fallback.activeDogCompanionIds
+    }
+
+    val parsedDogLevels = safeParse(fallback.dogCompanionLevels) {
+      root.optJSONObject("dogCompanionLevels")?.let { obj ->
+        val map = fallback.dogCompanionLevels.toMutableMap()
+        obj.keys().forEach { k -> map[k] = obj.optInt(k, 1).coerceIn(1, 50) }
+        map
+      } ?: fallback.dogCompanionLevels
+    }
+
+    val parsedStuffed = safeParse(fallback.stuffedAnimalsCollected) {
+      root.optJSONObject("stuffedAnimalsCollected")?.let { obj ->
+        val map = fallback.stuffedAnimalsCollected.toMutableMap()
+        obj.keys().forEach { k -> map[k] = obj.optInt(k, 0).coerceIn(0, 20) }
+        map
+      } ?: fallback.stuffedAnimalsCollected
+    }
+
+    val parsedVoiceBindings = safeParse(fallback.voiceActingBindings) {
+      root.optJSONObject("voiceActingBindings")?.let { obj ->
+        val map = mutableMapOf<String, VoiceBindingSpec>()
+        obj.keys().forEach { slotId ->
+          val bObj = obj.optJSONObject(slotId) ?: return@forEach
+          val path = bObj.optString("localFilePath", "")
+          if (path.isNotBlank()) {
+            map[slotId] = VoiceBindingSpec(
+              slotId = bObj.optString("slotId", slotId).ifBlank { slotId },
+              fileName = bObj.optString("fileName", "Custom Voice"),
+              localFilePath = path,
+              volume = bObj.optDouble("volume", 0.90).toFloat().coerceIn(0.05f, 1.0f),
+              pitch = bObj.optDouble("pitch", 1.0).toFloat().coerceIn(0.6f, 1.6f),
+              enabled = bObj.optBoolean("enabled", true),
+            )
+          }
+        }
+        map
+      } ?: fallback.voiceActingBindings
+    }
+
     return OperatorProgressionState(
       playerXp = root.optLong("playerXp", fallback.playerXp).coerceAtLeast(0L),
       playerPrestige = root.optInt("playerPrestige", fallback.playerPrestige).coerceAtLeast(0),
@@ -5058,6 +5372,14 @@ class ProgressionStore(
       magicState = parsedMagicState,
       playerBaseState = parsedBaseState,
       crystals = parsedCrystals,
+      gameLevels = parsedGameLevels,
+      collectionMasteryLevels = parsedCollectionMasteryLevels,
+      activeHealingCatIds = parsedActiveCats,
+      catCompanionLevels = parsedCatLevels,
+      activeDogCompanionIds = parsedActiveDogs,
+      dogCompanionLevels = parsedDogLevels,
+      stuffedAnimalsCollected = parsedStuffed,
+      voiceActingBindings = parsedVoiceBindings,
     )
   }
 
@@ -5259,6 +5581,14 @@ class ProgressionStore(
         .groupBy { it.id }
         .values
         .map { list -> list.maxBy { it.level } },
+      gameLevels = mergeIntMap(base.gameLevels, incoming.gameLevels, 1),
+      collectionMasteryLevels = mergeIntMap(base.collectionMasteryLevels, incoming.collectionMasteryLevels, 1),
+      activeHealingCatIds = base.activeHealingCatIds + incoming.activeHealingCatIds,
+      catCompanionLevels = mergeIntMap(base.catCompanionLevels, incoming.catCompanionLevels, 1),
+      activeDogCompanionIds = base.activeDogCompanionIds + incoming.activeDogCompanionIds,
+      dogCompanionLevels = mergeIntMap(base.dogCompanionLevels, incoming.dogCompanionLevels, 1),
+      stuffedAnimalsCollected = mergeIntMap(base.stuffedAnimalsCollected, incoming.stuffedAnimalsCollected, 0),
+      voiceActingBindings = incoming.voiceActingBindings + base.voiceActingBindings,
     )
   }
 

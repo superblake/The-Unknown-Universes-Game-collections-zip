@@ -105,6 +105,19 @@ if (hasSecretsFile) {
   }
 }
 
+val syncCatCompanionPhotos = tasks.register<Copy>("syncCatCompanionPhotos") {
+  from(rootProject.layout.projectDirectory.dir("public/assets/aistudio"))
+  include(
+    "20260830_020718_1a31b68d.jpg",
+    "20250303_224726_74896282.jpg",
+    "20250305_040941_0f676c97.jpg",
+  )
+  into(layout.projectDirectory.dir("src/main/assets/companions"))
+}
+tasks.named("preBuild") {
+  dependsOn(syncCatCompanionPhotos)
+}
+
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {

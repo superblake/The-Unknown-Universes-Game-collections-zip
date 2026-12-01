@@ -48,6 +48,7 @@ import com.example.data.model.PowerTier
 import com.example.data.model.ProgressionCatalog
 import com.example.data.model.StarRankMeta
 import com.example.data.model.NewGamePlusVersion
+import com.example.ui.components.AbilityGlyphIcon
 import com.example.ui.theme.AppIcons
 import java.util.Locale
 
@@ -74,11 +75,13 @@ fun MultiverseSystemsHubDialog(
   onMaxAllTiers: () -> Unit,
   onMaxAllStars: () -> Unit,
   onGrantDiamondBonus: (Long) -> Unit,
+  onUpgradeGameLevel: (String, String) -> Unit = { _, _ -> },
+  onUpgradeCollectionLevel: (String, String) -> Unit = { _, _ -> },
   onDeployArea: (String) -> Unit,
   onDismiss: () -> Unit,
   initialTab: Int = 0,
 ) {
-  var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 5)) }
+  var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 6)) }
   val tabs = listOf(
     "Wallet & +10",
     "Systems Upgrader",
@@ -86,6 +89,7 @@ fun MultiverseSystemsHubDialog(
     "Magic & Difficulty",
     "Base Citadel",
     "Bank & Vault",
+    "Game Levels",
   )
 
   Dialog(
@@ -183,11 +187,16 @@ fun MultiverseSystemsHubDialog(
             onTriggerOrResolveBaseAttack = onTriggerOrResolveBaseAttack,
             onConvertCurrencyOrResource = onConvertCurrencyOrResource,
           )
-          else -> HubBankAndVaultTab(
+          5 -> HubBankAndVaultTab(
             progression = progression,
             onGrantDiamondBonus = onGrantDiamondBonus,
             onConvertCurrencyOrResource = onConvertCurrencyOrResource,
             onDeployArea = onDeployArea,
+          )
+          else -> HubGameLevelsTab(
+            progression = progression,
+            onUpgradeGameLevel = onUpgradeGameLevel,
+            onUpgradeCollectionLevel = onUpgradeCollectionLevel,
           )
         }
       }
@@ -614,8 +623,17 @@ private fun HubMagicAndDifficultyTab(
         modifier = Modifier.fillMaxWidth().border(if (active) 2.dp else 1.dp, if (active) col else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)),
       ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text("${spell.name} (${spell.shortTag}) • T$tier/${PowerTier.MAX_TIER} • ${spell.manaCost.toInt()} MP", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = col)
-          Text(spell.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AbilityGlyphIcon(
+              abilityId = spell.id,
+              accentColor = col,
+              modifier = Modifier.size(34.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+              Text("${spell.name} (${spell.shortTag}) • T$tier/${PowerTier.MAX_TIER} • ${spell.manaCost.toInt()} MP", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = col)
+              Text(spell.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          }
           Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (unlocked) {
               Button(
@@ -814,3 +832,126 @@ private fun HubBankAndVaultTab(
     }
   }
 }
+
+@Composable
+private fun HubGameLevelsTab(
+  progression: OperatorProgressionState,
+  onUpgradeGameLevel: (String, String) -> Unit,
+  onUpgradeCollectionLevel: (String, String) -> Unit,
+) {
+  val games = listOf(
+    "destiny_guardians" to "Destiny: Spiritual Remake & Ghost",
+    "zombies_waw_bo" to "CoD Zombies (WaW, BO1-3, MW Zombies)",
+    "batman_arkham" to "Batman Arkham Knight & City",
+    "spiderman_marvel" to "Spider-Man & Iron Man Multiverse",
+    "star_wars_force" to "Star Wars Force Unleashed",
+    "just_cause_open" to "Just Cause Open World Chaos",
+    "dead_space_rig" to "Dead Space Survival RIG & Engineering",
+    "gta_liberty" to "GTA IV Liberty City & Heists",
+    "god_of_war_crucible" to "God of War Crucible & Spartan Rage",
+  )
+  val collections = listOf(
+    "collection_shooters" to "FPS & Shooter Collections",
+    "collection_open_world" to "Open World Sandbox Collections",
+    "collection_hero_action" to "Superhero Action & Vigilante",
+    "collection_survival_horror" to "Survival Horror & Zombies",
+  )
+
+  LazyColumn(
+    modifier = Modifier.fillMaxSize(),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+    contentPadding = PaddingValues(bottom = 12.dp),
+  ) {
+    item {
+      Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF0F172A),
+        modifier = Modifier.fillMaxWidth().border(1.5.dp, Color(0xFF00E5FF), RoundedCornerShape(14.dp)),
+      ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("🎮 INDIVIDUAL GAME LEVELS & MASTERY", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF00E5FF))
+          Text("Level up individual games to boost combat power, weapon damage, and special resonance across the multiverse.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFE2E8F0))
+        }
+      }
+    }
+    items(games) { (gameId, gameTitle) ->
+      val lvl = progression.gameLevel(gameId)
+      val cost = 250L * lvl
+      Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF00E5FF).copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+      ) {
+        Row(
+          modifier = Modifier.padding(12.dp).fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(gameTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Game Level: Lv.$lvl / 100 • +${lvl * 8}% All Stats", style = MaterialTheme.typography.labelSmall, color = Color(0xFF00E5FF))
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(
+              onClick = { onUpgradeGameLevel(gameId, "gold") },
+              enabled = lvl < 100 && progression.gold >= cost,
+              modifier = Modifier.height(40.dp).testTag("upgrade_game_gold_$gameId"),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF), contentColor = Color.Black),
+            ) {
+              Text("Lv +1 ($cost G)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+              onClick = { onUpgradeGameLevel(gameId, "diamonds") },
+              enabled = lvl < 100 && progression.diamonds >= (cost / 5).coerceAtLeast(10L),
+              modifier = Modifier.height(40.dp).testTag("upgrade_game_dia_$gameId"),
+            ) {
+              Text("💎 Lv +1", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+          }
+        }
+      }
+    }
+    item {
+      Spacer(Modifier.height(8.dp))
+      Text("📚 GAME COLLECTION MASTERY LEVELS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFFFD54F))
+    }
+    items(collections) { (colId, colTitle) ->
+      val lvl = progression.collectionLevel(colId)
+      val cost = 500L * lvl
+      Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFFFFD54F).copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+      ) {
+        Row(
+          modifier = Modifier.padding(12.dp).fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(colTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Collection Mastery: Lv.$lvl / 100 • +${lvl * 12}% Collection Synergy", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD54F))
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(
+              onClick = { onUpgradeCollectionLevel(colId, "gold") },
+              enabled = lvl < 100 && progression.gold >= cost,
+              modifier = Modifier.height(40.dp).testTag("upgrade_col_gold_$colId"),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F), contentColor = Color.Black),
+            ) {
+              Text("Lv +1 ($cost G)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+              onClick = { onUpgradeCollectionLevel(colId, "diamonds") },
+              enabled = lvl < 100 && progression.diamonds >= (cost / 5).coerceAtLeast(20L),
+              modifier = Modifier.height(40.dp).testTag("upgrade_col_dia_$colId"),
+            ) {
+              Text("💎 Lv +1", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+

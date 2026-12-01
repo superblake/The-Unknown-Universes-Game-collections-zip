@@ -75,6 +75,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -103,8 +104,23 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import com.example.data.model.ChatChannel
 import com.example.data.model.SocialCatalog
+import com.example.data.model.DogCompanionCatalog
+import com.example.data.model.EquipmentSlotType
+import com.example.data.model.HealingCatCatalog
+import com.example.data.model.MultiverseSystemsCatalog
+import com.example.data.model.StuffedAnimalCatalog
+import com.example.ui.components.AbilityGlyphIcon
+import com.example.ui.components.WeaponGlyphIcon
+import com.example.ui.components.DogCompanionVectorPortrait
+import com.example.ui.components.ElementalPrismGlyphIcon
+import com.example.ui.components.EquipmentGlyphIcon
+import com.example.ui.components.HealingCatVectorPortrait
+import com.example.ui.components.PackAPunchGlyphIcon
+import com.example.ui.components.PerkGlyphIcon
+import com.example.ui.components.StuffedAnimalVectorIcon
 import com.example.ui.theme.AppIcons
 import com.example.util.GamepadInputBridge
+import com.example.util.VoiceActingAudioManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -213,10 +229,32 @@ fun ArenaScreen(
     resolveArenaPalette(Color(activeAreaSpec.accentHex), Color(activeAreaSpec.secondaryHex), settings)
   }
 
+  val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
   val triggerHaptic: () -> Unit = {
     if (settings.hapticFeedbackEnabled) {
       runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    }
+  }
+
+  LaunchedEffect(sim.lastVoiceCueTrigger) {
+    val trig = sim.lastVoiceCueTrigger ?: return@LaunchedEffect
+    val parts = trig.second.split("|")
+    val primary = parts.getOrNull(0).orEmpty()
+    val fallback = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
+    if (primary.isNotBlank()) {
+      VoiceActingAudioManager.playVoiceCue(
+        context = context,
+        bindings = progression.voiceActingBindings,
+        primarySlotId = primary,
+        fallbackSlotId = fallback,
+      )
+    }
+  }
+
+  DisposableEffect(Unit) {
+    onDispose {
+      VoiceActingAudioManager.stopCurrent()
     }
   }
 
@@ -233,6 +271,7 @@ fun ArenaScreen(
   var showCustomModeDialog by remember { mutableStateOf(false) }
   var showQuickControllerDialog by remember { mutableStateOf(false) }
   var showFieldUpgradesDialog by remember { mutableStateOf(false) }
+  var showScoreboardDialog by remember { mutableStateOf(false) }
   val gamepad by GamepadInputBridge.state.collectAsStateWithLifecycle()
 
   fun executeControllerAction(actionId: String) {
@@ -427,7 +466,9 @@ fun ArenaScreen(
               true
             }
             KeyEvent.KEYCODE_B -> { sim.triggerBaseDefenseRaid(); true }
+            KeyEvent.KEYCODE_X -> { sim.toggleOrCallVehicle(); true }
             KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_BUTTON_B -> { sim.triggerDash(); true }
+            KeyEvent.KEYCODE_TAB -> { showScoreboardDialog = !showScoreboardDialog; true }
             else -> false
           }
         } else if (keyEvent.type == KeyEventType.KeyUp) {
@@ -533,8 +574,9 @@ fun ArenaScreen(
                   maxLines = 1,
                 )
               }
+              val vehHudLabel = sim.activeVehicleSpec?.let { v -> "${v.name}[${if (sim.hudInVehicle) "DRIVING" else "PARKED"}]" } ?: "On Foot"
               Text(
-                text = "${activeOutfit.nameWithVersion} • 🚗 ${sim.activeVehicleSpec?.name ?: "Escort"} • ${sim.hudActiveWeaponName} [$wpnRarityTag]$wonderTag • G:${sim.goldEarned} D:${sim.availableDiamondsInMatch()} $:${sim.availableTuuCashInMatch()}",
+                text = "${activeOutfit.nameWithVersion} • 🚗 $vehHudLabel • ${sim.hudActiveWeaponName} [$wpnRarityTag]$wonderTag • G:${sim.goldEarned} D:${sim.availableDiamondsInMatch()} $:${sim.availableTuuCashInMatch()}",
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(sim.loadout.activePassVersion.accentHex),
                 modifier = Modifier.testTag("arena_level_weapon_hud"),
@@ -615,6 +657,16 @@ fun ArenaScreen(
                 )
               }
             }
+            OutlinedButton(
+              onClick = { showScoreboardDialog = true },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_scoreboard_btn"),
+            ) {
+              Icon(AppIcons.TrophyCup, contentDescription = "Scoreboard", tint = Color(0xFFFFD54F), modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text("SCORE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
             if (onSelectArea != null) {
               OutlinedButton(
                 onClick = { showMapSwitcherDialog = true },
@@ -622,6 +674,8 @@ fun ArenaScreen(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 modifier = Modifier.height(48.dp).testTag("arena_map_switcher_btn"),
               ) {
+                Icon(AppIcons.Public, contentDescription = "Maps", tint = palette.playerAccent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
                 Text("Maps", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
               }
             }
@@ -634,8 +688,15 @@ fun ArenaScreen(
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
               modifier = Modifier.height(48.dp).testTag("arena_field_upgrades_btn"),
             ) {
+              Icon(
+                AppIcons.AutoAwesome,
+                contentDescription = "XP & Upgrades",
+                tint = if (sim.hudPendingDraftCount > 0) Color(0xFFFFD54F) else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(Modifier.width(4.dp))
               Text(
-                text = if (sim.hudPendingDraftCount > 0) "⭐ LEVEL UP (${sim.hudPendingDraftCount})" else "XP & UPGRADES",
+                text = if (sim.hudPendingDraftCount > 0) "LEVEL UP (${sim.hudPendingDraftCount})" else "XP & UPGRADES",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = if (sim.hudPendingDraftCount > 0) Color(0xFFFFD54F) else MaterialTheme.colorScheme.primary,
@@ -647,7 +708,19 @@ fun ArenaScreen(
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
               modifier = Modifier.height(48.dp).testTag("arena_places_toggle_btn"),
             ) {
+              Icon(AppIcons.CompassOps, contentDescription = "Places", tint = Color(0xFF69F0AE), modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
               Text(if (showPlacesBar) "Hide Places" else "Places", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+              onClick = { sim.hudOpenComputerTerminal = true },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_computer_terminal_btn"),
+            ) {
+              Icon(AppIcons.DesktopWindows, contentDescription = "Computer Terminal", tint = Color(0xFF00E5FF), modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text("COMP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF00E5FF))
             }
             IconButton(
               onClick = { showTacticalLiveChatDialog = true },
@@ -700,6 +773,13 @@ fun ArenaScreen(
           ) {
             items(places.distinctBy { it.id }, key = { it.id }) { dest ->
               val isHere = sim.hudCurrentPlaceName == dest.label
+              val destIcon = when {
+                dest.kind.contains("COMPUTER", ignoreCase = true) -> AppIcons.DesktopWindows
+                dest.kind.contains("CITADEL", ignoreCase = true) || dest.kind.contains("BASE", ignoreCase = true) -> AppIcons.CitadelKeep
+                dest.kind.contains("BANK", ignoreCase = true) || dest.kind.contains("VAULT", ignoreCase = true) -> AppIcons.BankVault
+                dest.kind.contains("PERK", ignoreCase = true) || dest.kind.contains("CAMP", ignoreCase = true) -> AppIcons.MedicalServices
+                else -> AppIcons.CompassOps
+              }
               Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = if (isHere) dest.accent.copy(alpha = 0.25f) else Color(0xFF10192D),
@@ -717,7 +797,12 @@ fun ArenaScreen(
                   )
                   .testTag("arena_place_${dest.id}"),
               ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                  Icon(destIcon, contentDescription = dest.label, tint = dest.accent, modifier = Modifier.size(16.dp))
                   Text(
                     text = "${dest.kind}: ${dest.label}",
                     style = MaterialTheme.typography.labelSmall,
@@ -852,6 +937,310 @@ fun ArenaScreen(
             }
           }
         }
+
+        // Always-Visible In-Game HUD Icons Strip: Active Perks, Lethal/Tactical Gear, Weapon, Wonder, Prism, Plates, Vehicle & Squad Companions
+        val activePerksHud = sim.activeHudPerks()
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .testTag("arena_hud_icons_strip"),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          // 1. Active Perk Cans & Bottles
+          activePerksHud.forEach { perk ->
+            Surface(
+              onClick = {
+                triggerHaptic()
+                sim.postCallout("${perk.name.uppercase()} Lv.${perk.rank}: ${perk.summary}")
+              },
+              shape = RoundedCornerShape(8.dp),
+              color = perk.color.copy(alpha = 0.20f),
+              border = androidx.compose.foundation.BorderStroke(1.dp, perk.color.copy(alpha = 0.85f)),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("hud_perk_icon_${perk.id}"),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                PerkGlyphIcon(
+                  perkId = perk.id,
+                  isBottle = perk.isBottle,
+                  accentColor = perk.color,
+                  modifier = Modifier.size(24.dp),
+                )
+                Text(
+                  text = "${perk.shortTag} ${perk.rank}",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = Color.White,
+                  maxLines = 1,
+                )
+              }
+            }
+          }
+
+          // 2. Lethal Equipment Glyph
+          val lethalSpec = sim.equippedLethalItem
+          val lethalColor = Color(lethalSpec.defaultColorHex)
+          Surface(
+            onClick = { triggerHaptic(); sim.triggerLethal() },
+            shape = RoundedCornerShape(8.dp),
+            color = lethalColor.copy(alpha = if (sim.hudLethalCdSec == 0) 0.22f else 0.08f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, lethalColor.copy(alpha = 0.85f)),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_lethal_chip"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              EquipmentGlyphIcon(
+                equipmentId = lethalSpec.id,
+                slotType = EquipmentSlotType.LETHAL,
+                accentColor = lethalColor,
+                modifier = Modifier.size(22.dp),
+              )
+              Text(
+                text = if (sim.hudLethalCdSec == 0) sim.hudLethalName.take(6) else "${sim.hudLethalCdSec}s",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (sim.hudLethalCdSec == 0) Color.White else Color(0xFF94A3B8),
+                maxLines = 1,
+              )
+            }
+          }
+
+          // 3. Tactical Equipment Glyph
+          val tacticalSpec = sim.equippedTacticalItem
+          val tacticalColor = Color(tacticalSpec.defaultColorHex)
+          Surface(
+            onClick = { triggerHaptic(); sim.triggerTactical() },
+            shape = RoundedCornerShape(8.dp),
+            color = tacticalColor.copy(alpha = if (sim.hudTacticalCdSec == 0) 0.22f else 0.08f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, tacticalColor.copy(alpha = 0.85f)),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_tactical_chip"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              EquipmentGlyphIcon(
+                equipmentId = tacticalSpec.id,
+                slotType = EquipmentSlotType.TACTICAL,
+                accentColor = tacticalColor,
+                modifier = Modifier.size(22.dp),
+              )
+              Text(
+                text = if (sim.hudTacticalCdSec == 0) sim.hudTacticalName.take(6) else "${sim.hudTacticalCdSec}s",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (sim.hudTacticalCdSec == 0) Color.White else Color(0xFF94A3B8),
+                maxLines = 1,
+              )
+            }
+          }
+
+          // 4. Weapon + Pack-a-Punch + Wonder Weapon Glyphs
+          Surface(
+            onClick = { triggerHaptic(); sim.cycleActiveWeapon() },
+            shape = RoundedCornerShape(8.dp),
+            color = sim.loadout.tracerColor.copy(alpha = 0.18f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, sim.loadout.tracerColor.copy(alpha = 0.8f)),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_weapon_chip"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              WeaponGlyphIcon(
+                weaponId = sim.loadout.weaponSpec.id,
+                accentColor = sim.loadout.tracerColor,
+                modifier = Modifier.size(22.dp),
+                isWonder = sim.hudActiveWonder != null,
+              )
+              PackAPunchGlyphIcon(
+                accentColor = if (sim.hudPackTier >= com.example.data.model.PowerTier.MAX_TIER) Color(0xFF00E5FF) else Color(0xFFE040FB),
+                modifier = Modifier.size(18.dp),
+              )
+              Text(
+                text = "T${sim.hudPackTier}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+              )
+            }
+          }
+
+          val wonderBadgeSpec = sim.hudActiveWonder ?: sim.equippedWonderIds.firstOrNull()?.let { wId ->
+            com.example.data.model.WonderWeaponKind.entries.firstOrNull { it.id == wId }
+          }
+          if (wonderBadgeSpec != null) {
+            val wCol = Color(wonderBadgeSpec.accentHex)
+            Surface(
+              onClick = { triggerHaptic(); sim.activateEquippedWonderSlot() },
+              shape = RoundedCornerShape(8.dp),
+              color = wCol.copy(alpha = if (sim.hudActiveWonder != null) 0.28f else 0.14f),
+              border = androidx.compose.foundation.BorderStroke(1.dp, wCol),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_wonder_chip"),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                WeaponGlyphIcon(
+                  weaponId = wonderBadgeSpec.id,
+                  accentColor = wCol,
+                  modifier = Modifier.size(20.dp),
+                  isWonder = true,
+                )
+                Text(
+                  text = if (sim.hudActiveWonder != null) "${sim.hudWonderSecLeft}s" else wonderBadgeSpec.shortTag,
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = wCol,
+                )
+              }
+            }
+          }
+
+          // 5. Elemental Prism + Armor Plates + Vehicle Icons
+          Surface(
+            onClick = { triggerHaptic(); sim.cycleElementalPrism() },
+            shape = RoundedCornerShape(8.dp),
+            color = sim.hudActiveDamageType.color.copy(alpha = 0.18f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, sim.hudActiveDamageType.color.copy(alpha = 0.8f)),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_prism_chip"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              ElementalPrismGlyphIcon(
+                accentColor = sim.hudActiveDamageType.color,
+                modifier = Modifier.size(18.dp),
+              )
+              Text(
+                text = sim.hudActiveDamageType.shortTag,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = sim.hudActiveDamageType.color,
+              )
+            }
+          }
+
+          Surface(
+            onClick = { triggerHaptic(); sim.buyFieldUpgrade("plate_refill") },
+            shape = RoundedCornerShape(8.dp),
+            color = Color(0xFF38BDF8).copy(alpha = 0.16f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.75f)),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_plates_chip"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Icon(AppIcons.Shield, contentDescription = "Armor Plates", tint = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
+              Text(
+                text = "${sim.hudArmorPlates}/${sim.hudMaxArmorPlates}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+              )
+            }
+          }
+
+          if (sim.activeVehicleSpec != null) {
+            val vehCol = Color(sim.activeVehicleSpec.accentHex)
+            Surface(
+              onClick = { triggerHaptic(); sim.toggleOrCallVehicle() },
+              shape = RoundedCornerShape(8.dp),
+              color = vehCol.copy(alpha = if (sim.hudInVehicle) 0.30f else 0.14f),
+              border = androidx.compose.foundation.BorderStroke(1.dp, vehCol),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_vehicle_chip"),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(AppIcons.VehicleFleet, contentDescription = "Vehicle", tint = vehCol, modifier = Modifier.size(16.dp))
+                Text(
+                  text = if (sim.hudInVehicle) "DRV" else "VEH",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = Color.White,
+                )
+              }
+            }
+          }
+
+          // 6. Active Dogs (Rocxie & Trixie), Healing Cats (Tom, Felix, Jeffery) & Plushies
+          val stripDogs = DogCompanionCatalog.dogs.filter { spec ->
+            sim.activeDogCompanions.any { it.spec.id == spec.id }
+          }
+          stripDogs.forEach { dog ->
+            Surface(
+              onClick = { triggerHaptic(); sim.hudOpenComputerTerminal = true },
+              shape = RoundedCornerShape(8.dp),
+              color = Color(dog.accentHex).copy(alpha = 0.18f),
+              border = androidx.compose.foundation.BorderStroke(1.dp, Color(dog.accentHex).copy(alpha = 0.8f)),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_dog_${dog.id}"),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                DogCompanionVectorPortrait(spec = dog, modifier = Modifier.size(24.dp))
+                Text(dog.name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+              }
+            }
+          }
+
+          val stripCats = HealingCatCatalog.cats.filter { spec ->
+            sim.activeHealingCats.any { it.spec.id == spec.id }
+          }
+          stripCats.forEach { cat ->
+            Surface(
+              onClick = { triggerHaptic(); sim.hudOpenComputerTerminal = true },
+              shape = RoundedCornerShape(8.dp),
+              color = Color(cat.accentHex).copy(alpha = 0.18f),
+              border = androidx.compose.foundation.BorderStroke(1.dp, Color(cat.accentHex).copy(alpha = 0.8f)),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_cat_${cat.id}"),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                HealingCatVectorPortrait(spec = cat, modifier = Modifier.size(24.dp))
+                Text(cat.name, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+              }
+            }
+          }
+
+          StuffedAnimalCatalog.plushies.filter { (progression.stuffedAnimalsCollected[it.id] ?: 0) > 0 }.take(3).forEach { plush ->
+            Surface(
+              onClick = { triggerHaptic(); sim.postCallout("${plush.name.uppercase()}: ${plush.bonusDescription}") },
+              shape = RoundedCornerShape(8.dp),
+              color = Color(plush.accentHex).copy(alpha = 0.16f),
+              border = androidx.compose.foundation.BorderStroke(1.dp, Color(plush.accentHex).copy(alpha = 0.7f)),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("arena_hud_plush_${plush.id}"),
+            ) {
+              Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                StuffedAnimalVectorIcon(spec = plush, modifier = Modifier.size(22.dp))
+              }
+            }
+          }
+        }
       }
     }
 
@@ -861,28 +1250,53 @@ fun ArenaScreen(
         modifier = Modifier
           .fillMaxSize()
           .pointerInput(sim, settings.touchCanvasAimEnabled) {
-            if (!settings.touchCanvasAimEnabled) return@pointerInput
             awaitEachGesture {
               val down = awaitFirstDown(requireUnconsumed = false)
               val w = size.width.toFloat().coerceAtLeast(1f)
               val h = size.height.toFloat().coerceAtLeast(1f)
-              val cx0 = sim.cameraOriginX()
-              val cy0 = sim.cameraOriginY()
-              val (wx0, wy0) = screenToWorldCoords(down.position.x, down.position.y, cx0, cy0, w, h)
-              sim.setTouchAim(wx0, wy0, active = true)
-              sim.fireVolley(forceManual = true)
+              val downPos = down.position
+              val downMs = System.currentTimeMillis()
+              var maxDistSq = 0f
+              var lastDx = 0f
+              var lastDy = 0f
+              var aimStarted = false
               while (true) {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
                 if (change == null || !change.pressed) {
-                  sim.setTouchAim(0f, 0f, active = false)
+                  val elapsed = System.currentTimeMillis() - downMs
+                  if (maxDistSq >= 44f * 44f && elapsed <= 320L) {
+                    triggerHaptic()
+                    sim.triggerSlide(lastDx, lastDy)
+                  } else if (!aimStarted && elapsed <= 280L) {
+                    triggerHaptic()
+                    val (wx0, wy0) = screenToWorldCoords(downPos.x, downPos.y, sim.cameraOriginX(), sim.cameraOriginY(), w, h)
+                    sim.handleWorldTap(wx0, wy0)
+                  }
+                  if (settings.touchCanvasAimEnabled) {
+                    sim.setTouchAim(0f, 0f, active = false)
+                  }
                   break
                 }
+                val dx = change.position.x - downPos.x
+                val dy = change.position.y - downPos.y
+                lastDx = dx
+                lastDy = dy
+                val dSq = dx * dx + dy * dy
+                if (dSq > maxDistSq) maxDistSq = dSq
+                if (maxDistSq > 20f * 20f) {
+                  if (settings.touchCanvasAimEnabled) {
+                    val cx = sim.cameraOriginX()
+                    val cy = sim.cameraOriginY()
+                    val (wx, wy) = screenToWorldCoords(change.position.x, change.position.y, cx, cy, w, h)
+                    sim.setTouchAim(wx, wy, active = true)
+                    if (!aimStarted) {
+                      sim.fireVolley(forceManual = true)
+                    }
+                  }
+                  aimStarted = true
+                }
                 change.consume()
-                val cx = sim.cameraOriginX()
-                val cy = sim.cameraOriginY()
-                val (wx, wy) = screenToWorldCoords(change.position.x, change.position.y, cx, cy, w, h)
-                sim.setTouchAim(wx, wy, active = true)
               }
             }
           }
@@ -1198,8 +1612,35 @@ fun ArenaScreen(
         drawCircle(opticCol.copy(alpha = 0.85f), radius = 10f * resScale, center = retPos, style = Stroke(width = 2.4f * resScale))
         drawCircle(Color.White.copy(alpha = 0.9f), radius = 2.5f * resScale, center = retPos)
 
-        // Draw protection aura, orbitals, wingman, and escort vehicle behind player rig so full hero shows unobstructed
+        // Draw deployed 2.5D vehicle independently at its own world coordinates (or under pilot when driving)
+        drawDeployedWorldVehicle(
+          sim = sim,
+          camX = camX,
+          camY = camY,
+          glowOn = glowOn,
+          pulse = pulse,
+        )
+
+        // Draw protection aura, orbitals, and autonomous wingman/companions
         drawPlayerProtectionAndCompanions(
+          sim = sim,
+          camX = camX,
+          camY = camY,
+          glowOn = glowOn,
+          pulse = pulse,
+        )
+
+        // Draw Tom, Felix, and Jeffery Healing Cat Companions
+        drawActiveHealingCats(
+          sim = sim,
+          camX = camX,
+          camY = camY,
+          glowOn = glowOn,
+          pulse = pulse,
+        )
+
+        // Draw Rocxie and Trixie Guardian Dog Companions
+        drawActiveDogCompanions(
           sim = sim,
           camX = camX,
           camY = camY,
@@ -1211,14 +1652,33 @@ fun ArenaScreen(
         val isMoving = (sim.joyDx * sim.joyDx + sim.joyDy * sim.joyDy) > 0.0064f
         val playerClip = when {
           settings.reduceMotion -> "idle"
-          isMoving -> "sprint"
+          sim.hudInVehicle -> "idle"
+          isMoving || sim.hudSliding -> "sprint"
           else -> activeRig?.activeClip ?: "idle"
         }
-        val playerScreen = worldToPerspectiveScreen(sim.playerX, sim.playerY, camX, camY, w, h)
+        val rawPlayerScreen = worldToPerspectiveScreen(sim.playerX, sim.playerY, camX, camY, w, h)
         val playerPerspScale = perspectiveScaleForRelY(sim.playerY - camY, w, h)
+        val playerScreen = when {
+          sim.hudInVehicle -> Offset(rawPlayerScreen.x, rawPlayerScreen.y - 10f * playerPerspScale)
+          sim.hudSliding -> Offset(rawPlayerScreen.x, rawPlayerScreen.y + 8f * playerPerspScale)
+          else -> rawPlayerScreen
+        }
+        if (sim.hudSliding && !sim.hudInVehicle) {
+          for (si in -1..1) {
+            val sx = playerScreen.x + si * 10f * playerPerspScale
+            val sy = playerScreen.y + 6f * playerPerspScale
+            drawLine(
+              color = Color(0xFF00E5FF).copy(alpha = 0.65f),
+              start = Offset(sx, sy),
+              end = Offset(sx - sim.aimX * 34f * playerPerspScale, sy - sim.aimY * 22f * playerPerspScale),
+              strokeWidth = 3f * resScale,
+              cap = StrokeCap.Round,
+            )
+          }
+        }
         val skel = RigEvaluator.evaluate(
           origin = playerScreen,
-          scalePx = 88f * (activeRig?.rigScale?.toFloat() ?: 1f) * playerPerspScale,
+          scalePx = (if (sim.hudInVehicle) 66f else if (sim.hudSliding) 70f else 88f) * (activeRig?.rigScale?.toFloat() ?: 1f) * playerPerspScale,
           poseAngles = activeRig?.poseAngles ?: UniverseCatalog.defaultPoseMap(),
           clip = playerClip,
           frame = if (settings.reduceMotion) 0f else sim.frameTick,
@@ -1311,6 +1771,13 @@ fun ArenaScreen(
           }
           plotRadar(sim.baseX, sim.baseY)?.let { bPt ->
             drawRect(color = Color(0xFF38BDF8), topLeft = Offset(bPt.x - 4f * rScale, bPt.y - 4f * rScale), size = Size(8f * rScale, 8f * rScale))
+          }
+          if (sim.activeVehicleSpec != null && !sim.hudInVehicle) {
+            plotRadar(sim.vehicleX, sim.vehicleY)?.let { vPt ->
+              val vCol = Color(sim.activeVehicleSpec.accentHex)
+              drawCircle(vCol, radius = 3.2f * rScale, center = vPt)
+              drawCircle(Color.White, radius = 3.2f * rScale, center = vPt, style = Stroke(width = 1.2f * rScale))
+            }
           }
           for (ti in 0 until sim.defenseTurrets.size) {
             val t = sim.defenseTurrets.getOrNull(ti) ?: continue
@@ -1405,6 +1872,80 @@ fun ArenaScreen(
         }
         } catch (t: Throwable) {
           android.util.Log.e("ArenaCanvas", "draw error", t)
+        }
+      }
+
+      // Active In-Game Squad & Loadout Icons HUD Overlay (Always visible during gameplay)
+      Surface(
+        modifier = Modifier
+          .align(Alignment.TopStart)
+          .padding(8.dp)
+          .testTag("active_squad_loadout_icons_hud"),
+        shape = RoundedCornerShape(10.dp),
+        color = Color(0xCC070D1A),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.6f)),
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          WeaponGlyphIcon(
+            weaponId = sim.loadout.weaponSpec.id,
+            accentColor = sim.loadout.tracerColor,
+            modifier = Modifier.size(24.dp),
+            isWonder = sim.hudActiveWonder != null,
+          )
+          PackAPunchGlyphIcon(
+            accentColor = if (sim.hudPackTier >= com.example.data.model.PowerTier.MAX_TIER) Color(0xFF00E5FF) else Color(0xFFE040FB),
+            modifier = Modifier.size(20.dp),
+          )
+          val activeSpell = MultiverseSystemsCatalog.spellById(sim.hudActiveSpellId)
+          AbilityGlyphIcon(
+            abilityId = activeSpell.id,
+            accentColor = Color(activeSpell.colorHex),
+            modifier = Modifier.size(22.dp),
+          )
+          ElementalPrismGlyphIcon(
+            accentColor = sim.hudActiveDamageType.color,
+            modifier = Modifier.size(18.dp),
+          )
+          val canvasLethal = sim.equippedLethalItem
+          EquipmentGlyphIcon(
+            equipmentId = canvasLethal.id,
+            slotType = EquipmentSlotType.LETHAL,
+            accentColor = Color(canvasLethal.defaultColorHex),
+            modifier = Modifier.size(20.dp),
+          )
+          val canvasTactical = sim.equippedTacticalItem
+          EquipmentGlyphIcon(
+            equipmentId = canvasTactical.id,
+            slotType = EquipmentSlotType.TACTICAL,
+            accentColor = Color(canvasTactical.defaultColorHex),
+            modifier = Modifier.size(20.dp),
+          )
+          sim.activeHudPerks().take(6).forEach { perk ->
+            PerkGlyphIcon(
+              perkId = perk.id,
+              isBottle = perk.isBottle,
+              accentColor = perk.color,
+              modifier = Modifier.size(22.dp),
+            )
+          }
+          val activeDogs = DogCompanionCatalog.dogs.filter { spec -> sim.activeDogCompanions.any { it.spec.id == spec.id } }
+          activeDogs.forEach { dog ->
+            DogCompanionVectorPortrait(
+              spec = dog,
+              modifier = Modifier.size(24.dp),
+            )
+          }
+          val activeCats = HealingCatCatalog.cats.filter { spec -> sim.activeHealingCats.any { it.spec.id == spec.id } }
+          activeCats.forEach { cat ->
+            HealingCatVectorPortrait(
+              spec = cat,
+              modifier = Modifier.size(24.dp),
+            )
+          }
         }
       }
 
@@ -1649,7 +2190,12 @@ fun ArenaScreen(
               style = MaterialTheme.typography.titleMedium,
               color = Color.White,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
+            PostMatchScoreboardSummaryCard(
+              sim = sim,
+              onOpenFullScoreboard = { showScoreboardDialog = true },
+            )
+            Spacer(Modifier.height(14.dp))
             Button(
               onClick = {
                 if (sim.markProgressionReported()) {
@@ -1843,6 +2389,7 @@ fun ArenaScreen(
           fgColor: Color = Color.Black,
           enabled: Boolean = true,
           tag: String,
+          leadingIcon: (@Composable () -> Unit)? = null,
           onTap: () -> Unit,
           onHold: () -> Unit,
         ) {
@@ -1851,7 +2398,7 @@ fun ArenaScreen(
             color = if (enabled) bgColor else bgColor.copy(alpha = 0.35f),
             modifier = Modifier
               .height(btnHeight.coerceAtLeast(48.dp))
-              .widthIn(min = 54.dp)
+              .widthIn(min = 56.dp)
               .clip(actionShape)
               .border(1.dp, fgColor.copy(alpha = 0.28f), actionShape)
               .combinedClickable(
@@ -1861,13 +2408,19 @@ fun ArenaScreen(
               )
               .testTag(tag),
           ) {
-            Column(
+            Row(
               modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.Center,
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-              Text(primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = fgColor, maxLines = 1)
-              Text(secondary, style = MaterialTheme.typography.labelSmall, color = fgColor.copy(alpha = 0.72f), maxLines = 1)
+              leadingIcon?.invoke()
+              Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+              ) {
+                Text(primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = fgColor, maxLines = 1)
+                Text(secondary, style = MaterialTheme.typography.labelSmall, color = fgColor.copy(alpha = 0.72f), maxLines = 1)
+              }
             }
           }
         }
@@ -1884,6 +2437,14 @@ fun ArenaScreen(
             bgColor = palette.playerAccent,
             fgColor = Color.Black,
             tag = "arena_fire_btn",
+            leadingIcon = {
+              WeaponGlyphIcon(
+                weaponId = sim.loadout.weaponSpec.id,
+                accentColor = Color.Black,
+                modifier = Modifier.size(20.dp),
+                isWonder = sim.hudActiveWonder != null,
+              )
+            },
             onTap = { sim.fireVolley(forceManual = true) },
             onHold = { sim.triggerMeleeStrike() },
           )
@@ -1893,6 +2454,13 @@ fun ArenaScreen(
             bgColor = Color(activeSpellSpec.colorHex),
             fgColor = Color.Black,
             tag = "arena_magic_btn",
+            leadingIcon = {
+              AbilityGlyphIcon(
+                abilityId = activeSpellSpec.id,
+                accentColor = Color.Black,
+                modifier = Modifier.size(20.dp),
+              )
+            },
             onTap = {
               if (sim.hudMana >= activeSpellSpec.manaCost && sim.hudMagicCdSec == 0) {
                 sim.triggerMagicSpell()
@@ -1914,6 +2482,13 @@ fun ArenaScreen(
             bgColor = Color(0xFF7C4DFF),
             fgColor = Color.White,
             tag = "arena_power_btn",
+            leadingIcon = {
+              AbilityGlyphIcon(
+                abilityId = "power_nova",
+                accentColor = Color.White,
+                modifier = Modifier.size(20.dp),
+              )
+            },
             onTap = { sim.triggerPower() },
             onHold = {
               sim.triggerConsumable()
@@ -1921,12 +2496,55 @@ fun ArenaScreen(
               if (sim.hudTacticalCdSec == 0) sim.triggerTactical()
             },
           )
+          val lethalItem = sim.equippedLethalItem
+          ConsoleMultiButton(
+            primary = if (sim.hudLethalCdSec == 0) sim.hudLethalName.take(6) else "${sim.hudLethalCdSec}s",
+            secondary = "LETHAL",
+            bgColor = Color(lethalItem.defaultColorHex),
+            fgColor = Color.Black,
+            tag = "arena_lethal_btn",
+            leadingIcon = {
+              EquipmentGlyphIcon(
+                equipmentId = lethalItem.id,
+                slotType = EquipmentSlotType.LETHAL,
+                accentColor = Color.Black,
+                modifier = Modifier.size(20.dp),
+              )
+            },
+            onTap = { sim.triggerLethal() },
+            onHold = { sim.triggerConsumable() },
+          )
+          val tacticalItem = sim.equippedTacticalItem
+          ConsoleMultiButton(
+            primary = if (sim.hudTacticalCdSec == 0) sim.hudTacticalName.take(6) else "${sim.hudTacticalCdSec}s",
+            secondary = "TACT",
+            bgColor = Color(tacticalItem.defaultColorHex),
+            fgColor = Color.Black,
+            tag = "arena_tactical_btn",
+            leadingIcon = {
+              EquipmentGlyphIcon(
+                equipmentId = tacticalItem.id,
+                slotType = EquipmentSlotType.TACTICAL,
+                accentColor = Color.Black,
+                modifier = Modifier.size(20.dp),
+              )
+            },
+            onTap = { sim.triggerTactical() },
+            onHold = { sim.triggerSpiritThoughtHeal() },
+          )
           ConsoleMultiButton(
             primary = sim.hudNearbyPrompt?.take(11) ?: "PK ${formatRoundRoman(sim.hudPackTier.toLong())}",
             secondary = if (sim.hudNearbyPrompt != null) (if (isConsolePad) "Y:USE" else "TAP USE") else "WPN ${sim.activeWeaponIndex + 1}/${sim.equippedWeaponIds.size}",
             bgColor = if (sim.hudNearbyPrompt != null) Color(0xFFFFD54F) else if (sim.hudPackTier >= com.example.data.model.PowerTier.MAX_TIER) Color(0xFF00E5FF) else Color(0xFFE040FB),
             fgColor = Color.Black,
             tag = "arena_interact_btn",
+            leadingIcon = {
+              if (sim.hudNearbyPrompt != null) {
+                Icon(AppIcons.Bolt, contentDescription = "Use", tint = Color.Black, modifier = Modifier.size(18.dp))
+              } else {
+                PackAPunchGlyphIcon(accentColor = Color.Black, modifier = Modifier.size(18.dp))
+              }
+            },
             onTap = {
               if (sim.hudNearbyPrompt != null) {
                 sim.interactNearestWorldObject()
@@ -1940,11 +2558,34 @@ fun ArenaScreen(
             },
           )
           ConsoleMultiButton(
+            primary = if (sim.hudSliding) "SLIDE!" else if (sim.hudSlideReady) "SLIDE" else "CD",
+            secondary = if (sim.hudCrouching) "CRCH" else "GLIDE",
+            bgColor = Color(0xFF00E5FF),
+            fgColor = Color.Black,
+            tag = "arena_slide_btn",
+            leadingIcon = {
+              AbilityGlyphIcon(
+                abilityId = "slide_glider",
+                accentColor = Color.Black,
+                modifier = Modifier.size(20.dp),
+              )
+            },
+            onTap = { sim.triggerSlide() },
+            onHold = { sim.toggleStance() },
+          )
+          ConsoleMultiButton(
             primary = if (sim.hudDashReady) (if (isConsolePad) "B:DSH" else LocalGameStrings.current.dashLabel.take(4)) else "CD",
             secondary = if (sim.hudBaseRaidActive) "RAID" else "WNDR",
             bgColor = Color(0xFF00E676),
             fgColor = Color.Black,
             tag = "arena_dash_btn",
+            leadingIcon = {
+              AbilityGlyphIcon(
+                abilityId = "kyber_dash",
+                accentColor = Color.Black,
+                modifier = Modifier.size(20.dp),
+              )
+            },
             onTap = { sim.triggerDash() },
             onHold = {
               if (!sim.hudBaseRaidActive) sim.triggerBaseDefenseRaid() else sim.activateEquippedWonderSlot()
@@ -1956,6 +2597,13 @@ fun ArenaScreen(
             bgColor = Color(0xFF38BDF8),
             fgColor = Color.Black,
             tag = "arena_aegis_btn",
+            leadingIcon = {
+              AbilityGlyphIcon(
+                abilityId = "soul_heal",
+                accentColor = Color.Black,
+                modifier = Modifier.size(20.dp),
+              )
+            },
             onTap = { sim.triggerAegisBarrier() },
             onHold = {
               sim.openInGameXpMenu()
@@ -1968,8 +2616,30 @@ fun ArenaScreen(
             bgColor = Color(0xFF172036),
             fgColor = sim.hudActiveDamageType.color,
             tag = "arena_prism_cycle_btn",
+            leadingIcon = {
+              ElementalPrismGlyphIcon(
+                accentColor = sim.hudActiveDamageType.color,
+                modifier = Modifier.size(18.dp),
+              )
+            },
             onTap = { sim.cycleElementalPrism() },
             onHold = { sim.hudAutoFire = !sim.hudAutoFire },
+          )
+          val vdx = sim.vehicleX - sim.playerX
+          val vdy = sim.vehicleY - sim.playerY
+          val nearVeh = (vdx * vdx + vdy * vdy) <= 0.32f * 0.32f
+          ConsoleMultiButton(
+            primary = if (sim.hudInVehicle) "EXIT" else if (nearVeh) "DRIVE" else "CALL",
+            secondary = "VEH",
+            bgColor = if (sim.hudInVehicle) Color(0xFFFF9100) else Color(sim.activeVehicleSpec?.accentHex ?: 0xFF38BDF8),
+            fgColor = Color.Black,
+            enabled = sim.activeVehicleSpec != null,
+            tag = "arena_vehicle_btn",
+            leadingIcon = {
+              Icon(AppIcons.VehicleFleet, contentDescription = "Vehicle", tint = Color.Black, modifier = Modifier.size(18.dp))
+            },
+            onTap = { sim.toggleOrCallVehicle() },
+            onHold = { sim.toggleOrCallVehicle() },
           )
           ConsoleMultiButton(
             primary = "PAD",
@@ -1977,6 +2647,9 @@ fun ArenaScreen(
             bgColor = Color(0xFF141C2E),
             fgColor = Color(0xFFE2E8F0),
             tag = "arena_pad_tune_btn",
+            leadingIcon = {
+              Icon(AppIcons.Gamepad, contentDescription = "Controller Pad", tint = Color(0xFFE2E8F0), modifier = Modifier.size(18.dp))
+            },
             onTap = {
               if (onUpdateSettings != null) showQuickControllerDialog = true else onOpenSettings()
             },
@@ -2606,6 +3279,30 @@ fun ArenaScreen(
             Text("Close")
           }
         },
+      )
+    }
+
+    if (showScoreboardDialog) {
+      ArenaScoreboardDialog(
+        sim = sim,
+        progression = progression,
+        mode = mode,
+        world = world,
+        activeOutfit = activeOutfit,
+        callsign = profile.callsign,
+        onDismiss = { showScoreboardDialog = false },
+      )
+    }
+
+    if (sim.hudOpenComputerTerminal) {
+      GameplayComputerTerminalDialog(
+        sim = sim,
+        progression = progression,
+        armory = armory,
+        onToggleHealingCat = { id -> sim.toggleHealingCatInGame(id) },
+        onToggleDogCompanion = { id -> sim.toggleDogCompanionInGame(id) },
+        onOpenMapSwitcher = { showMapSwitcherDialog = true },
+        onDismiss = { sim.hudOpenComputerTerminal = false },
       )
     }
   }

@@ -53,6 +53,8 @@ import com.example.data.model.CharacterRarity
 import com.example.data.model.CharacterUniverseGroup
 import com.example.data.model.DestinyGhostShellKind
 import com.example.data.model.EssenceColor
+import com.example.data.model.PerkContainerType
+import com.example.ui.components.PerkGlyphIcon
 import com.example.data.model.EssenceResonanceBonuses
 import com.example.data.model.HeroOutfitSpec
 import com.example.data.model.MultiverseArsenalCatalog
@@ -788,9 +790,15 @@ fun ShardsPerksAndCoresTab(
       ) {
         Row(
           modifier = Modifier.padding(12.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          PerkGlyphIcon(
+            perkId = perk.id,
+            isBottle = perk.container == PerkContainerType.BOTTLE,
+            accentColor = accent,
+            modifier = Modifier.size(38.dp),
+          )
           Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
               text = "${perk.container.label.uppercase()} • RANK $rank/${perk.maxRank}",
@@ -829,9 +837,15 @@ fun ShardsPerksAndCoresTab(
           Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
+              PerkGlyphIcon(
+                perkId = cPerk.id,
+                isBottle = false,
+                accentColor = accent,
+                modifier = Modifier.size(34.dp),
+              )
               Column(modifier = Modifier.weight(1f)) {
                 Text(cPerk.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = accent)
                 Text(cPerk.description.ifBlank { "Forged Perk • Tier ${cPerk.tier}/${cPerk.maxTier} • ${cPerk.starLevel}★" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -170,6 +170,12 @@ data class EssenceResonanceBonuses(
       crystalsLuckPct: Int = 0,
       magicBonusDmgMult: Float = 1.0f,
       baseShieldBonus: Int = 0,
+      stuffedDamageBonus: Float = 0f,
+      stuffedShieldBonus: Int = 0,
+      stuffedMoveBonus: Float = 0f,
+      stuffedRegenBonus: Float = 0f,
+      stuffedLuckBonus: Float = 0f,
+      stuffedHasteBonus: Float = 0f,
     ): EssenceResonanceBonuses {
       // Spent Blue Essence preserves and amplifies resonance so upgrading never weakens stats!
       val effectiveBlue = blueEssence.coerceAtLeast(0L) + (blueEssenceSpent.coerceAtLeast(0L) / 2L)
@@ -203,7 +209,7 @@ data class EssenceResonanceBonuses(
       val crystalDmgFrac = crystalsDamagePct.coerceAtLeast(0) / 100f
       val crystalShdFrac = crystalsShieldPct.coerceAtLeast(0) / 100f
       val crystalLuckFrac = crystalsLuckPct.coerceAtLeast(0) / 100f
-      val baseShdFrac = baseShieldBonus.coerceAtLeast(0) / 150f
+      val baseShdFrac = (baseShieldBonus.coerceAtLeast(0) + stuffedShieldBonus.coerceAtLeast(0)) / 150f
 
       val arsenalDmg = (weaponTierSum * 0.03f) + (weaponStarSum * 0.035f) + (customWeaponCount * 0.08f) + (wonderTierSum * 0.025f)
       val gearShd = (gearTierSum * 0.045f) + (gearLevelSum * 0.008f) + (equipmentTierSum * 0.035f) +
@@ -213,16 +219,16 @@ data class EssenceResonanceBonuses(
       val clanAndNgBonus = (clanLevel * 0.03f) + (ngPlusTier * 0.12f) + (shardTierAbove * 0.05f)
 
       val finalDmg = (base.damageMult + mapDmg + modDmg + arsenalDmg + (perkRankSum * 0.024f * globalPerkSynergy) +
-        (perkStarSum * 0.04f) + (blastCoreLevelSum * 0.03f) + (customBuffTierSum * 0.03f) + clanAndNgBonus + crystalDmgFrac) *
+        (perkStarSum * 0.04f) + (blastCoreLevelSum * 0.03f) + (customBuffTierSum * 0.03f) + clanAndNgBonus + crystalDmgFrac + stuffedDamageBonus) *
         serverDamageMult * magicBonusDmgMult.coerceAtLeast(1f)
       val finalShd = (base.shieldMult + mapShd + modShd + gearShd + (perkRankSum * 0.028f * globalPerkSynergy) +
         (perkStarSum * 0.04f) + (blastCoreLevelSum * 0.03f) + clanAndNgBonus + crystalShdFrac + baseShdFrac) * serverShieldMult
       val finalRate = (base.fireRateMult + mapRate + modRate + skillRate + (customWeaponCount * 0.05f) +
         (customBuffTierSum * 0.025f) + (shardTierAbove * 0.03f) + (crystalDmgFrac * 0.35f)) * serverFireRateMult
       val finalMove = base.moveSpeedMult + (effectiveMaps * 0.015f) + (armoryModTotalTiers * 0.006f) +
-        (perkRankSum * 0.014f * globalPerkSynergy) + (protectionRankSum * 0.008f) + (companionTierAbove * 0.015f) + (crystalLuckFrac * 0.25f)
+        (perkRankSum * 0.014f * globalPerkSynergy) + (protectionRankSum * 0.008f) + (companionTierAbove * 0.015f) + (crystalLuckFrac * 0.25f) + stuffedMoveBonus
 
-      // Uncapped cumulative Cooldown Haste across all upgrades, skills, perks, gear, maps, crystals, and essences
+      // Uncapped cumulative Cooldown Haste across all upgrades, skills, perks, gear, maps, crystals, plushies, and essences
       val totalHaste = base.cooldownHasteBonus +
         (effectiveMaps * 0.018f) +
         (skillTierSum * 0.022f) +
@@ -236,11 +242,12 @@ data class EssenceResonanceBonuses(
         (blastCoreLevelSum * 0.022f) +
         (shardTierAbove * 0.03f) +
         (companionTierAbove * 0.025f) +
-        (crystalLuckFrac * 0.45f)
+        (crystalLuckFrac * 0.45f) +
+        stuffedHasteBonus
       val extraCdr = (1f - (1f / (1f + totalHaste))).coerceIn(0f, 0.99f)
       val finalRegen = base.regenBonusPerSec + (effectiveMaps * 0.45f) + (gearTierSum * 0.35f) +
-        (perkRankSum * 0.55f * globalPerkSynergy) + (protectionRankSum * 0.4f) + (customBuffTierSum * 0.4f) + (crystalShdFrac * 3.5f)
-      val finalLuck = base.lootLuckBonus + (effectiveMaps * 0.04f) + (armoryModCount * 0.03f) + (shardTierAbove * 0.05f) + crystalLuckFrac
+        (perkRankSum * 0.55f * globalPerkSynergy) + (protectionRankSum * 0.4f) + (customBuffTierSum * 0.4f) + (crystalShdFrac * 3.5f) + stuffedRegenBonus
+      val finalLuck = base.lootLuckBonus + (effectiveMaps * 0.04f) + (armoryModCount * 0.03f) + (shardTierAbove * 0.05f) + crystalLuckFrac + stuffedLuckBonus
 
       val dmgPct = ((finalDmg - 1f) * 100f).toInt()
       val shdPct = ((finalShd - 1f) * 100f).toInt()

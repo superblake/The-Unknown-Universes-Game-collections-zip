@@ -505,6 +505,8 @@ fun UnknownOsShell(
   var showHubForgeEquipment by remember { mutableStateOf(false) }
   var showMultiverseHubDialog by remember { mutableStateOf(false) }
   var multiverseHubInitialTab by remember { mutableIntStateOf(0) }
+  var showCatsVoiceDialog by remember { mutableStateOf(false) }
+  var catsVoiceInitialTab by remember { mutableIntStateOf(0) }
   var cachedArenaSimKey by remember { mutableStateOf<String?>(null) }
   var cachedArenaSim by remember { mutableStateOf<com.example.ui.screens.ArenaSimState?>(null) }
 
@@ -760,6 +762,10 @@ fun UnknownOsShell(
                   onOpenSocialHub = { tabIdx ->
                     socialDialogInitialTab = tabIdx
                     showSocialDialog = true
+                  },
+                  onOpenCatsAndVoice = { tabIdx ->
+                    catsVoiceInitialTab = tabIdx
+                    showCatsVoiceDialog = true
                   },
                   onEquipOutfit = viewModel::equipOutfit,
                   onSelectArea = viewModel::selectCustomArea,
@@ -1105,6 +1111,8 @@ fun UnknownOsShell(
         onMaxAllTiers = viewModel::maxAllTiers,
         onMaxAllStars = viewModel::maxAllStars,
         onGrantDiamondBonus = viewModel::grantDiamondBonus,
+        onUpgradeGameLevel = viewModel::upgradeGameLevel,
+        onUpgradeCollectionLevel = viewModel::upgradeCollectionLevel,
         onDeployArea = { areaId ->
           showMultiverseHubDialog = false
           viewModel.deployToAreaAndPlay(areaId)
@@ -1173,6 +1181,23 @@ fun UnknownOsShell(
           viewModel.addOrUpdateCustomEquipment(spec)
           showHubForgeEquipment = false
         },
+      )
+    }
+
+    if (showCatsVoiceDialog) {
+      com.example.ui.screens.CatsPlushiesAndVoiceDialog(
+        progression = progression,
+        initialTabIndex = catsVoiceInitialTab,
+        onToggleHealingCat = viewModel::toggleHealingCatCompanion,
+        onUpgradeHealingCat = viewModel::upgradeHealingCatCompanion,
+        onToggleDogCompanion = viewModel::toggleDogCompanion,
+        onUpgradeDogCompanion = viewModel::upgradeDogCompanion,
+        onUpgradeStuffedAnimal = viewModel::upgradeStuffedAnimal,
+        onSetVoiceBinding = viewModel::setVoiceActingBinding,
+        onUpdateVoiceBinding = viewModel::updateVoiceActingBinding,
+        onClearVoiceBinding = viewModel::clearVoiceActingBinding,
+        onStatusMessage = viewModel::showBanner,
+        onDismiss = { showCatsVoiceDialog = false },
       )
     }
   }

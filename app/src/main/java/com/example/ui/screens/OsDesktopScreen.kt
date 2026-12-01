@@ -136,6 +136,7 @@ fun OsDesktopScreen(
   onOpenVehiclesArmory: () -> Unit = {},
   onOpenMatchBrowser: (Int) -> Unit = {},
   onOpenSocialHub: (Int) -> Unit = {},
+  onOpenCatsAndVoice: (Int) -> Unit = {},
   onEquipOutfit: (String) -> Unit = {},
   onSelectArea: (String) -> Unit = {},
   onHuntHeroFrontier: () -> Unit = {},
@@ -431,6 +432,14 @@ fun OsDesktopScreen(
               subtitle = "Mod Bridge",
               accent = Color(0xFF00E676),
               onClick = onOpenExport,
+            )
+            OsDockChip(
+              modifier = Modifier.widthIn(min = 82.dp).testTag("os_dock_cats_voice"),
+              icon = AppIcons.Chat,
+              label = "CATS & VOICE",
+              subtitle = "3 Cats • Plush • Mic",
+              accent = Color(0xFFFF80AB),
+              onClick = { onOpenCatsAndVoice(0) },
             )
           }
         }
@@ -1118,51 +1127,54 @@ fun OsDesktopScreen(
     }
 
     item {
-      if (collectionColumns <= 1) {
-        val compactCardWidth = (viewportWidthDp * 0.74f).coerceIn(228.dp, 310.dp)
-        LazyRow(
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
-          modifier = Modifier.testTag("os_worlds_row"),
-        ) {
-          items(UniverseCatalog.worlds, key = { it.id }) { world ->
-            UniverseCollectionCard(
-              world = world,
-              selected = world.id == profile.activeUniverseId,
-              cardAspectRatio = activeResMode.cardAspectRatio,
-              modifier = Modifier.width(compactCardWidth),
-              onClick = { onSelectUniverse(world.id) },
-              onLongClick = {
-                onSelectUniverse(world.id)
-                onStatusMessage("Held & Mounted World: ${world.title}")
-              },
-            )
-          }
-        }
-      } else {
-        Column(
-          modifier = Modifier.fillMaxWidth().testTag("os_worlds_row"),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          UniverseCatalog.worlds.chunked(collectionColumns).forEach { rowWorlds ->
-            Row(
+      val destWorlds = UniverseCatalog.worlds.filter { it.id in listOf("destiny_guardians", "chrono_vault", "aegis_starblade") }
+      val codWorlds = UniverseCatalog.worlds.filter { it.id in listOf("sector_zero", "mw_dark_aether", "cod_ghosts_sector") }
+      val heroWorlds = UniverseCatalog.worlds.filter { it.id in listOf("gotham_arkham", "marvel_avengers_tower", "spiderman_multiverse") }
+      val openWorlds = UniverseCatalog.worlds.filter { it.id in listOf("blacklight_conduit", "just_cause_medici", "gta4_liberty_city", "prototype_alex_city") }
+      val horrorWorlds = UniverseCatalog.worlds.filter { it.id !in (destWorlds + codWorlds + heroWorlds + openWorlds).map { w -> w.id } }
+
+      val collectionGroups = listOf(
+        "🌟 Destiny & Sci-Fi Remake Collection" to destWorlds,
+        "🧟 CoD Zombies & Tactical Survival Collection" to codWorlds,
+        "🦇 Batman Arkham & Hero Action Collection" to heroWorlds,
+        "🏙️ Open World Sandbox & Action Collection" to openWorlds,
+        "⚔️ Mythic Dungeons & Horror Collection" to horrorWorlds,
+      )
+
+      Column(
+        modifier = Modifier.fillMaxWidth().testTag("os_collection_multiple_lists"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        collectionGroups.forEach { (groupTitle, groupWorlds) ->
+          if (groupWorlds.isNotEmpty()) {
+            Column(
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-              rowWorlds.forEach { world ->
-                UniverseCollectionCard(
-                  world = world,
-                  selected = world.id == profile.activeUniverseId,
-                  cardAspectRatio = activeResMode.cardAspectRatio,
-                  modifier = Modifier.weight(1f),
-                  onClick = { onSelectUniverse(world.id) },
-                  onLongClick = {
-                    onSelectUniverse(world.id)
-                    onStatusMessage("Held & Mounted World: ${world.title}")
-                  },
-                )
-              }
-              repeat(collectionColumns - rowWorlds.size) {
-                Spacer(modifier = Modifier.weight(1f))
+              Text(
+                text = groupTitle,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFFD54F),
+              )
+              val compactCardWidth = (viewportWidthDp * 0.74f).coerceIn(228.dp, 310.dp)
+              LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.testTag("os_worlds_row_${groupTitle.take(6)}"),
+              ) {
+                items(groupWorlds, key = { it.id }) { world ->
+                  UniverseCollectionCard(
+                    world = world,
+                    selected = world.id == profile.activeUniverseId,
+                    cardAspectRatio = activeResMode.cardAspectRatio,
+                    modifier = Modifier.width(compactCardWidth),
+                    onClick = { onSelectUniverse(world.id) },
+                    onLongClick = {
+                      onSelectUniverse(world.id)
+                      onStatusMessage("Held & Mounted World: ${world.title}")
+                    },
+                  )
+                }
               }
             }
           }

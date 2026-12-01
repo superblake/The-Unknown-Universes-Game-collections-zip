@@ -45,6 +45,8 @@ import com.example.data.model.RigAsset
 import com.example.data.model.SocialCatalog
 import com.example.data.model.UpgradeCosts
 import com.example.data.model.StarRankMeta
+import com.example.data.model.WeaponCustomization
+import com.example.data.model.WonderWeaponCustomization
 import com.example.data.model.MultiverseSystemsCatalog
 import com.example.data.model.UniverseCatalog
 import com.example.data.model.UserCustomGameMapSpec
@@ -53,7 +55,10 @@ import com.example.data.model.UserCustomPerkSpec
 import com.example.data.model.UserCustomGearSpec
 import com.example.data.model.UserCustomEquipmentSpec
 import com.example.data.model.GearSlotCustomization
-import com.example.data.model.WeaponCustomization
+import com.example.data.model.DogCompanionCatalog
+import com.example.data.model.HealingCatCatalog
+import com.example.data.model.StuffedAnimalCatalog
+import com.example.data.model.VoiceBindingSpec
 import com.example.data.remote.extractFirestoreRootError
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -1781,6 +1786,24 @@ class UniverseViewModel(
     )
   }
 
+  fun upgradeGameLevel(gameId: String, currency: String = "gold") {
+    val store = progressionStore ?: return
+    val res = store.upgradeGameLevel(gameId, currency)
+    _statusBanner.value = res.fold(
+      onSuccess = { "Game $gameId upgraded to Lv.$it!" },
+      onFailure = { it.message ?: "Game upgrade failed" },
+    )
+  }
+
+  fun upgradeCollectionLevel(collectionId: String, currency: String = "gold") {
+    val store = progressionStore ?: return
+    val res = store.upgradeCollectionLevel(collectionId, currency)
+    _statusBanner.value = res.fold(
+      onSuccess = { "Collection $collectionId upgraded to Lv.$it!" },
+      onFailure = { it.message ?: "Collection upgrade failed" },
+    )
+  }
+
   fun socketCrystal(crystalId: String, slot: String?) {
     val store = progressionStore ?: return
     val updated = store.socketCrystal(crystalId, slot)
@@ -1831,6 +1854,80 @@ class UniverseViewModel(
     val store = progressionStore ?: return
     val res = store.upgradeTargetWithCurrency(targetType, targetId, currency)
     _statusBanner.value = res.getOrElse { it.message ?: "Alternate currency upgrade failed" }
+  }
+
+  fun toggleHealingCatCompanion(catId: String) {
+    val store = progressionStore ?: return
+    val enabled = store.toggleHealingCatCompanion(catId)
+    val catName = HealingCatCatalog.byId(catId)?.name ?: catId
+    _statusBanner.value = if (enabled) {
+      "$catName deployed as Active Healing Cat Companion!"
+    } else {
+      "$catName resting at Citadel Sanctuary."
+    }
+  }
+
+  fun upgradeHealingCatCompanion(catId: String, currency: String = "gold") {
+    val store = progressionStore ?: return
+    val res = store.upgradeHealingCatCompanion(catId, currency)
+    val catName = HealingCatCatalog.byId(catId)?.name ?: catId
+    _statusBanner.value = res.fold(
+      onSuccess = { "$catName Healing Pulse upgraded to Lv.$it!" },
+      onFailure = { it.message ?: "Could not upgrade $catName" },
+    )
+  }
+
+  fun toggleDogCompanion(dogId: String) {
+    val store = progressionStore ?: return
+    val enabled = store.toggleDogCompanion(dogId)
+    val dogName = DogCompanionCatalog.byId(dogId)?.name ?: dogId
+    _statusBanner.value = if (enabled) {
+      "$dogName deployed as Active Guardian Dog Companion!"
+    } else {
+      "$dogName resting at Citadel Kennel."
+    }
+  }
+
+  fun upgradeDogCompanion(dogId: String, currency: String = "gold") {
+    val store = progressionStore ?: return
+    val res = store.upgradeDogCompanion(dogId, currency)
+    val dogName = DogCompanionCatalog.byId(dogId)?.name ?: dogId
+    _statusBanner.value = res.fold(
+      onSuccess = { "$dogName Guardian Combat & Bark upgraded to Lv.$it!" },
+      onFailure = { it.message ?: "Could not upgrade $dogName" },
+    )
+  }
+
+  fun collectStuffedAnimal(plushId: String, amount: Int = 1) {
+    val store = progressionStore ?: return
+    val nextCount = store.collectStuffedAnimal(plushId, amount)
+    val plushName = StuffedAnimalCatalog.byId(plushId)?.name ?: plushId
+    _statusBanner.value = "Collected $plushName (Rank $nextCount)!"
+  }
+
+  fun upgradeStuffedAnimal(plushId: String, currency: String = "gold") {
+    val store = progressionStore ?: return
+    val res = store.upgradeStuffedAnimal(plushId, currency)
+    val plushName = StuffedAnimalCatalog.byId(plushId)?.name ?: plushId
+    _statusBanner.value = res.fold(
+      onSuccess = { "$plushName stitched to Rank $it (passive bonuses increased)!" },
+      onFailure = { it.message ?: "Could not upgrade $plushName" },
+    )
+  }
+
+  fun setVoiceActingBinding(binding: VoiceBindingSpec) {
+    val store = progressionStore ?: return
+    store.setVoiceActingBinding(binding)
+    _statusBanner.value = "Custom voice clip '${binding.fileName}' bound & ready!"
+  }
+
+  fun updateVoiceActingBinding(slotId: String, volume: Float, pitch: Float, enabled: Boolean) {
+    progressionStore?.updateVoiceActingBinding(slotId, volume, pitch, enabled)
+  }
+
+  fun clearVoiceActingBinding(slotId: String) {
+    progressionStore?.clearVoiceActingBinding(slotId)
+    _statusBanner.value = "Cleared custom voice clip."
   }
 
   fun submitMatchResult(

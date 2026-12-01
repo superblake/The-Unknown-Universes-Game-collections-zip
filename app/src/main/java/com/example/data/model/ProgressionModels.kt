@@ -1402,6 +1402,7 @@ data class MatchProgressionReport(
   val baseDefenseWon: Boolean = false,
   val diamondsSpent: Long = 0L,
   val tuuCashSpent: Long = 0L,
+  val stuffedAnimalsFound: Map<String, Int> = emptyMap(),
 )
 
 @Immutable
@@ -1510,9 +1511,25 @@ data class OperatorProgressionState(
   val playerBaseState: PlayerBaseState = PlayerBaseState(),
   val crystals: List<CrystalItem> = defaultCrystals(),
   val robotGhost: DestinyRobotGhostState = DestinyRobotGhostState(),
+  val gameLevels: Map<String, Int> = emptyMap(),
+  val collectionMasteryLevels: Map<String, Int> = emptyMap(),
+  val activeHealingCatIds: Set<String> = HealingCatCatalog.cats.map { it.id }.toSet(),
+  val catCompanionLevels: Map<String, Int> = HealingCatCatalog.cats.associate { it.id to 1 },
+  val activeDogCompanionIds: Set<String> = DogCompanionCatalog.dogs.map { it.id }.toSet(),
+  val dogCompanionLevels: Map<String, Int> = DogCompanionCatalog.dogs.associate { it.id to 1 },
+  val stuffedAnimalsCollected: Map<String, Int> = mapOf("plush_tom" to 1),
+  val voiceActingBindings: Map<String, VoiceBindingSpec> = emptyMap(),
 ) {
   val playerLevel: Int
     get() = ProgressionCatalog.levelForXp(playerXp)
+
+  fun gameLevel(gameId: String): Int = (gameLevels[gameId] ?: 1).coerceIn(1, 100)
+  fun collectionLevel(collectionId: String): Int = (collectionMasteryLevels[collectionId] ?: 1).coerceIn(1, 100)
+  fun catCompanionLevel(catId: String): Int = (catCompanionLevels[catId] ?: 1).coerceIn(1, 50)
+  fun dogCompanionLevel(dogId: String): Int = (dogCompanionLevels[dogId] ?: 1).coerceIn(1, 50)
+  fun stuffedTotals(): StuffedAnimalTotals = StuffedAnimalCatalog.computeTotals(stuffedAnimalsCollected)
+  fun healingCompanionPowerMult(): Float =
+    (1.0f + (stuffedTotals().bonusHealPct / 100f) + ((companionBuffTier - 1) * 0.06f)).coerceAtLeast(1.0f)
 
   fun canHealWithThoughtAndSpirit(): Boolean {
     val outfit = activeOutfitSpec()
@@ -1695,13 +1712,13 @@ data class OperatorProgressionState(
   fun blastCoreLevel(color: BlastCoreColor): Int = (blastCoreLevels[color.id] ?: 1).coerceIn(1, ProgressionCatalog.MAX_CORE_LEVEL)
 
   fun crystalTotalDamagePct(): Int =
-    crystals.filter { !it.socketedSlot.isNullOrBlank() }.sumOf { it.scaledDamageBoostPct() }
+    crystals.sumOf { it.scaledDamageBoostPct() + if (!it.socketedSlot.isNullOrBlank()) (it.scaledDamageBoostPct() / 2) else 0 }
 
   fun crystalTotalShieldPct(): Int =
-    crystals.filter { !it.socketedSlot.isNullOrBlank() }.sumOf { it.scaledShieldBoostPct() }
+    crystals.sumOf { it.scaledShieldBoostPct() + if (!it.socketedSlot.isNullOrBlank()) (it.scaledShieldBoostPct() / 2) else 0 }
 
   fun crystalTotalLuckPct(): Int =
-    crystals.filter { !it.socketedSlot.isNullOrBlank() }.sumOf { it.scaledLuckBoostPct() }
+    crystals.sumOf { it.scaledLuckBoostPct() + if (!it.socketedSlot.isNullOrBlank()) (it.scaledLuckBoostPct() / 2) else 0 }
 
   fun essenceResonance(blueEssence: Long): EssenceResonanceBonuses =
     comprehensiveBonuses(blueEssence = blueEssence)
@@ -1725,6 +1742,7 @@ data class OperatorProgressionState(
     val magicDmgMult = if (magicState.unlocked) {
       1.0f + ((magicState.magicTier - 1) * 0.04f) + (if (magicState.overchargeDifficultyEnabled) (magicState.difficultyScalingFactor - 1f).coerceAtLeast(0f) * 0.65f else 0f)
     } else 1.0f
+    val plushTotals = stuffedTotals()
     return EssenceResonanceBonuses.computeComprehensive(
       blueEssence = blueEssence,
       blueEssenceSpent = totalBlueEssenceSpent,
@@ -1765,6 +1783,12 @@ data class OperatorProgressionState(
       crystalsLuckPct = crystalTotalLuckPct(),
       magicBonusDmgMult = magicDmgMult,
       baseShieldBonus = playerBaseState.shieldGeneratorTier * 12,
+      stuffedDamageBonus = plushTotals.bonusDamageMult,
+      stuffedShieldBonus = plushTotals.bonusMaxShield,
+      stuffedMoveBonus = plushTotals.bonusMoveMult,
+      stuffedRegenBonus = plushTotals.bonusRegenPerSec,
+      stuffedLuckBonus = plushTotals.bonusLuckPct / 100f,
+      stuffedHasteBonus = plushTotals.bonusHastePct / 100f,
     )
   }
 
@@ -2273,6 +2297,8 @@ object ProgressionCatalog {
     "prototype_biomass_sack" to "Prototype Biomass Storage Reserve (+Max Shield Capacity)",
     "superman_crystal_cell" to "Fortress of Solitude Sunstone Battery (+Rapid Cadence)",
     "abyss_soul_well" to "Abyss of Dungeons Soul Well (+Shield Restoration on Kill)",
+    "sideways_sten_mag" to "Sten / Grease Gun Sideways Horizontal Mag (+90° Mount & Side Spread)",
+    "sideways_sci_fi_mag" to "Sci-Fi Side-Loader Kinetic Magazine (+Orthogonal Side Discharge)",
   )
 
   val stocks: List<Pair<String, String>> = listOf(
