@@ -269,7 +269,7 @@ fun DrawScope.drawRigCharacter(
     val isDelsin = outfitId.startsWith("delsin")
     val isDeadSpaceRig = outfitId.startsWith("ds_")
     val isGammaHulk = outfitId == "marvel_hulk_v1"
-    val isDoomsday = outfitId.startsWith("doomsday")
+    val isDoomsday = outfitId.startsWith("doomsday") || outfitId.startsWith("avengers_doomsday")
     val isSammyMusick = outfitId.startsWith("sammy")
     val isNanaRoss = outfitId.startsWith("nana")
     val isRealLifeMe = outfitId.startsWith("mrcrossover") ||

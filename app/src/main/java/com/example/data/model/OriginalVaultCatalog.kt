@@ -122,6 +122,15 @@ object OriginalVaultCatalog {
       accentHex = 0xFF00E676,
       description = "Every universe, hero, villain, rig, Spider-Man, Batman, and power brought together inside one continuous multiverse OS.",
     ),
+    ContinuationSeries(
+      id = "tuu_avengers_doomsday",
+      title = "Avengers Doomsday (Prequel Prelude)",
+      sectorTag = "LATVERIAN DOOM • MULTIVERSE PREQUEL CHAPTERS",
+      linkedWorldId = "hellbreaker_citadel",
+      linkedModeId = "onslaught",
+      accentHex = 0xFFFF5252,
+      description = "Official prequel prelude chapters to The Unknown Universes game collections featuring Doctor Doom, Latverian Arcane Armors, Battleworld citadels, and Avengers Doomsday multiverse origin battles.",
+    ),
   )
 
   /**

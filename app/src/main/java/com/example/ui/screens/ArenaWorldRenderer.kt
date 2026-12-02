@@ -423,7 +423,7 @@ class ArenaBackdropCache {
     val safeW = if (w.isFinite()) w.coerceAtLeast(1f) else 1f
     val safeH = if (h.isFinite()) h.coerceAtLeast(1f) else 1f
     val horizonY = activeHorizonRatio()
-    val key = "$worldId|$areaId|$skyThemeId|${areaAgeEra.name}|$floorAccentHex|${activeArenaRenderMode.id}|${safeW.toInt()}x${safeH.toInt()}"
+    val key = "$worldId|$areaId|$skyThemeId|${areaAgeEra.name}|$floorAccentHex|${activeArenaRenderMode.id}|${activeCameraPerspective.id}|${activeCameraPreset.id}|${safeW.toInt()}x${safeH.toInt()}"
     if (maxCacheEntries > 0) {
       lruCache[key]?.let { return it }
     }
