@@ -11,19 +11,68 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import com.example.data.local.CameraPerspective
+import com.example.data.local.MultiCameraPreset
 import com.example.data.local.RamGraphicsMode
 import com.example.data.model.AreaAgeEra
 import com.example.data.model.StuffedAnimalCatalog
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ceil
 import kotlin.math.sin
 
-private const val HORIZON_RATIO = 0.14f
-private const val PERSP_TILT = 0.24f
-private const val BASE_WORLD_VIEW_ZOOM = 0.92f
-private const val PERSP_Y_FORESHORTEN = 0.78f
+@Volatile
+var activeArenaRenderMode: com.example.data.local.ArenaRenderMode =
+  com.example.data.local.ArenaRenderMode.PERSPECTIVE_3D
+
+@Volatile
+var activeCameraPerspective: CameraPerspective = CameraPerspective.THIRD_PERSON
+
+@Volatile
+var activeCameraPreset: MultiCameraPreset = MultiCameraPreset.PRIMARY
+
+@Volatile
+var activeCameraYawRad: Float = -PI.toFloat() * 0.5f
+
+@Volatile
+var activeCameraPitchBias: Float = 0f
+
+@Volatile
+var activeCameraZoomMult: Float = 1.0f
+
+private fun activeHorizonRatio(): Float {
+  val base = when (activeCameraPerspective) {
+    CameraPerspective.FIRST_PERSON -> activeCameraPerspective.horizonRatio
+    CameraPerspective.THIRD_PERSON -> activeCameraPerspective.horizonRatio * 0.65f + activeArenaRenderMode.horizonRatio * 0.35f
+    CameraPerspective.TOP_DOWN -> activeCameraPerspective.horizonRatio * 0.72f + activeArenaRenderMode.horizonRatio * 0.28f
+  }
+  return (base + activeCameraPitchBias * 0.35f).coerceIn(0.05f, 0.45f)
+}
+
+private fun activePerspTilt(): Float {
+  val base = when (activeCameraPerspective) {
+    CameraPerspective.FIRST_PERSON -> activeCameraPerspective.pitchTilt
+    CameraPerspective.THIRD_PERSON -> activeCameraPerspective.pitchTilt * 0.65f + activeArenaRenderMode.pitchTilt * 0.35f
+    CameraPerspective.TOP_DOWN -> activeCameraPerspective.pitchTilt * 0.75f + activeArenaRenderMode.pitchTilt * 0.25f
+  }
+  return (base + activeCameraPitchBias * 0.60f).coerceIn(0.08f, 0.95f)
+}
+
+private fun activePerspYForeshorten(): Float = when (activeCameraPerspective) {
+  CameraPerspective.FIRST_PERSON -> activeCameraPerspective.yForeshorten
+  CameraPerspective.THIRD_PERSON -> activeCameraPerspective.yForeshorten * 0.65f + activeArenaRenderMode.yForeshorten * 0.35f
+  CameraPerspective.TOP_DOWN -> activeCameraPerspective.yForeshorten * 0.75f + activeArenaRenderMode.yForeshorten * 0.25f
+}
+
+private fun activeExtrudeScale(): Float = when (activeCameraPerspective) {
+  CameraPerspective.FIRST_PERSON -> activeCameraPerspective.extrudeScale
+  CameraPerspective.THIRD_PERSON -> activeCameraPerspective.extrudeScale * 0.65f + activeArenaRenderMode.extrudeScale * 0.35f
+  CameraPerspective.TOP_DOWN -> activeCameraPerspective.extrudeScale * 0.75f + activeArenaRenderMode.extrudeScale * 0.25f
+}
+private const val PERSP_Y_FORESHORTEN = 0.66f
 
 private data class EnvironmentPalette(
   val skyZenith: Color,
@@ -187,9 +236,12 @@ var activeArenaZoomScale: Float = 1.0f
 @Volatile
 var activeArenaResolutionScale: Float = 1.0f
 
-fun currentWorldViewZoom(): Float =
-  (BASE_WORLD_VIEW_ZOOM * (if (activeArenaZoomScale.isFinite()) activeArenaZoomScale else 1.0f))
-    .coerceIn(0.75f, 1.45f)
+fun currentWorldViewZoom(): Float {
+  val modeBase = activeArenaRenderMode.cameraFovZoom * 0.45f + activeCameraPerspective.cameraFovZoom * 0.55f
+  val resScale = if (activeArenaZoomScale.isFinite()) activeArenaZoomScale else 1.0f
+  val rigZoom = if (activeCameraZoomMult.isFinite()) activeCameraZoomMult else 1.0f
+  return (modeBase * resScale * rigZoom).coerceIn(0.62f, 1.85f)
+}
 
 fun canvasDensityScale(w: Float, h: Float): Float {
   val shortSide = minOf(w, h).coerceAtLeast(1f)
@@ -199,12 +251,38 @@ fun canvasDensityScale(w: Float, h: Float): Float {
 }
 
 fun worldAxisPx(w: Float, h: Float): Float {
-  val groundH = (h * (1f - HORIZON_RATIO)).coerceAtLeast(1f)
+  val groundH = (h * (1f - activeHorizonRatio())).coerceAtLeast(1f)
   return minOf(w * 1.02f, groundH * 1.24f).coerceAtLeast(1f)
 }
 
+private fun effectiveCameraYawRad(): Float =
+  if (activeCameraPerspective == CameraPerspective.TOP_DOWN) {
+    -PI.toFloat() * 0.5f
+  } else {
+    activeCameraYawRad + activeCameraPreset.yawDeltaDeg * (PI.toFloat() / 180f)
+  }
+
+private fun cameraRelativeCoords(wx: Float, wy: Float, camX: Float, camY: Float): Pair<Float, Float> {
+  val yaw = effectiveCameraYawRad()
+  val focusX = camX + 0.5f
+  val focusY = camY + 0.5f
+  val dx = wx - focusX
+  val dy = wy - focusY
+  val cosY = cos(yaw)
+  val sinY = sin(yaw)
+  val camFwd = dx * cosY + dy * sinY
+  val camRight = -dx * sinY + dy * cosY
+  return Pair(camRight, camFwd)
+}
+
+fun isBehindFirstPersonCamera(wx: Float, wy: Float, camX: Float, camY: Float, margin: Float = -0.22f): Boolean {
+  if (activeCameraPerspective != CameraPerspective.FIRST_PERSON) return false
+  val (_, camFwd) = cameraRelativeCoords(wx, wy, camX, camY)
+  return camFwd < margin
+}
+
 fun perspectiveScaleForRelY(relY: Float): Float =
-  (0.78f + (relY - 0.5f) * PERSP_TILT).coerceIn(0.46f, 1.32f)
+  (0.80f + (relY - 0.5f) * activePerspTilt()).coerceIn(0.36f, 1.48f)
 
 fun perspectiveScaleForRelY(relY: Float, w: Float, h: Float): Float =
   perspectiveScaleForRelY(relY) * canvasDensityScale(w, h)
@@ -218,15 +296,51 @@ fun worldToPerspectiveScreen(
   h: Float,
 ): Offset {
   val zoom = currentWorldViewZoom()
-  val relX = wx - camX
-  val relY = wy - camY
-  val depthScale = perspectiveScaleForRelY(relY)
-  val horizonPx = h * HORIZON_RATIO
+  val horizonPx = h * activeHorizonRatio()
   val groundH = (h - horizonPx).coerceAtLeast(1f)
   val axis = worldAxisPx(w, h)
+  if (activeCameraPerspective == CameraPerspective.FIRST_PERSON) {
+    val (camRight, camFwd) = cameraRelativeCoords(wx, wy, camX, camY)
+    val safeDist = (camFwd + 0.22f).coerceAtLeast(0.06f)
+    val sx = w * 0.5f + (camRight / safeDist) * axis * 0.42f * zoom
+    val sy = horizonPx + (groundH * 0.14f * zoom) / safeDist
+    return Offset(sx, sy)
+  }
+  val (camRight, camFwd) = cameraRelativeCoords(wx, wy, camX, camY)
+  val shoulder = if (activeCameraPerspective == CameraPerspective.THIRD_PERSON) activeCameraPreset.shoulderOffset else 0f
+  val relX = 0.5f + camRight - shoulder
+  val relY = 0.5f - camFwd
+  val depthScale = perspectiveScaleForRelY(relY)
   val sx = w * 0.5f + (relX - 0.5f) * axis * depthScale * zoom
-  val sy = horizonPx + groundH * 0.5f + (relY - 0.5f) * (axis * PERSP_Y_FORESHORTEN) * depthScale * zoom
+  val sy = horizonPx + groundH * 0.5f + (relY - 0.5f) * (axis * activePerspYForeshorten()) * depthScale * zoom
   return Offset(sx, sy)
+}
+
+fun world3dToScreen(
+  wx: Float,
+  wy: Float,
+  wz: Float,
+  camX: Float,
+  camY: Float,
+  w: Float,
+  h: Float,
+): Offset {
+  val base = worldToPerspectiveScreen(wx, wy, camX, camY, w, h)
+  if (wz == 0f) return base
+  val axis = worldAxisPx(w, h)
+  val zoom = currentWorldViewZoom()
+  val ext = activeExtrudeScale()
+  val (camRight, camFwd) = cameraRelativeCoords(wx, wy, camX, camY)
+  val depthScale = if (activeCameraPerspective == CameraPerspective.FIRST_PERSON) {
+    val safeDist = (camFwd + 0.22f).coerceAtLeast(0.08f)
+    (0.55f / safeDist).coerceIn(0.24f, 2.25f)
+  } else {
+    val relY = 0.5f - camFwd
+    perspectiveScaleForRelY(relY)
+  }
+  val liftPx = wz * axis * 0.34f * depthScale * zoom * ext
+  val convergeX = (w * 0.5f - base.x) * (wz * 0.055f * ext).coerceIn(-0.22f, 0.22f)
+  return Offset(base.x + convergeX, base.y - liftPx)
 }
 
 fun screenToWorldCoords(
@@ -238,18 +352,39 @@ fun screenToWorldCoords(
   h: Float,
 ): Pair<Float, Float> {
   val zoom = currentWorldViewZoom()
-  val horizonPx = h * HORIZON_RATIO
+  val horizonPx = h * activeHorizonRatio()
   val groundH = (h - horizonPx).coerceAtLeast(1f)
   val axis = worldAxisPx(w, h)
-  val normY = (py - (horizonPx + groundH * 0.5f)) / (axis * PERSP_Y_FORESHORTEN).coerceAtLeast(1f)
+  val yaw = effectiveCameraYawRad()
+  val cosY = cos(yaw)
+  val sinY = sin(yaw)
+  val focusX = camX + 0.5f
+  val focusY = camY + 0.5f
+
+  if (activeCameraPerspective == CameraPerspective.FIRST_PERSON) {
+    val denomY = (py - horizonPx).coerceAtLeast(groundH * 0.04f)
+    val safeDist = ((groundH * 0.14f * zoom) / denomY).coerceIn(0.10f, 12.0f)
+    val camFwd = safeDist - 0.22f
+    val camRight = ((px - w * 0.5f) / (axis * 0.42f * zoom).coerceAtLeast(1f)) * safeDist
+    val wx = focusX + camFwd * cosY - camRight * sinY
+    val wy = focusY + camFwd * sinY + camRight * cosY
+    return Pair(wx, wy)
+  }
+
+  val normY = (py - (horizonPx + groundH * 0.5f)) / (axis * activePerspYForeshorten()).coerceAtLeast(1f)
   var relY = 0.5f + normY / zoom
-  for (it in 0..2) {
+  for (it in 0..3) {
     val ds = perspectiveScaleForRelY(relY)
     relY = 0.5f + normY / (ds * zoom).coerceAtLeast(0.20f)
   }
-  val ds = perspectiveScaleForRelY(relY).coerceAtLeast(0.25f)
+  val ds = perspectiveScaleForRelY(relY).coerceAtLeast(0.22f)
   val relX = 0.5f + (px - w * 0.5f) / (axis * ds * zoom).coerceAtLeast(1f)
-  return Pair(camX + relX, camY + relY)
+  val shoulder = if (activeCameraPerspective == CameraPerspective.THIRD_PERSON) activeCameraPreset.shoulderOffset else 0f
+  val camRight = relX - 0.5f + shoulder
+  val camFwd = 0.5f - relY
+  val wx = focusX + camFwd * cosY - camRight * sinY
+  val wy = focusY + camFwd * sinY + camRight * cosY
+  return Pair(wx, wy)
 }
 
 class ArenaBackdropCache {
@@ -287,7 +422,8 @@ class ArenaBackdropCache {
   ): CachedEntry {
     val safeW = if (w.isFinite()) w.coerceAtLeast(1f) else 1f
     val safeH = if (h.isFinite()) h.coerceAtLeast(1f) else 1f
-    val key = "$worldId|$areaId|$skyThemeId|${areaAgeEra.name}|$floorAccentHex|${safeW.toInt()}x${safeH.toInt()}"
+    val horizonY = activeHorizonRatio()
+    val key = "$worldId|$areaId|$skyThemeId|${areaAgeEra.name}|$floorAccentHex|${activeArenaRenderMode.id}|${safeW.toInt()}x${safeH.toInt()}"
     if (maxCacheEntries > 0) {
       lruCache[key]?.let { return it }
     }
@@ -302,13 +438,13 @@ class ArenaBackdropCache {
     )
     val bgBrush = Brush.verticalGradient(
       colors = listOf(env.skyHorizon.copy(alpha = 0.95f), env.groundTileAlt, env.groundBase),
-      startY = (safeH * HORIZON_RATIO).coerceAtLeast(10f),
+      startY = (safeH * horizonY).coerceAtLeast(10f),
       endY = safeH,
     )
     val skyBrush = Brush.verticalGradient(
       colors = listOf(env.skyZenith, env.skyHorizon),
       startY = 0f,
-      endY = (safeH * HORIZON_RATIO).coerceAtLeast(10f),
+      endY = (safeH * horizonY).coerceAtLeast(10f),
     )
     val entry = CachedEntry(bgBrush, skyBrush)
     if (maxCacheEntries > 0) {
@@ -407,7 +543,8 @@ fun DrawScope.drawWorldArenaBackdrop(
     val raw = (animTimeTicks * rate.toDouble() + offset.toDouble()) % tau
     return (if (raw < 0.0) raw + tau else raw).toFloat()
   }
-  val horizonY = h * HORIZON_RATIO
+  val horizonY = h * activeHorizonRatio()
+  val is3dMode = activeArenaRenderMode != com.example.data.local.ArenaRenderMode.TACTICAL_2_5D
   val pulse = if (reduceMotion || reduceFlashes) 0.35f else (sin(backdropRad(0.06f)) + 1f) * 0.5f
   val effAccent = floorAccentOverride ?: accentColor
   val envPalette = resolveEnvironmentPalette(
@@ -432,47 +569,79 @@ fun DrawScope.drawWorldArenaBackdrop(
       )
     drawRect(brush = bgBrush)
 
-    // 2.5D Atmospheric Horizon & Parallax Skyline Silhouette harmonized with environment palette
+    // 3D Atmospheric Horizon Dome & Extruded Parallax Skyline Silhouettes
     val skyBrush = backdropCache?.skyBrushFor(worldId, skyThemeId, areaAgeEra, w, h, areaId, floorHexLong)
       ?: Brush.verticalGradient(listOf(envPalette.skyZenith, envPalette.skyHorizon), startY = 0f, endY = horizonY)
     drawRect(brush = skyBrush, topLeft = Offset.Zero, size = Size(w, horizonY))
 
     if (!lowGraphics) {
-      val parallaxShift = ((camX * 28f) % w)
+      val yawShift = (effectiveCameraYawRad() + PI.toFloat() * 0.5f) * (w * 0.38f)
+      val parallaxShift = (((camX * 28f) + yawShift) % w)
       val silColor = envPalette.skylineFill
-      val rimColor = lerp(envPalette.skyHorizon, if (outerFrontier) Color(0xFFE040FB) else effAccent, 0.45f).copy(alpha = 0.52f)
+      val sideColor = lerp(envPalette.skylineFill, Color.Black, 0.35f)
+      val rimColor = lerp(envPalette.skyHorizon, if (outerFrontier) Color(0xFFE040FB) else effAccent, 0.45f).copy(alpha = 0.62f)
       val towerCount = when (ramGraphicsMode) {
         RamGraphicsMode.LOW_RAM_BOOST -> 6
         RamGraphicsMode.BALANCED -> 14
         RamGraphicsMode.HIGH_RAM_DETAIL -> 18
         RamGraphicsMode.MAX_RAM_ULTRA -> 22
       }
-      // Subtle horizon atmospheric mist glow
-      val sunX = (w * 0.72f - (camX * 8f)).coerceIn(w * 0.15f, w * 0.85f)
+      // Atmospheric volumetric sun/moon disc & clouds
+      val sunX = (w * 0.72f - (camX * 8f) - yawShift * 0.25f).coerceIn(w * 0.12f, w * 0.88f)
       if (ramGraphicsMode == RamGraphicsMode.HIGH_RAM_DETAIL || ramGraphicsMode == RamGraphicsMode.MAX_RAM_ULTRA) {
         drawCircle(envPalette.skyHorizon.copy(alpha = 0.35f + pulse * 0.08f), radius = horizonY * 0.72f, center = Offset(sunX, horizonY * 0.56f))
       }
-      drawCircle(lerp(envPalette.skyHorizon, effAccent, 0.45f).copy(alpha = 0.28f + pulse * 0.10f), radius = horizonY * 0.42f, center = Offset(sunX, horizonY * 0.52f))
+      drawCircle(lerp(envPalette.skyHorizon, effAccent, 0.45f).copy(alpha = 0.32f + pulse * 0.10f), radius = horizonY * 0.42f, center = Offset(sunX, horizonY * 0.52f))
       for (tIdx in 0 until towerCount) {
         val bx = ((tIdx * (w / 10f) - parallaxShift + w * 2f) % (w * 1.4f)) - w * 0.2f
-        val towerW = (w * 0.06f) + ((tIdx % 3) * w * 0.025f)
-        val towerH = horizonY * (0.28f + ((tIdx * 37) % 55) / 100f)
+        val towerW = (w * 0.058f) + ((tIdx % 3) * w * 0.022f)
+        val towerH = horizonY * (0.30f + ((tIdx * 37) % 58) / 100f)
         drawRect(silColor, topLeft = Offset(bx, horizonY - towerH), size = Size(towerW, towerH))
+        if (is3dMode) {
+          val sideW = (towerW * 0.34f).coerceAtLeast(5f)
+          val skewY = (towerH * 0.12f).coerceAtMost(10f)
+          val sidePath = Path().apply {
+            moveTo(bx + towerW, horizonY - towerH)
+            lineTo(bx + towerW + sideW, horizonY - towerH + skewY)
+            lineTo(bx + towerW + sideW, horizonY)
+            lineTo(bx + towerW, horizonY)
+            close()
+          }
+          drawPath(sidePath, color = sideColor)
+          // Lit 3D skyscraper window bands
+          if (tIdx % 2 == 0) {
+            drawRect(rimColor.copy(alpha = 0.28f), topLeft = Offset(bx + towerW * 0.2f, horizonY - towerH * 0.75f), size = Size(towerW * 0.6f, 2f))
+            drawRect(rimColor.copy(alpha = 0.24f), topLeft = Offset(bx + towerW * 0.2f, horizonY - towerH * 0.45f), size = Size(towerW * 0.6f, 2f))
+          }
+        }
         drawRect(rimColor, topLeft = Offset(bx, horizonY - towerH), size = Size(towerW, 2.5f))
       }
     }
-    drawLine(lerp(envPalette.skyHorizon, effAccent, 0.45f).copy(alpha = 0.75f), Offset(0f, horizonY), Offset(w, horizonY), strokeWidth = 2.5f)
+    drawLine(lerp(envPalette.skyHorizon, effAccent, 0.45f).copy(alpha = 0.80f), Offset(0f, horizonY), Offset(w, horizonY), strokeWidth = 2.8f)
+    if (is3dMode) {
+      drawRect(
+        brush = Brush.verticalGradient(
+          colors = listOf(envPalette.skyHorizon.copy(alpha = 0.32f), Color.Transparent),
+          startY = horizonY,
+          endY = horizonY + h * 0.14f,
+        ),
+        topLeft = Offset(0f, horizonY),
+        size = Size(w, h * 0.14f),
+      )
+    }
   }
 
   // Visible 2.5D Projected Ground Terrain Tiles (covers visible world with tangible paved slabs & texture)
   if (!highContrast) {
     val tileStep = if (lowGraphics || ramGraphicsMode == RamGraphicsMode.LOW_RAM_BOOST) 2 else 1
-    val minTX = floor((camX - 1.2f).toDouble()).toInt().coerceAtLeast(0)
-    val maxTX = ceil((camX + 2.2f).toDouble()).toInt().coerceAtMost(ARENA_WORLD_SIZE.toInt() - tileStep)
-    val minTY = floor((camY - 0.8f).toDouble()).toInt().coerceAtLeast(0)
-    val maxTY = ceil((camY + 2.0f).toDouble()).toInt().coerceAtMost(ARENA_WORLD_SIZE.toInt() - tileStep)
+    val padBack = if (activeCameraPerspective == CameraPerspective.TOP_DOWN) 1.2f else 2.2f
+    val minTX = floor((camX - padBack).toDouble()).toInt().coerceAtLeast(0)
+    val maxTX = ceil((camX + 1.0f + padBack).toDouble()).toInt().coerceAtMost(ARENA_WORLD_SIZE.toInt() - tileStep)
+    val minTY = floor((camY - padBack).toDouble()).toInt().coerceAtLeast(0)
+    val maxTY = ceil((camY + 1.0f + padBack).toDouble()).toInt().coerceAtMost(ARENA_WORLD_SIZE.toInt() - tileStep)
     for (ty in minTY..maxTY step tileStep) {
       for (tx in minTX..maxTX step tileStep) {
+        if (isBehindFirstPersonCamera(tx + tileStep * 0.5f, ty + tileStep * 0.5f, camX, camY, margin = -0.8f)) continue
         val tl = worldToPerspectiveScreen(tx.toFloat(), ty.toFloat(), camX, camY, w, h)
         val tr = worldToPerspectiveScreen((tx + tileStep).toFloat(), ty.toFloat(), camX, camY, w, h)
         val br = worldToPerspectiveScreen((tx + tileStep).toFloat(), (ty + tileStep).toFloat(), camX, camY, w, h)
@@ -550,10 +719,10 @@ fun DrawScope.drawWorldArenaBackdrop(
       drawPath(roadPath, color = roadCol)
     }
 
-    val yMinVis = (camY - 0.6f).coerceIn(0f, ARENA_WORLD_SIZE)
-    val yMaxVis = (camY + 1.8f).coerceIn(0f, ARENA_WORLD_SIZE)
-    val xMinVis = (camX - 1.0f).coerceIn(0f, ARENA_WORLD_SIZE)
-    val xMaxVis = (camX + 2.0f).coerceIn(0f, ARENA_WORLD_SIZE)
+    val yMinVis = (camY - 1.6f).coerceIn(0f, ARENA_WORLD_SIZE)
+    val yMaxVis = (camY + 2.6f).coerceIn(0f, ARENA_WORLD_SIZE)
+    val xMinVis = (camX - 1.8f).coerceIn(0f, ARENA_WORLD_SIZE)
+    val xMaxVis = (camX + 2.8f).coerceIn(0f, ARENA_WORLD_SIZE)
 
     val roadLines = floatArrayOf(1.5f, 4.0f, 8.0f, ARENA_CENTER, 16.0f, 20.0f, 22.5f)
     for (rx in roadLines) {
@@ -842,9 +1011,44 @@ fun DrawScope.drawWorldArenaBackdrop(
         drawCircle(Color(0xFF00E676).copy(alpha = 0.65f), radius = 14f * cScale, center = cCenter, style = Stroke(width = 3f * cScale))
       }
       "empire_city_infamous" -> {
-        val r = minOf(w, h) * 0.21f * cScale
-        drawCircle(Color(0xFF00E5FF).copy(alpha = 0.20f + pulse * 0.16f), radius = r * 0.75f, center = cCenter)
-        drawOval(Color(0xFFFFD54F).copy(alpha = 0.78f), topLeft = Offset(cCenter.x - r, cCenter.y - r * 0.62f), size = Size(r * 2f, r * 1.24f), style = Stroke(width = 3.5f * cScale))
+        val r = minOf(w, h) * 0.23f * cScale
+        // Rebuilt Empire City Drawing Plaza: emerald/cobalt/crimson monolith bases, orange DUP conduit puddles, teal arch & slotted blue rails
+        drawOval(Color(0xFFFF6D00).copy(alpha = 0.24f + pulse * 0.14f), topLeft = Offset(cCenter.x - r, cCenter.y - r * 0.62f), size = Size(r * 2f, r * 1.24f), style = Stroke(width = 4.5f * cScale))
+        drawOval(Color(0xFF29B6F6).copy(alpha = 0.85f), topLeft = Offset(cCenter.x - r * 0.78f, cCenter.y - r * 0.48f), size = Size(r * 1.56f, r * 0.96f), style = Stroke(width = 3.5f * cScale, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f * cScale, 6f * cScale))))
+        // Toxic Green Subway Canal Cross-Band
+        drawLine(Color(0xFF76FF03).copy(alpha = 0.68f), Offset(cCenter.x - r * 0.88f, cCenter.y + r * 0.22f), Offset(cCenter.x + r * 0.88f, cCenter.y + r * 0.22f), strokeWidth = 5.5f * cScale, cap = StrokeCap.Round)
+        // Emerald, Cobalt & Crimson monolith pillars at plaza perimeter
+        val blockColors = listOf(Color(0xFF00C853), Color(0xFF2962FF), Color(0xFFD50000))
+        blockColors.forEachIndexed { bIdx, bCol ->
+          val ang = -PI.toFloat() * 0.75f + bIdx * 0.75f
+          val px = cCenter.x + cos(ang) * r * 0.65f
+          val py = cCenter.y + sin(ang) * r * 0.40f
+          val bw = 16f * cScale
+          val bh = 22f * cScale
+          drawRect(bCol, topLeft = Offset(px - bw * 0.5f, py - bh), size = Size(bw, bh))
+          drawRect(Color(0xFF00E5FF), topLeft = Offset(px - 2.5f * cScale, py - bh), size = Size(5f * cScale, bh))
+          drawRect(Color(0xFF080D18), topLeft = Offset(px - bw * 0.5f, py - bh), size = Size(bw, bh), style = Stroke(width = 1.8f * cScale))
+        }
+        // Central glowing orange DUP conduit core + cyan ring
+        drawCircle(Color(0xFFFF9100).copy(alpha = 0.35f + pulse * 0.2f), radius = 22f * cScale, center = cCenter)
+        drawCircle(Color(0xFF00E5FF), radius = 13f * cScale, center = cCenter, style = Stroke(width = 2.8f * cScale))
+      }
+      "mortal_kombat_onslaught" -> {
+        val r = minOf(w, h) * 0.23f * cScale
+        // Rebuilt Indiana / Edenian Living Forest & Outworld Coliseum Ring
+        drawOval(Color(0xFF00E676).copy(alpha = 0.24f + pulse * 0.14f), topLeft = Offset(cCenter.x - r, cCenter.y - r * 0.62f), size = Size(r * 2f, r * 1.24f), style = Stroke(width = 4.5f * cScale))
+        drawOval(Color(0xFFFF3D71).copy(alpha = 0.72f), topLeft = Offset(cCenter.x - r * 0.74f, cCenter.y - r * 0.46f), size = Size(r * 1.48f, r * 0.92f), style = Stroke(width = 3.2f * cScale, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f * cScale, 6f * cScale))))
+        // Living Forest Rooted Trees + Glowing Sentinel Eyes
+        for (treeIdx in -1..1) {
+          val tx = cCenter.x + treeIdx * r * 0.58f
+          val ty = cCenter.y - r * 0.14f
+          drawLine(Color(0xFF4E342E), Offset(tx, ty + 6f * cScale), Offset(tx, ty - 16f * cScale), strokeWidth = 4.5f * cScale, cap = StrokeCap.Round)
+          drawCircle(Color(0xFF1B5E20), radius = 11f * cScale, center = Offset(tx, ty - 20f * cScale))
+          drawCircle(Color(0xFFFFD54F), radius = 1.8f * cScale, center = Offset(tx - 3f * cScale, ty - 10f * cScale))
+          drawCircle(Color(0xFFFFD54F), radius = 1.8f * cScale, center = Offset(tx + 3f * cScale, ty - 10f * cScale))
+        }
+        drawCircle(Color(0xFF00E676).copy(alpha = 0.35f + pulse * 0.18f), radius = 19f * cScale, center = cCenter)
+        drawCircle(Color(0xFFFFD54F), radius = 10f * cScale, center = cCenter, style = Stroke(width = 2.6f * cScale))
       }
       "ship_of_heroes_apotheosis" -> {
         val r = minOf(w, h) * 0.22f * cScale
@@ -896,7 +1100,7 @@ fun DrawScope.drawSectionBiomesAndBorders(
   val w = size.width
   val h = size.height
   if (!w.isFinite() || !h.isFinite() || w <= 1f || h <= 1f) return
-  val horizonY = h * HORIZON_RATIO
+  val horizonY = h * activeHorizonRatio()
 
   val envPal = resolveEnvironmentPalette(
     worldId = sim.world.id,
@@ -1499,6 +1703,115 @@ fun DrawScope.drawBuildingsAndTraps(
         drawRoundRect(Color(0xFF1565C0), Offset(cableX - 8f * scale, boomY + 18f * scale), Size(16f * scale, 10f * scale), CornerRadius(2f * scale, 2f * scale))
         drawRoundRect(Color(0xFF90CAF9), Offset(cableX - 8f * scale, boomY + 18f * scale), Size(16f * scale, 10f * scale), CornerRadius(2f * scale, 2f * scale), style = Stroke(width = 1.2f * scale))
       }
+      StructurePropKind.HOLOGRAM_CUBE -> {
+        // Rotating 3D wireframe orange/cyan hologram prism cube projected in 3D space
+        val holoCol = if (sp.label.contains("Water Hive", ignoreCase = true) || sp.label.contains("Matrix", ignoreCase = true)) Color(0xFF00E5FF) else Color(0xFFFF9100)
+        val yaw = sim.animRad(0.032f, sp.x * 2.1f)
+        val pitch = 0.42f
+        val half = 0.085f
+        val liftZ = 0.14f + sin(yaw * 2f) * 0.022f
+        val cosY = cos(yaw)
+        val sinY = sin(yaw)
+        val corners = Array(8) { idx ->
+          val lx = if ((idx and 1) == 0) -half else half
+          val ly = if ((idx and 2) == 0) -half else half
+          val lz = if ((idx and 4) == 0) -half else half
+          val rx = lx * cosY - ly * sinY
+          val ry = (lx * sinY + ly * cosY) * cos(pitch) - lz * sin(pitch) * 0.25f
+          world3dToScreen(sp.x + rx, sp.y + ry, liftZ + lz + half, camX, camY, w, h)
+        }
+        val frontPoly = Path().apply {
+          moveTo(corners[0].x, corners[0].y)
+          lineTo(corners[1].x, corners[1].y)
+          lineTo(corners[5].x, corners[5].y)
+          lineTo(corners[4].x, corners[4].y)
+          close()
+        }
+        drawPath(frontPoly, color = holoCol.copy(alpha = 0.20f + pulse * 0.14f))
+        val topPoly = Path().apply {
+          moveTo(corners[4].x, corners[4].y)
+          lineTo(corners[5].x, corners[5].y)
+          lineTo(corners[7].x, corners[7].y)
+          lineTo(corners[6].x, corners[6].y)
+          close()
+        }
+        drawPath(topPoly, color = holoCol.copy(alpha = 0.28f + pulse * 0.12f))
+        val edges = arrayOf(
+          0 to 1, 1 to 3, 3 to 2, 2 to 0,
+          4 to 5, 5 to 7, 7 to 6, 6 to 4,
+          0 to 4, 1 to 5, 2 to 6, 3 to 7,
+        )
+        for ((aIdx, bIdx) in edges) {
+          drawLine(holoCol, corners[aIdx], corners[bIdx], strokeWidth = 2.0f * scale, cap = StrokeCap.Round)
+        }
+        val corePt = world3dToScreen(sp.x, sp.y, liftZ + half, camX, camY, w, h)
+        drawCircle(Color.White.copy(alpha = 0.90f), radius = 3.8f * scale, center = corePt)
+      }
+      StructurePropKind.BLACKGATE_FENCE -> {
+        // Stone Portal Arch + Diagonal Criss-Cross Chain-Link Wings & Cyan Mist
+        val fw = 52f * scale
+        val fh = 30f * scale
+        drawRect(Color(0xFF263238), Offset(p.x - fw * 0.5f, p.y - fh), Size(fw, fh))
+        drawRect(Color(0xFF00E5FF).copy(alpha = 0.22f + pulse * 0.12f), Offset(p.x - 10f * scale, p.y - fh + 4f * scale), Size(20f * scale, fh - 4f * scale))
+        for (gx in -2..2) {
+          val x0 = p.x + gx * 10f * scale
+          drawLine(Color(0xFF90A4AE), Offset(x0, p.y - fh), Offset(x0 + 8f * scale, p.y), strokeWidth = 1.4f * scale)
+          drawLine(Color(0xFF90A4AE), Offset(x0 + 8f * scale, p.y - fh), Offset(x0, p.y), strokeWidth = 1.4f * scale)
+        }
+        drawRect(Color(0xFF607D8B), Offset(p.x - fw * 0.5f, p.y - fh), Size(fw, fh), style = Stroke(width = 2.4f * scale))
+      }
+      StructurePropKind.DUP_BARRIER_RAIL -> {
+        // Slotted Electric Blue DUP Conduit Subway Rail Barrier
+        val rw = 44f * scale
+        val rh = 16f * scale
+        drawRoundRect(Color(0xFF0D253F), Offset(p.x - rw * 0.5f, p.y - rh), Size(rw, rh), CornerRadius(3f * scale, 3f * scale))
+        drawRoundRect(Color(0xFF29B6F6), Offset(p.x - rw * 0.5f, p.y - rh), Size(rw, rh), CornerRadius(3f * scale, 3f * scale), style = Stroke(width = 2.2f * scale))
+        for (slot in -2..2) {
+          drawRect(Color(0xFF00E5FF), Offset(p.x + slot * 7.5f * scale - 2f * scale, p.y - rh + 3f * scale), Size(4f * scale, rh - 6f * scale))
+        }
+        drawCircle(Color(0xFFFF9100), radius = 3.2f * scale, center = Offset(p.x - rw * 0.45f, p.y - rh))
+        drawCircle(Color(0xFFFF9100), radius = 3.2f * scale, center = Offset(p.x + rw * 0.45f, p.y - rh))
+      }
+      StructurePropKind.RAINBOW_BRIDGE -> {
+        // 5-Color Rainbow Path & CoD Bunker Pad
+        val bw = 42f * scale
+        val bandH = 3.6f * scale
+        val colors = listOf(Color(0xFFFF1744), Color(0xFFFF9100), Color(0xFFFFD54F), Color(0xFF00E676), Color(0xFF2979FF))
+        colors.forEachIndexed { idx, col ->
+          drawRect(col, Offset(p.x - bw * 0.5f, p.y - 20f * scale + idx * bandH), Size(bw, bandH))
+        }
+        drawRect(Color(0xFF101826), Offset(p.x - bw * 0.5f, p.y - 20f * scale), Size(bw, colors.size * bandH), style = Stroke(width = 2f * scale))
+      }
+      StructurePropKind.HIVE_SPIRE -> {
+        // Crystalline Water Hive / Geodesic Dome Spire + Bio-Tendril Loops
+        val sW = 24f * scale
+        val sH = 44f * scale
+        val spire = Path().apply {
+          moveTo(p.x - sW * 0.5f, p.y)
+          lineTo(p.x, p.y - sH)
+          lineTo(p.x + sW * 0.5f, p.y)
+          close()
+        }
+        drawPath(spire, color = Color(0xFF006064).copy(alpha = 0.85f))
+        drawPath(spire, color = Color(0xFF00E5FF), style = Stroke(width = 2.4f * scale))
+        drawLine(Color(0xFFFF6D00), Offset(p.x - sW * 0.6f, p.y), Offset(p.x - 2f * scale, p.y - sH * 0.45f), strokeWidth = 2.8f * scale, cap = StrokeCap.Round)
+        drawLine(Color(0xFFFF6D00), Offset(p.x + sW * 0.6f, p.y), Offset(p.x + 2f * scale, p.y - sH * 0.45f), strokeWidth = 2.8f * scale, cap = StrokeCap.Round)
+        drawCircle(Color(0xFF00E5FF).copy(alpha = 0.9f), radius = 4.5f * scale, center = Offset(p.x, p.y - sH))
+      }
+      StructurePropKind.DOOMSDAY_MONOLITH -> {
+        // Drawing-inspired Doomsday Bone-Spiked Containment Monolith & Zero-Hour Dial Core
+        val bw = 28f * scale
+        val bh = 46f * scale
+        drawRect(Color(0xFF13261B), Offset(p.x - bw * 0.5f, p.y - bh), Size(bw, bh))
+        drawRect(Color(0xFF00E676), Offset(p.x - bw * 0.5f, p.y - bh), Size(bw, bh), style = Stroke(width = 2.2f * scale))
+        for (spIdx in 0..2) {
+          val sy = p.y - bh * (0.25f + spIdx * 0.28f)
+          drawLine(Color(0xFFF5EFE6), Offset(p.x - bw * 0.5f, sy), Offset(p.x - bw * 0.95f, sy - 6f * scale), strokeWidth = 3.0f * scale, cap = StrokeCap.Round)
+          drawLine(Color(0xFFF5EFE6), Offset(p.x + bw * 0.5f, sy), Offset(p.x + bw * 0.95f, sy - 6f * scale), strokeWidth = 3.0f * scale, cap = StrokeCap.Round)
+        }
+        drawCircle(Color(0xFFFF3D00), radius = (5.5f + pulse * 2f) * scale, center = Offset(p.x, p.y - bh * 0.52f))
+        drawCircle(Color(0xFFFFD54F), radius = 9.5f * scale, center = Offset(p.x, p.y - bh * 0.52f), style = Stroke(width = 1.6f * scale))
+      }
     }
   }
 
@@ -1553,114 +1866,327 @@ fun DrawScope.drawBuildingsAndTraps(
     drawCircle(Color(0xFFFF9100), radius = (5.5f + pulse * 2f) * scale, center = Offset(p.x + 18f * scale, p.y + 6f * scale))
   }
 
-  // 3. 3D Extruded Buildings with Rooftop Bevel, Windows & Interior Nodes
-  for (i in 0 until sim.buildings.size) {
-    val b = sim.buildings.getOrNull(i) ?: continue
-    val tl = worldToPerspectiveScreen(b.x, b.y, camX, camY, w, h)
-    val br = worldToPerspectiveScreen(b.x + b.width, b.y + b.height, camX, camY, w, h)
-    val sw = (br.x - tl.x).coerceAtLeast(18f * resScale)
-    val sh = (br.y - tl.y).coerceAtLeast(14f * resScale)
-    if (tl.x + sw < -60f || tl.x > w + 60f || tl.y + sh < -60f || tl.y > h + 60f) continue
+  // 3. True 3D Multi-Face Extruded Buildings (painter-sorted back-to-front relative to camera forward depth)
+  val use3dArchitecture = activeArenaRenderMode != com.example.data.local.ArenaRenderMode.TACTICAL_2_5D &&
+    activeCameraPerspective != CameraPerspective.TOP_DOWN
+  val sortedBuildings = sim.buildings.sortedByDescending { b ->
+    val (_, fwd) = cameraRelativeCoords(b.x + b.width * 0.5f, b.y + b.height * 0.5f, camX, camY)
+    fwd
+  }
+  for (i in sortedBuildings.indices) {
+    val b = sortedBuildings[i]
+    val bx2 = b.x + b.width
+    val by2 = b.y + b.height
+    val bCenterX = b.x + b.width * 0.5f
+    val bMidY = b.y + b.height * 0.5f
+    if (isBehindFirstPersonCamera(bCenterX, bMidY, camX, camY, margin = -0.18f)) continue
 
-    val midScale = perspectiveScaleForRelY((b.y + b.height * 0.5f) - camY, w, h)
-    val extrudeH = (26f * midScale).coerceAtLeast(12f * resScale)
-    val strokeCol = if (b.explored) Color(0xFF00E676) else b.accentColor
-
-    // Drop Shadow
-    drawRoundRect(
-      color = Color.Black.copy(alpha = 0.45f),
-      topLeft = Offset(tl.x + 8f, tl.y + 8f),
-      size = Size(sw, sh),
-      cornerRadius = CornerRadius(10f, 10f),
-    )
-    // Lower Wall Facade
-    drawRoundRect(
-      color = Color(0xFF0D1322),
-      topLeft = Offset(tl.x, tl.y),
-      size = Size(sw, sh),
-      cornerRadius = CornerRadius(8f, 8f),
-    )
-    // Illuminated architectural windows on front wall
-    val winY = tl.y + sh - 10f
-    for (win in 0..2) {
-      drawRect(
-        color = strokeCol.copy(alpha = 0.55f),
-        topLeft = Offset(tl.x + sw * (0.14f + win * 0.30f), winY),
-        size = Size(sw * 0.12f, 5f),
-      )
-    }
-    // Extruded 3D Roof Deck shifted up by extrudeH
-    val roofTL = Offset(tl.x + 2f, tl.y - extrudeH)
-    drawRoundRect(
-      color = if (b.explored) Color(0xFF132D36).copy(alpha = 0.92f) else Color(0xFF17223B).copy(alpha = 0.92f),
-      topLeft = roofTL,
-      size = Size(sw - 4f, sh * 0.85f),
-      cornerRadius = CornerRadius(10f, 10f),
-    )
-    drawRoundRect(
-      color = strokeCol.copy(alpha = 0.88f),
-      topLeft = roofTL,
-      size = Size(sw - 4f, sh * 0.85f),
-      cornerRadius = CornerRadius(10f, 10f),
-      style = Stroke(width = if (b.explored) 3f else 2.2f),
-    )
-    // Vertical front pillars connecting roof to foundation
-    drawLine(strokeCol.copy(alpha = 0.65f), Offset(tl.x, tl.y + sh), Offset(roofTL.x, roofTL.y + sh * 0.85f), strokeWidth = 2f)
-    drawLine(strokeCol.copy(alpha = 0.65f), Offset(tl.x + sw, tl.y + sh), Offset(roofTL.x + sw - 4f, roofTL.y + sh * 0.85f), strokeWidth = 2f)
-
-    // Doorway & Rooftop Reactor Node / Bank & Vault Landmarks
-    drawRect(color = strokeCol, topLeft = Offset(tl.x + sw * 0.38f, tl.y + sh - 4f), size = Size(sw * 0.24f, 6f))
-    val center = Offset(roofTL.x + (sw - 4f) * 0.5f, roofTL.y + sh * 0.42f)
-    if (glowOn) drawCircle(strokeCol.copy(alpha = 0.22f + pulse * 0.14f), radius = 18f * midScale, center = center)
     val isVaultBld = b.name.contains("Vault", ignoreCase = true) || b.name.contains("Diamond", ignoreCase = true) || b.name.contains("Depository", ignoreCase = true)
     val isBankBld = b.name.contains("Bank", ignoreCase = true) || b.name.contains("Teller", ignoreCase = true) || b.name.contains("Bullion", ignoreCase = true) || b.name.contains("Mint", ignoreCase = true) || b.name.contains("Reserve", ignoreCase = true)
-    when {
-      isVaultBld -> {
-        val dSz = 11f * midScale
-        val dPath = Path().apply {
-          moveTo(center.x, center.y - dSz)
-          lineTo(center.x + dSz * 0.8f, center.y)
-          lineTo(center.x, center.y + dSz)
-          lineTo(center.x - dSz * 0.8f, center.y)
-          close()
-        }
-        drawPath(dPath, color = Color(0xFF40C4FF))
-        drawPath(dPath, color = Color(0xFFFFD54F), style = Stroke(width = 2.2f * midScale))
+    val isMonolithBld = b.name.contains("Monolith", ignoreCase = true) || b.name.contains("Conduit", ignoreCase = true) || b.name.contains("Spire", ignoreCase = true)
+    val isGentekBld = b.name.contains("Gentek", ignoreCase = true)
+    val isBunkerBld = b.name.contains("Bunker", ignoreCase = true) || b.name.contains("Stories", ignoreCase = true)
+    val isViaductBld = b.name.contains("Viaduct", ignoreCase = true) || b.name.contains("Blackgate", ignoreCase = true) || b.name.contains("Harbor", ignoreCase = true)
+    val isSubwayBld = b.name.contains("Subway", ignoreCase = true) || b.name.contains("DUP", ignoreCase = true)
+    val isHiveBld = b.name.contains("Hive", ignoreCase = true) || b.name.contains("Geodesic", ignoreCase = true)
+    val isEdenianBld = b.name.contains("Edenian", ignoreCase = true) || b.name.contains("Living Forest", ignoreCase = true) || b.name.contains("Shirai", ignoreCase = true) || b.name.contains("Coliseum", ignoreCase = true)
+    val isDoomsdayBld = b.interiorKind == "doomsday" || b.name.contains("Doom", ignoreCase = true) || b.name.contains("Calaton", ignoreCase = true) || b.name.contains("Bone-Crest", ignoreCase = true)
+    val strokeCol = if (b.explored) Color(0xFF00E676) else b.accentColor
+
+    val midScale = perspectiveScaleForRelY(bMidY - camY, w, h)
+    val playerInsideBld = (sim.hudInsideBuildingId == b.id) || (sim.playerX in b.x..bx2 && sim.playerY in b.y..by2)
+    val roofAlphaMult = if (playerInsideBld) 0.14f else 0.96f
+
+    // Helper floor projection for building interior room tiles, furniture & supply console
+    val floorTL = worldToPerspectiveScreen(b.x, b.y, camX, camY, w, h)
+    val floorTR = worldToPerspectiveScreen(bx2, b.y, camX, camY, w, h)
+    val floorBR = worldToPerspectiveScreen(bx2, by2, camX, camY, w, h)
+    val floorBL = worldToPerspectiveScreen(b.x, by2, camX, camY, w, h)
+
+    if (use3dArchitecture) {
+      val bHeightZ = when {
+        isMonolithBld -> 0.44f
+        isVaultBld || isBankBld || isHiveBld -> 0.34f
+        isGentekBld || isBunkerBld || isViaductBld || isEdenianBld -> 0.29f
+        else -> 0.25f
       }
-      isBankBld -> {
-        // Golden Bullion Vault Bars + Emerald Bank Crest
-        for (colIdx in -1..1) {
-          drawRect(
-            color = Color(0xFFFFD54F),
-            topLeft = Offset(center.x + colIdx * 6.5f * midScale - 2f * midScale, center.y - 7f * midScale),
-            size = Size(4f * midScale, 14f * midScale),
-          )
-        }
-        drawCircle(Color(0xFF00E676), radius = 12f * midScale, center = center, style = Stroke(width = 2.2f * midScale))
+      val gBL = world3dToScreen(b.x, b.y, 0f, camX, camY, w, h)
+      val gBR = world3dToScreen(bx2, b.y, 0f, camX, camY, w, h)
+      val gFR = world3dToScreen(bx2, by2, 0f, camX, camY, w, h)
+      val gFL = world3dToScreen(b.x, by2, 0f, camX, camY, w, h)
+
+      val rBL = world3dToScreen(b.x, b.y, bHeightZ, camX, camY, w, h)
+      val rBR = world3dToScreen(bx2, b.y, bHeightZ, camX, camY, w, h)
+      val rFR = world3dToScreen(bx2, by2, bHeightZ, camX, camY, w, h)
+      val rFL = world3dToScreen(b.x, by2, bHeightZ, camX, camY, w, h)
+
+      val minX = minOf(gBL.x, gFL.x, rBL.x, rFL.x)
+      val maxX = maxOf(gBR.x, gFR.x, rBR.x, rFR.x)
+      val minY = minOf(rBL.y, rBR.y, rFL.y, rFR.y)
+      val maxY = maxOf(gFL.y, gFR.y, gBL.y, gBR.y)
+      if (maxX < -70f || minX > w + 70f || maxY < -70f || minY > h + 70f) continue
+
+      // 3D Ground Contact Drop Shadow polygon
+      val sFL = world3dToScreen(b.x + 0.08f, by2 + 0.06f, 0f, camX, camY, w, h)
+      val sFR = world3dToScreen(bx2 + 0.08f, by2 + 0.06f, 0f, camX, camY, w, h)
+      val sBR = world3dToScreen(bx2 + 0.08f, b.y + 0.06f, 0f, camX, camY, w, h)
+      val shadowPoly = Path().apply {
+        moveTo(gFL.x, gFL.y); lineTo(sFL.x, sFL.y); lineTo(sFR.x, sFR.y); lineTo(sBR.x, sBR.y); lineTo(gBR.x, gBR.y); close()
       }
-      else -> drawCircle(strokeCol, radius = 6f * midScale, center = center)
-    }
-    // Active Breach Progress Bar & Loot Caches Left
-    if (!b.explored) {
-      val barW = (sw * 0.72f).coerceAtLeast(36f * midScale)
-      val barX = center.x - barW * 0.5f
-      val barY = roofTL.y - 10f * midScale
+      drawPath(shadowPoly, color = Color.Black.copy(alpha = 0.44f))
+
+      val wallBaseCol = when {
+        isMonolithBld && b.name.contains("Emerald", ignoreCase = true) -> Color(0xFF0A472A)
+        isMonolithBld && b.name.contains("Cobalt", ignoreCase = true) -> Color(0xFF0F2C6E)
+        isMonolithBld && b.name.contains("Crimson", ignoreCase = true) -> Color(0xFF5A0E1B)
+        b.explored -> Color(0xFF122C34)
+        else -> Color(0xFF10192D)
+      }
+      val wallSideCol = lerp(wallBaseCol, Color.Black, 0.36f)
+      val roofCol = lerp(wallBaseCol, Color.White, 0.14f)
+
+      // Interior Floor + Themed Furnishings when player enters this building!
+      if (playerInsideBld) {
+        val intFloorPoly = Path().apply {
+          moveTo(gBL.x, gBL.y); lineTo(gBR.x, gBR.y); lineTo(gFR.x, gFR.y); lineTo(gFL.x, gFL.y); close()
+        }
+        drawPath(intFloorPoly, color = Color(0xFF0B1424).copy(alpha = 0.94f))
+        drawPath(intFloorPoly, color = strokeCol.copy(alpha = 0.85f), style = Stroke(width = 2.4f * midScale))
+        val midTop = Offset((gBL.x + gBR.x) * 0.5f, (gBL.y + gBR.y) * 0.5f)
+        val midBot = Offset((gFL.x + gFR.x) * 0.5f, (gFL.y + gFR.y) * 0.5f)
+        val midLeft = Offset((gBL.x + gFL.x) * 0.5f, (gBL.y + gFL.y) * 0.5f)
+        val midRight = Offset((gBR.x + gFR.x) * 0.5f, (gBR.y + gFR.y) * 0.5f)
+        drawLine(strokeCol.copy(alpha = 0.30f), midTop, midBot, strokeWidth = 1.4f * midScale)
+        drawLine(strokeCol.copy(alpha = 0.30f), midLeft, midRight, strokeWidth = 1.4f * midScale)
+        // Back wall interior console & themed centerpiece
+        val termPos = world3dToScreen(bCenterX, b.y + b.height * 0.30f, 0.03f, camX, camY, w, h)
+        val termCol = if (b.interiorRestockCdTicks <= 0f) Color(0xFF00E676) else strokeCol
+        drawCircle(termCol.copy(alpha = 0.28f), radius = 13f * midScale, center = termPos)
+        drawRect(termCol, topLeft = Offset(termPos.x - 8f * midScale, termPos.y - 5f * midScale), size = Size(16f * midScale, 10f * midScale))
+        val sidePropL = world3dToScreen(b.x + b.width * 0.22f, b.y + b.height * 0.45f, 0.02f, camX, camY, w, h)
+        val sidePropR = world3dToScreen(b.x + b.width * 0.78f, b.y + b.height * 0.45f, 0.02f, camX, camY, w, h)
+        val propCol = when (b.interiorKind) {
+          "vault" -> Color(0xFFFFD54F)
+          "station" -> Color(0xFF29B6F6)
+          "lab" -> Color(0xFF00E5FF)
+          "shrine" -> Color(0xFF00E676)
+          else -> Color(0xFFFF9100)
+        }
+        drawCircle(propCol, radius = 4.8f * midScale, center = sidePropL)
+        drawCircle(propCol, radius = 4.8f * midScale, center = sidePropR)
+      }
+
+      // Backface-culled 3D Left or Right Sidewall relative to camera X (cut away alpha when player is inside)
+      val camWorldCenterX = camX + 0.5f
+      if (camWorldCenterX < bCenterX - 0.02f) {
+        val leftSide = Path().apply {
+          moveTo(gBL.x, gBL.y); lineTo(gFL.x, gFL.y); lineTo(rFL.x, rFL.y); lineTo(rBL.x, rBL.y); close()
+        }
+        drawPath(leftSide, color = wallSideCol.copy(alpha = if (playerInsideBld) 0.22f else 1f))
+        drawPath(leftSide, color = strokeCol.copy(alpha = 0.65f), style = Stroke(width = 1.6f * midScale))
+      } else if (camWorldCenterX > bCenterX + 0.02f) {
+        val rightSide = Path().apply {
+          moveTo(gFR.x, gFR.y); lineTo(gBR.x, gBR.y); lineTo(rBR.x, rBR.y); lineTo(rFR.x, rFR.y); close()
+        }
+        drawPath(rightSide, color = wallSideCol.copy(alpha = if (playerInsideBld) 0.22f else 1f))
+        drawPath(rightSide, color = strokeCol.copy(alpha = 0.65f), style = Stroke(width = 1.6f * midScale))
+      }
+
+      // Front 3D Facade Wall + Multi-Row Windows & Illuminated Enterable Doorway
+      val frontFace = Path().apply {
+        moveTo(gFL.x, gFL.y); lineTo(gFR.x, gFR.y); lineTo(rFR.x, rFR.y); lineTo(rFL.x, rFL.y); close()
+      }
+      drawPath(frontFace, color = wallBaseCol.copy(alpha = if (playerInsideBld) 0.18f else 1f))
+      drawPath(frontFace, color = strokeCol.copy(alpha = if (playerInsideBld) 0.45f else 0.85f), style = Stroke(width = 2.0f * midScale))
+
+      if (!playerInsideBld) {
+        for (row in 1..2) {
+          val rowFrac = row * 0.30f
+          for (colWin in 0..2) {
+            val wf = 0.18f + colWin * 0.32f
+            val wxA = gFL.x + (gFR.x - gFL.x) * (wf - 0.06f)
+            val wxB = gFL.x + (gFR.x - gFL.x) * (wf + 0.06f)
+            val wyTop = (gFL.y + (rFL.y - gFL.y) * (rowFrac + 0.12f))
+            val wyBot = (gFL.y + (rFL.y - gFL.y) * rowFrac)
+            drawLine(strokeCol.copy(alpha = 0.62f), Offset(wxA, (wyTop + wyBot) * 0.5f), Offset(wxB, (wyTop + wyBot) * 0.5f), strokeWidth = 4.2f * midScale)
+          }
+        }
+      }
+      val doorL = Offset(gFL.x + (gFR.x - gFL.x) * 0.39f, gFL.y)
+      val doorR = Offset(gFL.x + (gFR.x - gFL.x) * 0.61f, gFL.y)
+      val doorTopY = gFL.y + (rFL.y - gFL.y) * 0.30f
+      val doorPoly = Path().apply {
+        moveTo(doorL.x, doorL.y); lineTo(doorR.x, doorR.y); lineTo(doorR.x, doorTopY); lineTo(doorL.x, doorTopY); close()
+      }
+      drawPath(doorPoly, color = Color(0xFF00E676).copy(alpha = 0.35f + pulse * 0.25f))
+      drawPath(doorPoly, color = strokeCol.copy(alpha = 0.92f), style = Stroke(width = 1.8f * midScale))
+      // Welcome Doorway Pad in front of entrance
+      val padCenter = world3dToScreen(bCenterX, by2 + 0.06f, 0f, camX, camY, w, h)
+      drawCircle(Color(0xFF00E676).copy(alpha = 0.28f + pulse * 0.22f), radius = 8f * midScale, center = padCenter)
+      drawCircle(Color(0xFF00E676), radius = 3.2f * midScale, center = padCenter)
+
+      // 3D Top Roof Polygon (Cut away transparently when player is inside!)
+      val roofPoly = Path().apply {
+        moveTo(rBL.x, rBL.y); lineTo(rBR.x, rBR.y); lineTo(rFR.x, rFR.y); lineTo(rFL.x, rFL.y); close()
+      }
+      drawPath(roofPoly, color = roofCol.copy(alpha = roofAlphaMult))
+      drawPath(roofPoly, color = strokeCol.copy(alpha = if (playerInsideBld) 0.48f else 1f), style = Stroke(width = if (b.explored) 3.0f * midScale else 2.2f * midScale))
+
+      val sw = (rFR.x - rFL.x).coerceAtLeast(18f * resScale)
+      val sh = (rFL.y - rBL.y).coerceAtLeast(14f * resScale)
+      val center = Offset((rBL.x + rBR.x + rFR.x + rFL.x) * 0.25f, (rBL.y + rBR.y + rFR.y + rFL.y) * 0.25f)
+      if (!playerInsideBld) {
+        if (glowOn) drawCircle(strokeCol.copy(alpha = 0.22f + pulse * 0.14f), radius = 18f * midScale, center = center)
+        when {
+          isGentekBld -> {
+            drawPath(roofPoly, color = Color(0xFFFF6D00), style = Stroke(width = 3.2f * midScale))
+            drawLine(Color(0xFFFF6D00), Offset(center.x - 14f * midScale, center.y - 8f * midScale), Offset(center.x + 14f * midScale, center.y + 8f * midScale), strokeWidth = 2.6f * midScale)
+            drawLine(Color(0xFF212121), Offset(center.x - 14f * midScale, center.y + 8f * midScale), Offset(center.x + 14f * midScale, center.y - 8f * midScale), strokeWidth = 3f * midScale)
+          }
+          isBunkerBld -> {
+            val rB = 11f * midScale
+            drawCircle(Color(0xFF0A0D14), radius = rB, center = center)
+            drawCircle(Color.White, radius = rB, center = center, style = Stroke(width = 2f * midScale))
+            for (ray in 0..3) {
+              val a = ray * (PI.toFloat() / 4f)
+              drawLine(Color.White, Offset(center.x - cos(a) * rB, center.y - sin(a) * rB), Offset(center.x + cos(a) * rB, center.y + sin(a) * rB), strokeWidth = 1.6f * midScale)
+            }
+          }
+          isMonolithBld -> {
+            val roofMidBack = Offset((rBL.x + rBR.x) * 0.5f, (rBL.y + rBR.y) * 0.5f)
+            val roofMidFront = Offset((rFL.x + rFR.x) * 0.5f, (rFL.y + rFR.y) * 0.5f)
+            val frontMidBot = Offset((gFL.x + gFR.x) * 0.5f, (gFL.y + gFR.y) * 0.5f)
+            drawLine(Color(0xFF00E5FF), roofMidBack, roofMidFront, strokeWidth = 5f * midScale)
+            drawLine(Color(0xFF00E5FF), roofMidFront, frontMidBot, strokeWidth = 5f * midScale)
+            drawCircle(Color(0xFFFF9100), radius = 5.5f * midScale, center = center)
+          }
+          isVaultBld -> {
+            val dSz = 11f * midScale
+            val dPath = Path().apply {
+              moveTo(center.x, center.y - dSz); lineTo(center.x + dSz * 0.8f, center.y)
+              lineTo(center.x, center.y + dSz); lineTo(center.x - dSz * 0.8f, center.y); close()
+            }
+            drawPath(dPath, color = Color(0xFF40C4FF))
+            drawPath(dPath, color = Color(0xFFFFD54F), style = Stroke(width = 2.2f * midScale))
+          }
+          isBankBld -> {
+            for (colIdx in -1..1) {
+              drawRect(color = Color(0xFFFFD54F), topLeft = Offset(center.x + colIdx * 6.5f * midScale - 2f * midScale, center.y - 7f * midScale), size = Size(4f * midScale, 14f * midScale))
+            }
+            drawCircle(Color(0xFF00E676), radius = 12f * midScale, center = center, style = Stroke(width = 2.2f * midScale))
+          }
+          isHiveBld -> {
+            val domeR = 13f * midScale
+            drawCircle(Color(0xFF006064).copy(alpha = 0.85f), radius = domeR, center = center)
+            drawCircle(Color(0xFF00E5FF), radius = domeR, center = center, style = Stroke(width = 2.4f * midScale))
+            drawLine(Color(0xFF00E5FF), Offset(center.x - domeR, center.y), Offset(center.x + domeR, center.y), strokeWidth = 1.6f * midScale)
+            drawLine(Color(0xFF00E5FF), Offset(center.x, center.y - domeR), Offset(center.x, center.y + domeR), strokeWidth = 1.6f * midScale)
+          }
+          isViaductBld -> {
+            drawLine(Color(0xFF00E5FF), Offset(center.x - 14f * midScale, center.y + 6f * midScale), Offset(center.x, center.y - 10f * midScale), strokeWidth = 3f * midScale)
+            drawLine(Color(0xFF00E5FF), Offset(center.x, center.y - 10f * midScale), Offset(center.x + 14f * midScale, center.y + 6f * midScale), strokeWidth = 3f * midScale)
+            drawCircle(Color(0xFF40C4FF), radius = 4f * midScale, center = center)
+          }
+          isSubwayBld -> {
+            for (railSlot in -2..2) {
+              drawRect(Color(0xFF29B6F6), topLeft = Offset(center.x + railSlot * 5f * midScale - 1.5f * midScale, center.y - 6f * midScale), size = Size(3f * midScale, 12f * midScale))
+            }
+            drawCircle(Color(0xFFFF9100), radius = 4.5f * midScale, center = Offset(center.x, center.y + 8f * midScale))
+          }
+          isEdenianBld -> {
+            drawCircle(Color(0xFF1B5E20), radius = 12f * midScale, center = center)
+            drawCircle(Color(0xFF00E676), radius = 12f * midScale, center = center, style = Stroke(width = 2.2f * midScale))
+            drawCircle(Color(0xFFFFD54F), radius = 2.4f * midScale, center = Offset(center.x - 4f * midScale, center.y - 1f * midScale))
+            drawCircle(Color(0xFFFFD54F), radius = 2.4f * midScale, center = Offset(center.x + 4f * midScale, center.y - 1f * midScale))
+          }
+          isDoomsdayBld -> {
+            val rD = 12f * midScale
+            drawCircle(Color(0xFF14261B), radius = rD, center = center)
+            drawCircle(Color(0xFFF5EFE6), radius = rD, center = center, style = Stroke(width = 2.2f * midScale))
+            for (angDeg in listOf(-45f, 45f, 135f, 225f)) {
+              val rad = angDeg * PI.toFloat() / 180f
+              drawLine(Color(0xFFF5EFE6), Offset(center.x + cos(rad) * rD * 0.7f, center.y + sin(rad) * rD * 0.7f), Offset(center.x + cos(rad) * (rD + 5f * midScale), center.y + sin(rad) * (rD + 5f * midScale)), strokeWidth = 2.6f * midScale, cap = StrokeCap.Round)
+            }
+            drawCircle(Color(0xFFFF3D00), radius = 4.5f * midScale, center = center)
+          }
+          else -> drawCircle(strokeCol, radius = 6f * midScale, center = center)
+        }
+      }
+      if (!b.explored) {
+        val barW = (sw * 0.72f).coerceAtLeast(36f * midScale)
+        val barX = center.x - barW * 0.5f
+        val barY = minOf(rBL.y, rBR.y) - 10f * midScale
+        drawRoundRect(color = Color(0xFF05070C), topLeft = Offset(barX - 1f, barY - 1f), size = Size(barW + 2f, 7f * midScale), cornerRadius = CornerRadius(3f, 3f))
+        drawRoundRect(color = if (b.breachProgress > 0f) Color(0xFF00E676) else Color(0xFFFFAB40).copy(alpha = 0.7f), topLeft = Offset(barX, barY), size = Size((barW * b.breachProgress.coerceIn(0.08f, 1f)), 5f * midScale), cornerRadius = CornerRadius(2f, 2f))
+      }
+      if (b.lootCachesRemaining > 0) {
+        for (cIdx in 0 until b.lootCachesRemaining) {
+          drawCircle(Color(0xFFFFD54F), radius = 3f * midScale, center = Offset(center.x + (cIdx - 0.5f) * 9f * midScale, center.y + sh * 0.22f))
+        }
+      }
+    } else {
+      val tl = floorTL
+      val br = floorBR
+      val sw = (br.x - tl.x).coerceAtLeast(18f * resScale)
+      val sh = (br.y - tl.y).coerceAtLeast(14f * resScale)
+      if (tl.x + sw < -60f || tl.x > w + 60f || tl.y + sh < -60f || tl.y > h + 60f) continue
+
+      val extrudeH = (26f * midScale).coerceAtLeast(12f * resScale)
+      drawRoundRect(color = Color.Black.copy(alpha = 0.45f), topLeft = Offset(tl.x + 8f, tl.y + 8f), size = Size(sw, sh), cornerRadius = CornerRadius(10f, 10f))
       drawRoundRect(
-        color = Color(0xFF05070C),
-        topLeft = Offset(barX - 1f, barY - 1f),
-        size = Size(barW + 2f, 7f * midScale),
-        cornerRadius = CornerRadius(3f, 3f),
+        color = if (playerInsideBld) Color(0xFF0B1528) else Color(0xFF0D1322),
+        topLeft = Offset(tl.x, tl.y),
+        size = Size(sw, sh),
+        cornerRadius = CornerRadius(8f, 8f),
       )
+      if (playerInsideBld) {
+        // Cutaway illuminated interior floor grid & themed console in Top-Down / 2.5D mode
+        drawLine(strokeCol.copy(alpha = 0.35f), Offset(tl.x + sw * 0.5f, tl.y), Offset(tl.x + sw * 0.5f, tl.y + sh), strokeWidth = 1.6f * midScale)
+        drawLine(strokeCol.copy(alpha = 0.35f), Offset(tl.x, tl.y + sh * 0.5f), Offset(tl.x + sw, tl.y + sh * 0.5f), strokeWidth = 1.6f * midScale)
+        val intConsole = Offset(tl.x + sw * 0.5f, tl.y + sh * 0.30f)
+        val termCol = if (b.interiorRestockCdTicks <= 0f) Color(0xFF00E676) else strokeCol
+        drawCircle(termCol.copy(alpha = 0.28f), radius = 12f * midScale, center = intConsole)
+        drawRect(termCol, topLeft = Offset(intConsole.x - 7f * midScale, intConsole.y - 4f * midScale), size = Size(14f * midScale, 8f * midScale))
+        drawCircle(Color(0xFFFFD54F), radius = 4f * midScale, center = Offset(tl.x + sw * 0.22f, tl.y + sh * 0.45f))
+        drawCircle(Color(0xFFFFD54F), radius = 4f * midScale, center = Offset(tl.x + sw * 0.78f, tl.y + sh * 0.45f))
+      }
+      val winY = tl.y + sh - 10f
+      for (win in 0..2) {
+        drawRect(color = strokeCol.copy(alpha = if (playerInsideBld) 0.22f else 0.55f), topLeft = Offset(tl.x + sw * (0.14f + win * 0.30f), winY), size = Size(sw * 0.12f, 5f))
+      }
+      val roofTL = Offset(tl.x + 2f, tl.y - extrudeH)
+      if (!playerInsideBld) {
+        drawRoundRect(color = if (b.explored) Color(0xFF132D36).copy(alpha = 0.92f) else Color(0xFF17223B).copy(alpha = 0.92f), topLeft = roofTL, size = Size(sw - 4f, sh * 0.85f), cornerRadius = CornerRadius(10f, 10f))
+      }
       drawRoundRect(
-        color = if (b.breachProgress > 0f) Color(0xFF00E676) else Color(0xFFFFAB40).copy(alpha = 0.7f),
-        topLeft = Offset(barX, barY),
-        size = Size((barW * b.breachProgress.coerceIn(0.08f, 1f)), 5f * midScale),
-        cornerRadius = CornerRadius(2f, 2f),
+        color = strokeCol.copy(alpha = if (playerInsideBld) 0.38f else 0.88f),
+        topLeft = if (playerInsideBld) Offset(tl.x, tl.y) else roofTL,
+        size = if (playerInsideBld) Size(sw, sh) else Size(sw - 4f, sh * 0.85f),
+        cornerRadius = CornerRadius(10f, 10f),
+        style = Stroke(width = if (b.explored) 3f else 2.2f),
       )
-    }
-    if (b.lootCachesRemaining > 0) {
-      for (cIdx in 0 until b.lootCachesRemaining) {
-        drawCircle(Color(0xFFFFD54F), radius = 3f * midScale, center = Offset(center.x + (cIdx - 0.5f) * 9f * midScale, roofTL.y + 8f * midScale))
+      if (!playerInsideBld) {
+        drawLine(strokeCol.copy(alpha = 0.65f), Offset(tl.x, tl.y + sh), Offset(roofTL.x, roofTL.y + sh * 0.85f), strokeWidth = 2f)
+        drawLine(strokeCol.copy(alpha = 0.65f), Offset(tl.x + sw, tl.y + sh), Offset(roofTL.x + sw - 4f, roofTL.y + sh * 0.85f), strokeWidth = 2f)
+      }
+      // Illuminated Open Doorway Mat
+      drawRect(color = Color(0xFF00E676), topLeft = Offset(tl.x + sw * 0.37f, tl.y + sh - 4f), size = Size(sw * 0.26f, 6f))
+      val center = Offset(roofTL.x + (sw - 4f) * 0.5f, roofTL.y + sh * 0.42f)
+      if (!playerInsideBld) {
+        if (glowOn) drawCircle(strokeCol.copy(alpha = 0.22f + pulse * 0.14f), radius = 18f * midScale, center = center)
+        drawCircle(strokeCol, radius = 6f * midScale, center = center)
+      }
+      if (!b.explored) {
+        val barW = (sw * 0.72f).coerceAtLeast(36f * midScale)
+        val barX = center.x - barW * 0.5f
+        val barY = roofTL.y - 10f * midScale
+        drawRoundRect(color = Color(0xFF05070C), topLeft = Offset(barX - 1f, barY - 1f), size = Size(barW + 2f, 7f * midScale), cornerRadius = CornerRadius(3f, 3f))
+        drawRoundRect(color = if (b.breachProgress > 0f) Color(0xFF00E676) else Color(0xFFFFAB40).copy(alpha = 0.7f), topLeft = Offset(barX, barY), size = Size((barW * b.breachProgress.coerceIn(0.08f, 1f)), 5f * midScale), cornerRadius = CornerRadius(2f, 2f))
+      }
+      if (b.lootCachesRemaining > 0) {
+        for (cIdx in 0 until b.lootCachesRemaining) {
+          drawCircle(Color(0xFFFFD54F), radius = 3f * midScale, center = Offset(center.x + (cIdx - 0.5f) * 9f * midScale, roofTL.y + 8f * midScale))
+        }
       }
     }
   }
@@ -1707,6 +2233,15 @@ fun DrawScope.drawBuildingsAndTraps(
     drawCircle(Color(0xFF05070C), radius = 6f * ((s1 + s2) * 0.5f), center = trolley)
     drawCircle(Color(0xFF00E5FF), radius = 4f * ((s1 + s2) * 0.5f), center = trolley)
   }
+
+  // 4b2. World Rail Tracks, Maglev Guideways, Streetcar Wires & Moving Trains/Trams/Trolleys/Buses
+  drawTransitLinesAndVehicles(
+    sim = sim,
+    camX = camX,
+    camY = camY,
+    glowOn = glowOn,
+    pulse = pulse,
+  )
 
   // 4c. Teleporter Pads & Swirling Dimensional Portals
   for (i in 0 until sim.teleporters.size) {
@@ -2339,15 +2874,77 @@ fun DrawScope.drawDeployedWorldVehicle(
   glowOn: Boolean,
   pulse: Float,
 ) {
+  // Draw general non-drivable ambient street/depot vehicles first
+  drawAmbientNonDrivableVehicles(
+    sim = sim,
+    camX = camX,
+    camY = camY,
+    glowOn = glowOn,
+    pulse = pulse,
+  )
+
+  // Draw parked thematic world vehicles at their landmarks next
+  for (pvi in 0 until sim.worldParkedVehicles.size) {
+    val pv = sim.worldParkedVehicles.getOrNull(pvi) ?: continue
+    val pDistSq = (pv.x - sim.playerX) * (pv.x - sim.playerX) + (pv.y - sim.playerY) * (pv.y - sim.playerY)
+    drawSingleVehicleModel3d(
+      veh = pv.spec,
+      worldX = pv.x,
+      worldY = pv.y,
+      facingAngle = pv.facingAngle,
+      aimX = sim.aimX,
+      aimY = sim.aimY,
+      isOccupied = false,
+      isNearby = pDistSq <= 0.34f * 0.34f,
+      camX = camX,
+      camY = camY,
+      glowOn = glowOn,
+      pulse = pulse,
+    )
+  }
+
   val veh = sim.activeVehicleSpec ?: return
+  val distSq = (sim.vehicleX - sim.playerX) * (sim.vehicleX - sim.playerX) +
+    (sim.vehicleY - sim.playerY) * (sim.vehicleY - sim.playerY)
+  drawSingleVehicleModel3d(
+    veh = veh,
+    worldX = sim.vehicleX,
+    worldY = sim.vehicleY,
+    facingAngle = sim.vehicleFacingAngle,
+    aimX = sim.aimX,
+    aimY = sim.aimY,
+    isOccupied = sim.hudInVehicle,
+    isNearby = distSq <= 0.32f * 0.32f,
+    camX = camX,
+    camY = camY,
+    glowOn = glowOn,
+    pulse = pulse,
+  )
+}
+
+private fun DrawScope.drawSingleVehicleModel3d(
+  veh: com.example.data.model.VehicleCollectionSpec,
+  worldX: Float,
+  worldY: Float,
+  facingAngle: Float,
+  aimX: Float,
+  aimY: Float,
+  isOccupied: Boolean,
+  isNearby: Boolean,
+  camX: Float,
+  camY: Float,
+  glowOn: Boolean,
+  pulse: Float,
+) {
   val w = size.width
   val h = size.height
   if (!w.isFinite() || !h.isFinite() || w <= 1f || h <= 1f) return
-  val vc = worldToPerspectiveScreen(sim.vehicleX, sim.vehicleY, camX, camY, w, h)
+  if (isBehindFirstPersonCamera(worldX, worldY, camX, camY, margin = -0.15f)) return
+  val vc = worldToPerspectiveScreen(worldX, worldY, camX, camY, w, h)
   if (vc.x < -220f || vc.x > w + 220f || vc.y < -220f || vc.y > h + 220f) return
-  val vScale = perspectiveScaleForRelY(sim.vehicleY - camY, w, h) * 1.45f
+  val vScale = perspectiveScaleForRelY(worldY - camY, w, h) * 1.45f
   val vCol = Color(veh.accentHex)
-  val ang = sim.vehicleFacingAngle
+  val ang = facingAngle
   val fx = cos(ang)
   val fy = sin(ang) * 0.72f
   val sx = -sin(ang)
@@ -2367,15 +2964,12 @@ fun DrawScope.drawDeployedWorldVehicle(
     if (stroke != null) drawPath(p, color = stroke, style = Stroke(width = strokeW * vScale))
   }
 
-  val aimLen = kotlin.math.hypot(sim.aimX, sim.aimY).coerceAtLeast(0.001f)
-  val dirX = sim.aimX / aimLen
-  val dirY = sim.aimY / aimLen
+  val aimLen = kotlin.math.hypot(aimX, aimY).coerceAtLeast(0.001f)
+  val dirX = aimX / aimLen
+  val dirY = aimY / aimLen
 
-  // Ground shadow + Interactive boarding ring or driving underglow
-  val distSq = (sim.vehicleX - sim.playerX) * (sim.vehicleX - sim.playerX) +
-    (sim.vehicleY - sim.playerY) * (sim.vehicleY - sim.playerY)
-  if (sim.hudInVehicle || distSq <= 0.30f * 0.30f) {
-    val ringAlpha = if (sim.hudInVehicle) (0.55f + pulse * 0.2f) else (0.35f + pulse * 0.25f)
+  if (isOccupied || isNearby) {
+    val ringAlpha = if (isOccupied) (0.55f + pulse * 0.2f) else (0.35f + pulse * 0.25f)
     drawPoly(
       listOf(pt(36f, 0f), pt(18f, 24f), pt(-22f, 24f), pt(-36f, 0f), pt(-22f, -24f), pt(18f, -24f)),
       fill = vCol.copy(alpha = if (glowOn) 0.12f else 0.05f),
@@ -2389,6 +2983,78 @@ fun DrawScope.drawDeployedWorldVehicle(
   )
 
   when {
+    veh.vehicleType.contains("Train", ignoreCase = true) ||
+      veh.vehicleType.contains("Tram", ignoreCase = true) ||
+      veh.vehicleType.contains("Trolley", ignoreCase = true) ||
+      veh.vehicleType.contains("Bus", ignoreCase = true) -> {
+      val isTrolley = veh.vehicleType.contains("Trolley", ignoreCase = true)
+      val isTram = veh.vehicleType.contains("Tram", ignoreCase = true)
+      val isTrain = veh.vehicleType.contains("Train", ignoreCase = true)
+      val hullHalfLen = if (isTrain) 38f else 33f
+      val bodyFill = when {
+        isTrolley -> Color(0xFF4A1818)
+        isTram -> Color(0xFF102032)
+        else -> Color(0xFF121A2C)
+      }
+      // Lower chassis skirt + bogie wheels
+      drawPoly(
+        listOf(pt(hullHalfLen, -9f, 2f), pt(hullHalfLen, 9f, 2f), pt(hullHalfLen - 6f, 13f, 4f), pt(-hullHalfLen + 4f, 13f, 4f), pt(-hullHalfLen, 9f, 2f), pt(-hullHalfLen, -9f, 2f), pt(-hullHalfLen + 4f, -13f, 4f), pt(hullHalfLen - 6f, -13f, 4f)),
+        fill = Color(0xFF0A101C),
+        stroke = vCol,
+        strokeW = 2.0f,
+      )
+      // Elevated coach shell
+      drawPoly(
+        listOf(pt(hullHalfLen - 2f, -10f, 13f), pt(hullHalfLen - 2f, 10f, 13f), pt(-hullHalfLen + 2f, 10f, 13f), pt(-hullHalfLen + 2f, -10f, 13f)),
+        fill = bodyFill,
+        stroke = vCol.copy(alpha = 0.9f),
+        strokeW = 1.8f,
+      )
+      // Roof deck / Cupola / Pantograph
+      drawPoly(
+        listOf(pt(hullHalfLen - 7f, -6.5f, 18f), pt(hullHalfLen - 7f, 6.5f, 18f), pt(-hullHalfLen + 7f, 6.5f, 18f), pt(-hullHalfLen + 7f, -6.5f, 18f)),
+        fill = if (isTrolley) Color(0xFF78350F) else Color(0xFF1E293B),
+        stroke = if (isTrolley) Color(0xFFFFD54F) else vCol,
+        strokeW = 1.4f,
+      )
+      // Panoramic illuminated windows along side & front windshield
+      drawPoly(
+        listOf(pt(hullHalfLen - 3f, -7f, 11f), pt(hullHalfLen - 3f, 7f, 11f), pt(hullHalfLen - 8f, 7.5f, 15f), pt(hullHalfLen - 8f, -7.5f, 15f)),
+        fill = Color(0xFF38BDF8),
+      )
+      for (wxPos in floatArrayOf(-18f, -4f, 10f)) {
+        drawLine(Color(0xFFFFF59D).copy(alpha = 0.85f), pt(wxPos + 4f, 10.5f, 11f), pt(wxPos - 4f, 10.5f, 11f), strokeWidth = 3.2f * vScale)
+        drawLine(Color(0xFFFFF59D).copy(alpha = 0.85f), pt(wxPos + 4f, -10.5f, 11f), pt(wxPos - 4f, -10.5f, 11f), strokeWidth = 3.2f * vScale)
+      }
+      if (isTrolley || isTrain) {
+        val pantBase = pt(-4f, 0f, 18f)
+        val pantTop = pt(-8f, 0f, 26f)
+        drawLine(Color(0xFFFFD54F), pantBase, pantTop, strokeWidth = 2.0f * vScale)
+        drawLine(Color(0xFF00E5FF), pt(-8f, -7f, 26f), pt(-8f, 7f, 26f), strokeWidth = 2.4f * vScale)
+      }
+      if (isTram) {
+        drawCircle(vCol, radius = 5.5f * vScale, center = pt(0f, 0f, 18.5f), style = Stroke(width = 2.0f * vScale))
+      }
+      // Twin Front Headlamps
+      drawCircle(Color(0xFFFFF59D), radius = 2.6f * vScale, center = pt(hullHalfLen - 1f, -5.5f, 6.5f))
+      drawCircle(Color(0xFFFFF59D), radius = 2.6f * vScale, center = pt(hullHalfLen - 1f, 5.5f, 6.5f))
+    }
+
+    veh.vehicleType.contains("Chariot", ignoreCase = true) ||
+      veh.vehicleType.contains("Skimmer", ignoreCase = true) ||
+      veh.vehicleType.contains("Bike", ignoreCase = true) -> {
+      val hoverZ = 9f + pulse * 2.5f
+      drawPoly(
+        listOf(pt(34f, 0f, hoverZ), pt(12f, 11f, hoverZ + 2f), pt(-22f, 15f, hoverZ), pt(-26f, 0f, hoverZ + 3f), pt(-22f, -15f, hoverZ), pt(12f, -11f, hoverZ + 2f)),
+        fill = Color(0xFF0F1C28),
+        stroke = vCol,
+        strokeW = 2.2f,
+      )
+      drawLine(Color(0xFFFFD54F), pt(28f, 0f, hoverZ + 3f), pt(-20f, 0f, hoverZ + 5f), strokeWidth = 3.2f * vScale, cap = StrokeCap.Round)
+      drawCircle(Color(0xFF00E676), radius = (4f + pulse * 1.6f) * vScale, center = pt(-25f, -7f, hoverZ))
+      drawCircle(Color(0xFF00E676), radius = (4f + pulse * 1.6f) * vScale, center = pt(-25f, 7f, hoverZ))
+    }
+
     veh.vehicleType.contains("Tank", ignoreCase = true) ||
       veh.vehicleType.contains("Carrier", ignoreCase = true) ||
       veh.vehicleType.contains("Tumbler", ignoreCase = true) ||
@@ -2447,7 +3113,8 @@ fun DrawScope.drawDeployedWorldVehicle(
 
     veh.vehicleType.contains("Jet", ignoreCase = true) ||
       veh.vehicleType.contains("Dropship", ignoreCase = true) ||
-      veh.vehicleType.contains("Quinjet", ignoreCase = true) -> {
+      veh.vehicleType.contains("Quinjet", ignoreCase = true) ||
+      veh.vehicleType.contains("Gunship", ignoreCase = true) -> {
       val lift = 22f + pulse * 3f
       // Swept delta wings + side thruster pods
       drawPoly(
@@ -2474,8 +3141,83 @@ fun DrawScope.drawDeployedWorldVehicle(
       drawCircle(Color(0xFFFF9100), radius = flameR, center = pt(-23f, 5f, lift + 1f))
     }
 
+    veh.vehicleType.contains("Collection", ignoreCase = true) -> {
+      // Omni-Collection Convergence Rig: 8-wheel command crawler + Prototype/Infamous/SW/Arkham/MK core
+      for (wf in floatArrayOf(22f, 8f, -8f, -22f)) {
+        for (ws in floatArrayOf(-17f, 17f)) {
+          drawPoly(
+            listOf(pt(wf + 5f, ws - 3.5f, 2f), pt(wf + 5f, ws + 3.5f, 2f), pt(wf - 5f, ws + 3.5f, 2f), pt(wf - 5f, ws - 3.5f, 2f)),
+            fill = Color(0xFF101824),
+            stroke = Color(0xFFFFD54F),
+            strokeW = 1.2f,
+          )
+        }
+      }
+      drawPoly(
+        listOf(pt(34f, -8f, 4f), pt(34f, 8f, 4f), pt(16f, 16f, 6f), pt(-28f, 16f, 6f), pt(-32f, 9f, 4f), pt(-32f, -9f, 4f), pt(-28f, -16f, 6f), pt(16f, -16f, 6f)),
+        fill = Color(0xFF140E26),
+        stroke = vCol,
+        strokeW = 2.4f,
+      )
+      // Slotted blue Conduit thruster rails + Edenian emerald trim
+      drawLine(Color(0xFF00E5FF), pt(22f, -13f, 8f), pt(-22f, -13f, 8f), strokeWidth = 3.2f * vScale)
+      drawLine(Color(0xFF00E676), pt(22f, 13f, 8f), pt(-22f, 13f, 8f), strokeWidth = 3.2f * vScale)
+      // Prismatic Pack-a-Punch / Stasis Reactor Dome
+      val coreC = pt(-2f, 0f, 15f)
+      drawCircle(Color(0xFF080D1A), radius = 10f * vScale, center = coreC)
+      drawCircle(Color(0xFFFFD54F), radius = 10f * vScale, center = coreC, style = Stroke(width = 2.4f * vScale))
+      drawCircle(Color(0xFFE040FB), radius = (5.2f + pulse * 1.6f) * vScale, center = coreC)
+      // Twin Star Wars Kyber barrels
+      drawLine(Color(0xFF40C4FF), pt(4f, -4f, 15f), Offset(coreC.x + dirX * 28f * vScale, coreC.y + dirY * 22f * vScale - 2f), strokeWidth = 3.2f * vScale, cap = StrokeCap.Round)
+      drawLine(Color(0xFFFF3D71), pt(4f, 4f, 15f), Offset(coreC.x + dirX * 28f * vScale, coreC.y + dirY * 22f * vScale + 2f), strokeWidth = 3.2f * vScale, cap = StrokeCap.Round)
+    }
+
+    veh.vehicleType.contains("Cruiser", ignoreCase = true) ||
+      veh.vehicleType.contains("Pickup", ignoreCase = true) -> {
+      val isCruiser = veh.vehicleType.contains("Cruiser", ignoreCase = true)
+      for (wf in floatArrayOf(15f, -15f)) {
+        for (ws in floatArrayOf(-13f, 13f)) {
+          drawPoly(
+            listOf(pt(wf + 5f, ws - 2.5f, 2f), pt(wf + 5f, ws + 2.5f, 2f), pt(wf - 5f, ws + 2.5f, 2f), pt(wf - 5f, ws - 2.5f, 2f)),
+            fill = Color(0xFF0F172A),
+            stroke = Color(0xFF94A3B8),
+            strokeW = 1.2f,
+          )
+        }
+      }
+      drawPoly(
+        listOf(pt(28f, -10f, 4f), pt(28f, 10f, 4f), pt(-26f, 11f, 5f), pt(-26f, -11f, 5f)),
+        fill = if (isCruiser) Color(0xFF0F172A) else Color(0xFF3E2723),
+        stroke = vCol,
+        strokeW = 2.0f,
+      )
+      drawPoly(
+        listOf(pt(14f, -7.5f, 9.5f), pt(14f, 7.5f, 9.5f), pt(if (isCruiser) -14f else -4f, 8f, 9.8f), pt(if (isCruiser) -14f else -4f, -8f, 9.8f)),
+        fill = if (isCruiser) Color(0xFFE2E8F0) else Color(0xFF5D4037),
+        stroke = Color(0xFF1E293B),
+        strokeW = 1.2f,
+      )
+      drawPoly(
+        listOf(pt(13f, -6f, 9.8f), pt(13f, 6f, 9.8f), pt(4f, 6.8f, 11.2f), pt(4f, -6.8f, 11.2f)),
+        fill = Color(0xFF38BDF8),
+      )
+      if (isCruiser) {
+        drawLine(Color(0xFFFF1744), pt(-2f, -6f, 11.5f), pt(-2f, 0f, 11.5f), strokeWidth = 3.5f * vScale)
+        drawLine(Color(0xFF2979FF), pt(-2f, 0f, 11.5f), pt(-2f, 6f, 11.5f), strokeWidth = 3.5f * vScale)
+      } else {
+        drawPoly(
+          listOf(pt(-6f, -7.5f, 7f), pt(-6f, 7.5f, 7f), pt(-24f, 7.5f, 7f), pt(-24f, -7.5f, 7f)),
+          fill = Color(0xFF1F2937),
+          stroke = Color(0xFFFFB74D),
+          strokeW = 1.2f,
+        )
+      }
+      drawCircle(Color(0xFFFFF59D), radius = 2.4f * vScale, center = pt(27f, -6f, 5f))
+      drawCircle(Color(0xFFFFF59D), radius = 2.4f * vScale, center = pt(27f, 6f, 5f))
+    }
+
     else -> {
-      // Sculpted Supercar / Destiny Sparrow / Bat-Interceptor 2.5D wedge
+      // Sculpted Supercar / Bat-Interceptor 2.5D wedge
       for (wf in floatArrayOf(16f, -15f)) {
         for (ws in floatArrayOf(-13f, 13f)) {
           drawPoly(
@@ -2518,7 +3260,7 @@ fun DrawScope.drawDeployedWorldVehicle(
       // Headlights & Boost Exhausts
       drawCircle(Color(0xFFFFF59D), radius = 2.4f * vScale, center = pt(27f, -6f, 5f))
       drawCircle(Color(0xFFFFF59D), radius = 2.4f * vScale, center = pt(27f, 6f, 5f))
-      if (sim.hudInVehicle) {
+      if (isOccupied) {
         drawCircle(Color(0xFFFF6D00), radius = (3.4f + pulse * 1.4f) * vScale, center = pt(-29f, -4f, 5f))
         drawCircle(Color(0xFFFF6D00), radius = (3.4f + pulse * 1.4f) * vScale, center = pt(-29f, 4f, 5f))
       }
@@ -2526,21 +3268,253 @@ fun DrawScope.drawDeployedWorldVehicle(
   }
 }
 
-fun formatRoundRoman(round: Long): String {
-  if (round <= 0L) return "0"
-  if (round > 399L) return round.toString()
-  val values = intArrayOf(100, 90, 50, 40, 10, 9, 5, 4, 1)
-  val symbols = arrayOf("C", "XC", "L", "XL", "X", "IX", "V", "IV", "I")
-  var rem = round.toInt()
-  val sb = StringBuilder()
-  for (i in values.indices) {
-    while (rem >= values[i]) {
-      rem -= values[i]
-      sb.append(symbols[i])
+private fun DrawScope.drawAmbientNonDrivableVehicles(
+  sim: ArenaSimState,
+  camX: Float,
+  camY: Float,
+  glowOn: Boolean,
+  pulse: Float,
+) {
+  val w = size.width
+  val h = size.height
+  if (!w.isFinite() || !h.isFinite() || w <= 1f || h <= 1f) return
+  for (i in 0 until sim.ambientNonDrivableVehicles.size) {
+    val av = sim.ambientNonDrivableVehicles.getOrNull(i) ?: continue
+    if (isBehindFirstPersonCamera(av.x, av.y, camX, camY, margin = -0.15f)) continue
+    val vc = worldToPerspectiveScreen(av.x, av.y, camX, camY, w, h)
+    if (vc.x < -180f || vc.x > w + 180f || vc.y < -180f || vc.y > h + 180f) continue
+    val s = perspectiveScaleForRelY(av.y - camY, w, h) * 1.32f
+    val ang = av.facingAngle
+    val fx = cos(ang)
+    val fy = sin(ang) * 0.72f
+    val sx = -sin(ang)
+    val sy = cos(ang) * 0.72f
+
+    fun apt(fwd: Float, side: Float, lift: Float = 0f): Offset =
+      Offset(vc.x + (fwd * fx + side * sx) * s, vc.y + (fwd * fy + side * sy) * s - lift * s)
+
+    fun apoly(pts: List<Offset>, fill: Color, stroke: Color? = null, sw: Float = 1.6f) {
+      val p = Path().apply {
+        moveTo(pts[0].x, pts[0].y)
+        for (idx in 1 until pts.size) lineTo(pts[idx].x, pts[idx].y)
+        close()
+      }
+      drawPath(p, color = fill)
+      if (stroke != null) drawPath(p, color = stroke, style = Stroke(width = sw * s))
+    }
+
+    val halfLen = when (av.kind) {
+      ArenaAmbientVehicleKind.BOX_TRUCK -> 31f
+      ArenaAmbientVehicleKind.EMERGENCY_AMBULANCE -> 28f
+      ArenaAmbientVehicleKind.FORKLIFT_LOADER -> 18f
+      else -> 24f
+    }
+    val halfWid = if (av.kind == ArenaAmbientVehicleKind.FORKLIFT_LOADER) 9.5f else 11.5f
+    apoly(
+      listOf(apt(halfLen + 2f, -halfWid), apt(halfLen + 2f, halfWid), apt(-halfLen - 2f, halfWid), apt(-halfLen - 2f, -halfWid)),
+      fill = Color.Black.copy(alpha = 0.36f),
+    )
+    val shellFill = if (av.isWrecked) Color(0xFF263238) else Color(0xFF152033)
+    apoly(
+      listOf(apt(halfLen, -halfWid, 5f), apt(halfLen, halfWid, 5f), apt(-halfLen, halfWid, 5f), apt(-halfLen, -halfWid, 5f)),
+      fill = shellFill,
+      stroke = av.accentColor.copy(alpha = if (av.isWrecked) 0.45f else 0.85f),
+      sw = 1.6f,
+    )
+    when (av.kind) {
+      ArenaAmbientVehicleKind.EMERGENCY_AMBULANCE -> {
+        apoly(
+          listOf(apt(halfLen - 6f, -9f, 12f), apt(halfLen - 6f, 9f, 12f), apt(-halfLen + 2f, 9f, 12f), apt(-halfLen + 2f, -9f, 12f)),
+          fill = Color(0xFFF1F5F9),
+          stroke = Color(0xFFFF3D71),
+          sw = 1.4f,
+        )
+        drawLine(Color(0xFFFF1744), apt(-4f, -4f, 12.5f), apt(-4f, 4f, 12.5f), strokeWidth = 2.6f * s)
+        drawLine(Color(0xFFFF1744), apt(-8f, 0f, 12.5f), apt(0f, 0f, 12.5f), strokeWidth = 2.6f * s)
+        if (glowOn) {
+          drawCircle(Color(0xFFFF1744).copy(alpha = 0.45f + pulse * 0.45f), radius = 3.2f * s, center = apt(halfLen - 10f, 0f, 13f))
+        }
+      }
+      ArenaAmbientVehicleKind.FORKLIFT_LOADER -> {
+        drawLine(Color(0xFFCFD8DC), apt(halfLen, -5f, 2f), apt(halfLen + 11f, -5f, 2f), strokeWidth = 2.8f * s)
+        drawLine(Color(0xFFCFD8DC), apt(halfLen, 5f, 2f), apt(halfLen + 11f, 5f, 2f), strokeWidth = 2.8f * s)
+        apoly(
+          listOf(apt(4f, -6f, 11f), apt(4f, 6f, 11f), apt(-12f, 6f, 11f), apt(-12f, -6f, 11f)),
+          fill = Color(0xFFFF9100),
+          stroke = Color(0xFF1E293B),
+          sw = 1.4f,
+        )
+      }
+      ArenaAmbientVehicleKind.BOX_TRUCK, ArenaAmbientVehicleKind.SERVICE_VAN -> {
+        apoly(
+          listOf(apt(halfLen - 10f, -9.5f, 12f), apt(halfLen - 10f, 9.5f, 12f), apt(-halfLen + 2f, 9.5f, 12f), apt(-halfLen + 2f, -9.5f, 12f)),
+          fill = Color(0xFF1E293B),
+          stroke = av.accentColor.copy(alpha = 0.75f),
+          sw = 1.4f,
+        )
+      }
+      ArenaAmbientVehicleKind.SEDAN -> {
+        apoly(
+          listOf(apt(8f, -7.5f, 9f), apt(8f, 7.5f, 9f), apt(-11f, 8f, 9f), apt(-11f, -8f, 9f)),
+          fill = if (av.isWrecked) Color(0xFF37474F) else av.accentColor.copy(alpha = 0.85f),
+          stroke = Color(0xFF0F172A),
+          sw = 1.2f,
+        )
+        apoly(
+          listOf(apt(7f, -6f, 9.5f), apt(7f, 6f, 9.5f), apt(1f, 6.5f, 10.2f), apt(1f, -6.5f, 10.2f)),
+          fill = if (av.isWrecked) Color(0xFF1E293B) else Color(0xFF38BDF8),
+        )
+      }
     }
   }
-  return sb.toString()
 }
+
+private fun DrawScope.drawTransitLinesAndVehicles(
+  sim: ArenaSimState,
+  camX: Float,
+  camY: Float,
+  glowOn: Boolean,
+  pulse: Float,
+) {
+  val w = size.width
+  val h = size.height
+  if (!w.isFinite() || !h.isFinite() || w <= 1f || h <= 1f) return
+  val resScale = canvasDensityScale(w, h)
+
+  for (i in 0 until sim.transitUnits.size) {
+    val tu = sim.transitUnits.getOrNull(i) ?: continue
+    // 1. Draw full track / maglev guideway / overhead streetcar catenary wire
+    val steps = 20
+    val dx = (tu.x2 - tu.x1)
+    val dy = (tu.y2 - tu.y1)
+    val len = kotlin.math.hypot(dx, dy).coerceAtLeast(0.01f)
+    val nx = -dy / len
+    val ny = dx / len
+    val railHalf = when (tu.kind) {
+      ArenaTransitKind.EXPRESS_TRAIN -> 0.065f
+      ArenaTransitKind.MINING_TRAM -> 0.052f
+      ArenaTransitKind.STREET_TROLLEY -> 0.044f
+      ArenaTransitKind.ARMORED_BUS -> 0.055f
+    }
+
+    for (s in 0 until steps) {
+      val f0 = s / steps.toFloat()
+      val f1 = (s + 1) / steps.toFloat()
+      val wx0 = tu.x1 + dx * f0
+      val wy0 = tu.y1 + dy * f0
+      val wx1 = tu.x1 + dx * f1
+      val wy1 = tu.y1 + dy * f1
+      if (isBehindFirstPersonCamera((wx0 + wx1) * 0.5f, (wy0 + wy1) * 0.5f, camX, camY, margin = -0.35f)) continue
+      val a0 = worldToPerspectiveScreen(wx0 - nx * railHalf, wy0 - ny * railHalf, camX, camY, w, h)
+      val a1 = worldToPerspectiveScreen(wx1 - nx * railHalf, wy1 - ny * railHalf, camX, camY, w, h)
+      val b0 = worldToPerspectiveScreen(wx0 + nx * railHalf, wy0 + ny * railHalf, camX, camY, w, h)
+      val b1 = worldToPerspectiveScreen(wx1 + nx * railHalf, wy1 + ny * railHalf, camX, camY, w, h)
+      if (tu.kind == ArenaTransitKind.ARMORED_BUS) {
+        drawLine(tu.accentColor.copy(alpha = 0.28f), a0, a1, strokeWidth = 2f * resScale)
+        drawLine(tu.accentColor.copy(alpha = 0.28f), b0, b1, strokeWidth = 2f * resScale)
+      } else {
+        drawLine(Color(0xFF90A4AE), a0, a1, strokeWidth = 2.6f * resScale)
+        drawLine(Color(0xFF90A4AE), b0, b1, strokeWidth = 2.6f * resScale)
+        drawLine(Color(0xFF5D4037), a0, b0, strokeWidth = 3.0f * resScale)
+      }
+      if (tu.kind == ArenaTransitKind.STREET_TROLLEY) {
+        val wire0 = world3dToScreen(wx0, wy0, 0.22f, camX, camY, w, h)
+        val wire1 = world3dToScreen(wx1, wy1, 0.22f, camX, camY, w, h)
+        drawLine(Color(0xFFFFD54F).copy(alpha = 0.55f), wire0, wire1, strokeWidth = 1.6f * resScale)
+      }
+    }
+
+    // 2. Draw moving multi-car Train / Tram / Trolley / Bus body
+    val ux = tu.currentX()
+    val uy = tu.currentY()
+    if (isBehindFirstPersonCamera(ux, uy, camX, camY, margin = -0.2f)) continue
+    val uc = worldToPerspectiveScreen(ux, uy, camX, camY, w, h)
+    if (uc.x < -260f || uc.x > w + 260f || uc.y < -260f || uc.y > h + 260f) continue
+    val vScale = perspectiveScaleForRelY(uy - camY, w, h) * 1.48f
+    val ang = tu.headingAngle()
+    val fx = cos(ang)
+    val fy = sin(ang) * 0.72f
+    val sx = -sin(ang)
+    val sy = cos(ang) * 0.72f
+
+    fun carPt(fwd: Float, side: Float, lift: Float = 0f): Offset =
+      Offset(uc.x + (fwd * fx + side * sx) * vScale, uc.y + (fwd * fy + side * sy) * vScale - lift * vScale)
+
+    fun carPoly(pts: List<Offset>, fill: Color, stroke: Color, strokeW: Float = 2f) {
+      val p = Path().apply {
+        moveTo(pts[0].x, pts[0].y)
+        for (idx in 1 until pts.size) lineTo(pts[idx].x, pts[idx].y)
+        close()
+      }
+      drawPath(p, color = fill)
+      drawPath(p, color = stroke, style = Stroke(width = strokeW * vScale))
+    }
+
+    val carOffsets = when (tu.kind) {
+      ArenaTransitKind.EXPRESS_TRAIN -> floatArrayOf(0f, -68f, -134f)
+      ArenaTransitKind.MINING_TRAM -> floatArrayOf(0f, -54f)
+      ArenaTransitKind.STREET_TROLLEY -> floatArrayOf(0f)
+      ArenaTransitKind.ARMORED_BUS -> floatArrayOf(0f)
+    }
+    val carHalf = when (tu.kind) {
+      ArenaTransitKind.EXPRESS_TRAIN -> 30f
+      ArenaTransitKind.MINING_TRAM -> 24f
+      else -> 32f
+    }
+    val hullFill = when (tu.kind) {
+      ArenaTransitKind.STREET_TROLLEY -> Color(0xFF4E1616)
+      ArenaTransitKind.MINING_TRAM -> Color(0xFF0E2334)
+      ArenaTransitKind.EXPRESS_TRAIN -> Color(0xFF101B2E)
+      ArenaTransitKind.ARMORED_BUS -> Color(0xFF1F2937)
+    }
+
+    carOffsets.forEachIndexed { cIdx, cShift ->
+      val fFront = cShift + carHalf
+      val fBack = cShift - carHalf
+      // Shadow
+      carPoly(
+        listOf(carPt(fFront + 4f, -13f), carPt(fFront + 4f, 13f), carPt(fBack - 4f, 13f), carPt(fBack - 4f, -13f)),
+        fill = Color.Black.copy(alpha = 0.42f),
+        stroke = Color.Transparent,
+      )
+      // Car body
+      carPoly(
+        listOf(carPt(fFront, -10f, 12f), carPt(fFront, 10f, 12f), carPt(fBack, 10f, 12f), carPt(fBack, -10f, 12f)),
+        fill = hullFill,
+        stroke = tu.accentColor,
+        strokeW = 2.0f,
+      )
+      // Roof
+      carPoly(
+        listOf(carPt(fFront - 5f, -7f, 17f), carPt(fFront - 5f, 7f, 17f), carPt(fBack + 5f, 7f, 17f), carPt(fBack + 5f, -7f, 17f)),
+        fill = if (tu.kind == ArenaTransitKind.STREET_TROLLEY) Color(0xFF78350F) else Color(0xFF1E293B),
+        stroke = tu.accentColor.copy(alpha = 0.85f),
+        strokeW = 1.4f,
+      )
+      // Side illuminated windows
+      for (winIdx in -1..1) {
+        val wf = cShift + winIdx * 12f
+        drawLine(Color(0xFFFFF59D), carPt(wf + 3f, 10.2f, 10f), carPt(wf - 3f, 10.2f, 10f), strokeWidth = 3.2f * vScale)
+        drawLine(Color(0xFFFFF59D), carPt(wf + 3f, -10.2f, 10f), carPt(wf - 3f, -10.2f, 10f), strokeWidth = 3.2f * vScale)
+      }
+      if (cIdx == 0) {
+        // Front Headlight Beam & Driver Windshield
+        carPoly(
+          listOf(carPt(fFront - 1f, -6.5f, 10f), carPt(fFront - 1f, 6.5f, 10f), carPt(fFront - 6f, 7f, 14f), carPt(fFront - 6f, -7f, 14f)),
+          fill = Color(0xFF00E5FF),
+          stroke = Color.Transparent,
+        )
+        drawCircle(Color(0xFFFFF59D), radius = (3.4f + if (glowOn) pulse * 1.4f else 0f) * vScale, center = carPt(fFront + 1f, 0f, 6f))
+        if (tu.kind == ArenaTransitKind.STREET_TROLLEY || tu.kind == ArenaTransitKind.EXPRESS_TRAIN) {
+          drawLine(Color(0xFFFFD54F), carPt(cShift, 0f, 17f), carPt(cShift - 4f, 0f, 25f), strokeWidth = 2f * vScale)
+          drawLine(Color(0xFF00E5FF), carPt(cShift - 4f, -6f, 25f), carPt(cShift - 4f, 6f, 25f), strokeWidth = 2.2f * vScale)
+        }
+      }
+    }
+  }
+}
+
+fun formatRoundRoman(round: Long): String = round.coerceAtLeast(0L).toString()
 
 private fun DrawScope.drawCharacterStyleCompanion(
   center: Offset,
@@ -2888,5 +3862,196 @@ private fun DrawScope.drawSketchbookRelic(
       drawLine(Color(0xFF00E5FF), Offset(hover.x + r * 0.8f, hover.y + r * 0.8f), Offset(hover.x - r * 0.8f, hover.y - r * 0.8f), strokeWidth = 4.2f * s, cap = StrokeCap.Round)
       drawCircle(Color(0xFFFF1744), radius = 5f * s, center = hover)
     }
+    DrawingEasterEggKind.DOOMSDAY_BONE_CREST -> {
+      val r = 18f * s
+      drawCircle(Color(0xFF142A1B), radius = r * 0.68f, center = hover)
+      drawCircle(Color(0xFF00E676), radius = r * 0.68f, center = hover, style = Stroke(width = 2.4f * s))
+      for (spIdx in 0..5) {
+        val a = relicRad(0.018f, spIdx * (PI.toFloat() / 3f))
+        drawLine(Color(0xFFF5EFE6), Offset(hover.x + cos(a) * r * 0.52f, hover.y + sin(a) * r * 0.52f), Offset(hover.x + cos(a) * r * 1.12f, hover.y + sin(a) * r * 1.12f), strokeWidth = 3.2f * s, cap = StrokeCap.Round)
+      }
+      drawCircle(Color(0xFFFF3D00), radius = 5.2f * s, center = hover)
+    }
   }
 }
+
+fun DrawScope.drawFirstPersonViewmodel(
+  sim: ArenaSimState,
+  primaryColor: Color,
+  secondaryColor: Color,
+  visorColor: Color,
+  tracerColor: Color,
+  pulse: Float,
+  glowOn: Boolean,
+) {
+  val w = size.width
+  val h = size.height
+  if (!w.isFinite() || !h.isFinite() || w <= 1f || h <= 1f) return
+  val scale = canvasDensityScale(w, h)
+  val horizonY = h * activeHorizonRatio()
+  val swayX = sin(sim.frameTick * 0.18f) * (if (sim.hudSprinting) 9f else 3f) * scale
+  val swayY = abs(cos(sim.frameTick * 0.18f)) * (if (sim.hudSprinting) 7f else 2f) * scale
+  val recoilPx = (sim.fireAutoTicker * 1.4f).coerceIn(0f, 16f) * scale
+
+  // Subtle helmet visor perimeter frame
+  val visorAlpha = 0.24f + pulse * 0.08f
+  val bracketLen = 42f * scale
+  drawLine(visorColor.copy(alpha = visorAlpha), Offset(14f * scale, 14f * scale), Offset(14f * scale + bracketLen, 14f * scale), strokeWidth = 2.6f * scale)
+  drawLine(visorColor.copy(alpha = visorAlpha), Offset(14f * scale, 14f * scale), Offset(14f * scale, 14f * scale + bracketLen * 0.65f), strokeWidth = 2.6f * scale)
+  drawLine(visorColor.copy(alpha = visorAlpha), Offset(w - 14f * scale, 14f * scale), Offset(w - 14f * scale - bracketLen, 14f * scale), strokeWidth = 2.6f * scale)
+  drawLine(visorColor.copy(alpha = visorAlpha), Offset(w - 14f * scale, 14f * scale), Offset(w - 14f * scale, 14f * scale + bracketLen * 0.65f), strokeWidth = 2.6f * scale)
+
+  // Center Precision First-Person Crosshair on Horizon
+  val cx = w * 0.5f
+  val cy = (horizonY + (h - horizonY) * 0.34f).coerceIn(h * 0.28f, h * 0.62f)
+  val gap = (8f + recoilPx * 0.35f) * scale
+  val arm = 10f * scale
+  drawLine(tracerColor.copy(alpha = 0.90f), Offset(cx - gap - arm, cy), Offset(cx - gap, cy), strokeWidth = 2.4f * scale, cap = StrokeCap.Round)
+  drawLine(tracerColor.copy(alpha = 0.90f), Offset(cx + gap, cy), Offset(cx + gap + arm, cy), strokeWidth = 2.4f * scale, cap = StrokeCap.Round)
+  drawLine(tracerColor.copy(alpha = 0.90f), Offset(cx, cy - gap - arm), Offset(cx, cy - gap), strokeWidth = 2.4f * scale, cap = StrokeCap.Round)
+  drawLine(tracerColor.copy(alpha = 0.90f), Offset(cx, cy + gap), Offset(cx, cy + gap + arm), strokeWidth = 2.4f * scale, cap = StrokeCap.Round)
+  drawCircle(Color.White, radius = 2.2f * scale, center = Offset(cx, cy))
+
+  // Left Support Gauntlet Forearm
+  val leftArmPath = Path().apply {
+    moveTo(w * 0.14f + swayX, h + 10f)
+    lineTo(w * 0.29f + swayX, h * 0.78f + swayY + recoilPx * 0.5f)
+    lineTo(w * 0.37f + swayX, h * 0.82f + swayY + recoilPx * 0.5f)
+    lineTo(w * 0.25f + swayX, h + 10f)
+    close()
+  }
+  drawPath(leftArmPath, color = Color(0xFF101829))
+  drawPath(leftArmPath, color = secondaryColor, style = Stroke(width = 2.4f * scale))
+
+  // Right Foreground Weapon Barrel & Gauntlet
+  val muzzle = Offset(w * 0.61f + swayX * 0.6f, h * 0.66f + swayY + recoilPx)
+  val receiverBase = Offset(w * 0.78f + swayX, h + 12f)
+  val gunPath = Path().apply {
+    moveTo(muzzle.x - 12f * scale, muzzle.y)
+    lineTo(muzzle.x + 14f * scale, muzzle.y - 6f * scale)
+    lineTo(receiverBase.x + 26f * scale, receiverBase.y)
+    lineTo(receiverBase.x - 28f * scale, receiverBase.y)
+    close()
+  }
+  drawPath(gunPath, color = Color(0xFF0B1220))
+  drawPath(gunPath, color = primaryColor, style = Stroke(width = 2.6f * scale))
+  drawLine(
+    color = tracerColor,
+    start = Offset(muzzle.x + 2f * scale, muzzle.y + 4f * scale),
+    end = Offset(receiverBase.x - 4f * scale, receiverBase.y - 12f * scale),
+    strokeWidth = 3.2f * scale,
+    cap = StrokeCap.Round,
+  )
+  if (glowOn) {
+    drawCircle(tracerColor.copy(alpha = 0.25f + pulse * 0.22f), radius = 16f * scale, center = muzzle)
+  }
+  drawCircle(Color.White.copy(alpha = 0.85f), radius = 4f * scale, center = muzzle)
+}
+
+fun DrawScope.drawMultiCamPipViewport(
+  sim: ArenaSimState,
+  primaryCamX: Float,
+  primaryCamY: Float,
+  accentColor: Color,
+  hostileColor: Color,
+  allyColor: Color,
+  glowOn: Boolean,
+  pulse: Float,
+) {
+  val w = size.width
+  val h = size.height
+  if (!w.isFinite() || !h.isFinite() || w <= 120f || h <= 120f) return
+  val resScale = canvasDensityScale(w, h)
+  val pipW = (w * 0.23f).coerceIn(112f * resScale, 220f * resScale)
+  val pipH = (pipW * 0.64f).coerceIn(72f * resScale, 148f * resScale)
+  val radarOffset = 98f * resScale
+  val pipX = (w - pipW - 12f * resScale).coerceAtLeast(12f)
+  val pipY = (radarOffset + 14f * resScale).coerceAtMost(h - pipH - 12f)
+  val tl = Offset(pipX, pipY)
+  val pipSize = Size(pipW, pipH)
+
+  // Camera Feed Background
+  drawRoundRect(
+    color = Color(0xDC060B17),
+    topLeft = tl,
+    size = pipSize,
+    cornerRadius = CornerRadius(8f * resScale, 8f * resScale),
+  )
+
+  val pipCenter = Offset(pipX + pipW * 0.5f, pipY + pipH * 0.5f)
+  val scopeWorld = 4.6f
+  val focusX = primaryCamX + 0.5f
+  val focusY = primaryCamY + 0.5f
+  val isOverheadPip = sim.hudCameraPerspective != CameraPerspective.TOP_DOWN
+
+  fun pipPoint(wx: Float, wy: Float): Offset? {
+    val dx = (wx - focusX) / scopeWorld
+    val dy = (wy - focusY) / scopeWorld
+    val px: Float
+    val py: Float
+    if (isOverheadPip) {
+      // Tactical Drone Overhead CAM 2 Feed
+      px = pipCenter.x + dx * (pipW * 0.48f)
+      py = pipCenter.y + dy * (pipH * 0.48f)
+    } else {
+      // Angled Chase Rear-View CAM 2 Feed when main camera is Top-Down
+      val yaw = sim.cameraYawRad
+      val cosY = cos(yaw)
+      val sinY = sin(yaw)
+      val right = -dx * sinY + dy * cosY
+      val fwd = dx * cosY + dy * sinY
+      px = pipCenter.x + right * (pipW * 0.52f)
+      py = pipCenter.y - fwd * (pipH * 0.36f) + 6f * resScale
+    }
+    if (px < pipX + 4f || px > pipX + pipW - 4f || py < pipY + 4f || py > pipY + pipH - 4f) return null
+    return Offset(px, py)
+  }
+
+  // Subtle tactical crosshairs inside PiP feed
+  drawLine(accentColor.copy(alpha = 0.22f), Offset(pipCenter.x, pipY + 4f), Offset(pipCenter.x, pipY + pipH - 4f), strokeWidth = 1f)
+  drawLine(accentColor.copy(alpha = 0.22f), Offset(pipX + 4f, pipCenter.y), Offset(pipX + pipW - 4f, pipCenter.y), strokeWidth = 1f)
+
+  // Buildings in PiP
+  for (i in 0 until sim.buildings.size) {
+    val b = sim.buildings.getOrNull(i) ?: continue
+    pipPoint(b.x + b.width * 0.5f, b.y + b.height * 0.5f)?.let { bp ->
+      val bw = 8f * resScale
+      val bh = 6f * resScale
+      drawRect(b.accentColor.copy(alpha = 0.55f), topLeft = Offset(bp.x - bw * 0.5f, bp.y - bh * 0.5f), size = Size(bw, bh))
+      drawRect(b.accentColor, topLeft = Offset(bp.x - bw * 0.5f, bp.y - bh * 0.5f), size = Size(bw, bh), style = Stroke(width = 1f))
+    }
+  }
+
+  // Hostiles in PiP
+  for (i in 0 until sim.hostiles.size) {
+    val e = sim.hostiles.getOrNull(i) ?: continue
+    pipPoint(e.x, e.y)?.let { ep ->
+      drawCircle(if (e.isBoss) Color(0xFFFFAB40) else hostileColor, radius = (if (e.isBoss) 3.8f else 2.2f) * resScale, center = ep)
+    }
+  }
+
+  // Player & View Cone in PiP
+  pipPoint(sim.playerX, sim.playerY)?.let { pp ->
+    val coneAng = sim.cameraYawRad
+    val coneLen = 16f * resScale
+    val conePath = Path().apply {
+      moveTo(pp.x, pp.y)
+      lineTo(pp.x + cos(coneAng - 0.36f) * coneLen, pp.y + sin(coneAng - 0.36f) * coneLen)
+      lineTo(pp.x + cos(coneAng + 0.36f) * coneLen, pp.y + sin(coneAng + 0.36f) * coneLen)
+      close()
+    }
+    drawPath(conePath, color = accentColor.copy(alpha = 0.28f))
+    drawCircle(allyColor, radius = 3.2f * resScale, center = pp)
+  }
+
+  // PiP Bezel & Live CAM 2 REC indicator
+  drawRoundRect(
+    color = accentColor.copy(alpha = 0.85f),
+    topLeft = tl,
+    size = pipSize,
+    cornerRadius = CornerRadius(8f * resScale, 8f * resScale),
+    style = Stroke(width = 1.8f * resScale),
+  )
+  drawCircle(Color(0xFFFF1744).copy(alpha = if (glowOn) 0.55f + pulse * 0.45f else 0.9f), radius = 3.2f * resScale, center = Offset(pipX + 10f * resScale, pipY + 10f * resScale))
+}
+

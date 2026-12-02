@@ -36,6 +36,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.MenuLazyColumn
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
@@ -194,7 +196,7 @@ fun MediaVaultScreen(
       filteredArtworks.chunked(columns)
     }
 
-    LazyColumn(
+    MenuLazyColumn(
       modifier = Modifier.fillMaxSize(),
       contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1020,10 +1022,14 @@ fun VaultArtworkLightboxContent(
         .heightIn(max = maxDialogH)
         .border(1.5.dp, Color(linkedWorld.accentHex).copy(alpha = 0.7f), RoundedCornerShape(22.dp)),
     ) {
-      Column(
-        modifier = Modifier.padding(14.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
+      ScrollbarColumnContainer(
+        scrollState = rememberScrollState(),
+        modifier = Modifier.fillMaxWidth(),
+      ) { scrollState ->
+        Column(
+          modifier = Modifier.padding(14.dp).verticalScroll(scrollState),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
         // Top Header + Rotate + Close
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -1153,6 +1159,7 @@ fun VaultArtworkLightboxContent(
             Icon(AppIcons.SkipNext, contentDescription = "Next artwork", modifier = Modifier.size(18.dp))
           }
         }
+      }
       }
     }
   }

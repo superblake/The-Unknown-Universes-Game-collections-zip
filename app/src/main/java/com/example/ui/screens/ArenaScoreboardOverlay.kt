@@ -19,9 +19,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import com.example.ui.components.MenuLazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -129,7 +129,7 @@ fun ArenaScoreboardDialog(
                 overflow = TextOverflow.Ellipsis,
               )
               Text(
-                "ROUND ${formatRoundRoman(sim.hudWave)} (${sim.hudWave}) • TIME $timeFormatted • ${sim.hudCurrentSectionName.uppercase()} • 18ms PING",
+                "ROUND ${sim.hudWave} • TIME $timeFormatted • ${sim.hudCurrentSectionName.uppercase()} • 18ms PING",
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFF94A3B8),
                 maxLines = 1,
@@ -171,7 +171,7 @@ fun ArenaScoreboardDialog(
 
         Spacer(Modifier.height(8.dp))
 
-        LazyColumn(
+        MenuLazyColumn(
           modifier = Modifier
             .weight(1f)
             .fillMaxWidth(),

@@ -23,11 +23,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.ui.components.MenuLazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -229,7 +229,7 @@ fun CatsPlushiesAndVoiceDialog(
         when (selectedTab) {
           0 -> {
             val healMult = progression.healingCompanionPowerMult()
-            LazyColumn(
+            MenuLazyColumn(
               modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -376,7 +376,7 @@ fun CatsPlushiesAndVoiceDialog(
           }
 
           1 -> {
-            LazyColumn(
+            MenuLazyColumn(
               modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -510,7 +510,7 @@ fun CatsPlushiesAndVoiceDialog(
 
           2 -> {
             val totals = progression.stuffedTotals()
-            LazyColumn(
+            MenuLazyColumn(
               modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -645,7 +645,7 @@ fun CatsPlushiesAndVoiceDialog(
 
               Spacer(Modifier.height(6.dp))
 
-              LazyColumn(
+              MenuLazyColumn(
                 modifier = Modifier
                   .weight(1f)
                   .fillMaxWidth(),

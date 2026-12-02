@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import com.example.ui.components.MenuLazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -128,7 +128,7 @@ fun WeaponCustomizationTab(
   val wpnStarCost = UpgradeCosts.weaponStar(wpnStar)
   val (wpnCur, wpnNeed) = ProgressionCatalog.xpProgressInCurrentWeaponLevel(wpnXp)
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("weapon_customization_list"),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -683,7 +683,7 @@ fun CharacterCustomizationTab(
   val capePath = remember { Path() }
   val torsoPath = remember { Path() }
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("character_customization_list"),
     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1141,7 +1141,7 @@ fun LevelCustomizationTab(
   val activeNg = progression.ngPlusSpec
   val combinedRewardMult = progression.combinedGameplayRewardMultiplier(activeWorldId)
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("level_customization_list"),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1469,7 +1469,7 @@ fun EquipmentCustomizationTab(
   onOpenForgeEquipment: (() -> Unit)? = null,
 ) {
   val haptic = LocalHapticFeedback.current
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize(),
     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1773,7 +1773,7 @@ fun GearCustomizationTab(
   onOpenForgeGear: (() -> Unit)? = null,
 ) {
   val haptic = LocalHapticFeedback.current
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize(),
     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2068,7 +2068,7 @@ fun SkillTreeTab(
   val filtered = if (selectedCategory == "ALL") nodes else nodes.filter { it.category == selectedCategory }
   val unlockedCount = nodes.count { it.unlocked }
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize(),
     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),

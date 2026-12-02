@@ -47,6 +47,7 @@ import com.example.data.model.MissionState
 import com.example.data.model.MissionsCatalog
 import com.example.data.model.MultiverseArsenalCatalog
 import com.example.data.model.UniverseCatalog
+import com.example.ui.components.MenuLazyColumn
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -74,7 +75,7 @@ fun MissionsTab(
   val completedCount = filteredMissions.count { it.completed }
   val totalCount = filteredMissions.size.coerceAtLeast(1)
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("missions_tab_list"),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),

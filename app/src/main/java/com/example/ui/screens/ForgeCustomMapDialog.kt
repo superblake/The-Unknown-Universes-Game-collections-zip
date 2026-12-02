@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -124,13 +125,17 @@ fun ForgeCustomMapDialog(
         )
         Spacer(Modifier.height(12.dp))
 
-        Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .weight(1f, fill = false)
-            .verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        ScrollbarColumnContainer(
+          scrollState = rememberScrollState(),
+          modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+        ) { scrollState ->
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .verticalScroll(scrollState)
+              .padding(end = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
           Text(
             text = "1-TAP QUICK MAP PRESETS",
             style = MaterialTheme.typography.labelSmall,
@@ -283,6 +288,7 @@ fun ForgeCustomMapDialog(
                 )
               }
             }
+          }
           }
         }
 

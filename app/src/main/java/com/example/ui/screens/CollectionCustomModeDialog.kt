@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -93,13 +94,17 @@ fun CollectionCustomModeDialog(
     text = {
       BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val bodyMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 500.dp) else 460.dp
-        Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = bodyMaxH)
-            .verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        ScrollbarColumnContainer(
+          scrollState = rememberScrollState(),
+          modifier = Modifier.fillMaxWidth().heightIn(max = bodyMaxH),
+        ) { scrollState ->
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .verticalScroll(scrollState)
+              .padding(end = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
         // Normal Mode <-> Custom Mode Switcher
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -415,6 +420,7 @@ fun CollectionCustomModeDialog(
           onCheckedChange = { draft = draft.copy(enabled = true, disableWonderDrops = it) },
           testTag = "custom_mode_no_wonder_switch",
         )
+      }
       }
       }
     },

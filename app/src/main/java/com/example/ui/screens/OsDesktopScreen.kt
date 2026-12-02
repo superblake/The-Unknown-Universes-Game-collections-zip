@@ -35,6 +35,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import com.example.export.SteamWorkshopImportPreview
+import com.example.ui.components.MenuLazyColumn
+import com.example.ui.components.ScrollbarColumnContainer
 import com.example.ui.theme.AppIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -228,7 +230,7 @@ fun OsDesktopScreen(
       )
     }
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("os_desktop_list"),
     horizontalAlignment = Alignment.CenterHorizontally,
     contentPadding = PaddingValues(
@@ -1822,14 +1824,17 @@ fun OsDesktopScreen(
       onDismissRequest = { showCallsignDialog = false },
       title = { Text("Update Operator Callsign") },
       text = {
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-          OutlinedTextField(
-            value = callsignDraft,
-            onValueChange = { callsignDraft = it.take(30) },
-            label = { Text("Callsign") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-          )
+        val callsignScroll = rememberScrollState()
+        ScrollbarColumnContainer(scrollState = callsignScroll, modifier = Modifier.fillMaxWidth()) {
+          Column(modifier = Modifier.fillMaxWidth().verticalScroll(callsignScroll)) {
+            OutlinedTextField(
+              value = callsignDraft,
+              onValueChange = { callsignDraft = it.take(30) },
+              label = { Text("Callsign") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth(),
+            )
+          }
         }
       },
       confirmButton = {
@@ -1888,7 +1893,7 @@ fun OsDesktopScreen(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val langListMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.88f).coerceIn(140.dp, 420.dp) else 380.dp
-          LazyColumn(
+          MenuLazyColumn(
             modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = langListMaxH),
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {

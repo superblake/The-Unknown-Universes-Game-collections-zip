@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -107,10 +108,14 @@ fun ForgeCustomPerkDialog(
           Text("FORGE CUSTOM PERK", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(accentHex))
           Text("1-tap preset or tune stats — instantly equipped & saved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-          Column(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
               presets.forEach { (presetName, stats) ->
                 FilterChip(
@@ -169,6 +174,7 @@ fun ForgeCustomPerkDialog(
                   Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(Color(hex)))
                 }
               }
+            }
             }
           }
 
@@ -245,10 +251,14 @@ fun ForgeCustomGearDialog(
           Text("FORGE CUSTOM GEAR", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(accentHex))
           Text("Pick a slot or 1-tap Real-Life preset — auto-equips immediately", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-          Column(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
               presets.forEach { (pName, pSlot) ->
                 FilterChip(
@@ -297,6 +307,7 @@ fun ForgeCustomGearDialog(
               valueRange = 15f..100f,
               colors = SliderDefaults.colors(thumbColor = Color(accentHex), activeTrackColor = Color(accentHex)),
             )
+            }
           }
 
           Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -370,10 +381,14 @@ fun ForgeCustomEquipmentDialog(
           Text("FORGE CUSTOM EQUIPMENT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(accentHex))
           Text("Create custom Lethal or Tactical gear — instantly equipped", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-          Column(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
               presets.forEach { (pName, pSlot, pElem) ->
                 FilterChip(
@@ -419,6 +434,7 @@ fun ForgeCustomEquipmentDialog(
               valueRange = 2.0f..15.0f,
               colors = SliderDefaults.colors(thumbColor = Color(accentHex), activeTrackColor = Color(accentHex)),
             )
+            }
           }
 
           Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

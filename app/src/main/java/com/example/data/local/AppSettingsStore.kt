@@ -24,6 +24,169 @@ enum class GraphicsQuality(val label: String) {
   ULTRA("Ultra"),
 }
 
+enum class ArenaRenderMode(
+  val id: String,
+  val label: String,
+  val shortTag: String,
+  val pitchTilt: Float,
+  val yForeshorten: Float,
+  val horizonRatio: Float,
+  val extrudeScale: Float,
+  val cameraFovZoom: Float,
+  val summary: String,
+) {
+  PERSPECTIVE_3D(
+    id = "perspective_3d",
+    label = "3D Perspective",
+    shortTag = "3D",
+    pitchTilt = 0.44f,
+    yForeshorten = 0.66f,
+    horizonRatio = 0.19f,
+    extrudeScale = 1.48f,
+    cameraFovZoom = 0.96f,
+    summary = "Full 3D extruded multi-face architecture, deep horizon frustum & volumetric lighting",
+  ),
+  ACTION_CAM_3D(
+    id = "action_cam_3d",
+    label = "3D Action Close",
+    shortTag = "3D+",
+    pitchTilt = 0.56f,
+    yForeshorten = 0.58f,
+    horizonRatio = 0.22f,
+    extrudeScale = 1.72f,
+    cameraFovZoom = 1.08f,
+    summary = "Dramatic close-in 3D chase camera with towering 3D structures & strong depth scaling",
+  ),
+  TACTICAL_2_5D(
+    id = "tactical_2_5d",
+    label = "2.5D Tactical",
+    shortTag = "2.5D",
+    pitchTilt = 0.24f,
+    yForeshorten = 0.78f,
+    horizonRatio = 0.14f,
+    extrudeScale = 1.0f,
+    cameraFovZoom = 0.92f,
+    summary = "Classic tactical overhead view for wide battlefield awareness",
+  );
+
+  companion object {
+    fun fromId(id: String): ArenaRenderMode =
+      entries.firstOrNull { it.id == id } ?: PERSPECTIVE_3D
+  }
+}
+
+enum class CameraPerspective(
+  val id: String,
+  val label: String,
+  val shortTag: String,
+  val horizonRatio: Float,
+  val pitchTilt: Float,
+  val yForeshorten: Float,
+  val extrudeScale: Float,
+  val cameraFovZoom: Float,
+  val summary: String,
+) {
+  FIRST_PERSON(
+    id = "first_person",
+    label = "1st Person",
+    shortTag = "1P",
+    horizonRatio = 0.34f,
+    pitchTilt = 0.80f,
+    yForeshorten = 0.44f,
+    extrudeScale = 2.10f,
+    cameraFovZoom = 1.15f,
+    summary = "Eye-level first-person view with true forward perspective, dynamic look yaw & foreground weapon rig",
+  ),
+  THIRD_PERSON(
+    id = "third_person",
+    label = "3rd Person",
+    shortTag = "3P",
+    horizonRatio = 0.21f,
+    pitchTilt = 0.48f,
+    yForeshorten = 0.62f,
+    extrudeScale = 1.54f,
+    cameraFovZoom = 1.00f,
+    summary = "Over-the-shoulder 3rd-person chase camera with directional yaw & sculpted 3D depth",
+  ),
+  TOP_DOWN(
+    id = "top_down",
+    label = "Top-Down",
+    shortTag = "TOP",
+    horizonRatio = 0.08f,
+    pitchTilt = 0.12f,
+    yForeshorten = 0.88f,
+    extrudeScale = 0.88f,
+    cameraFovZoom = 0.92f,
+    summary = "North-up overhead tactical view for full 24x24 battlefield awareness",
+  );
+
+  companion object {
+    fun fromId(id: String): CameraPerspective =
+      entries.firstOrNull { it.id == id } ?: THIRD_PERSON
+  }
+}
+
+enum class MultiCameraPreset(
+  val id: String,
+  val label: String,
+  val shortTag: String,
+  val zoomMult: Float,
+  val yawDeltaDeg: Float,
+  val pitchDelta: Float,
+  val shoulderOffset: Float,
+) {
+  PRIMARY(
+    id = "primary",
+    label = "Primary Cam",
+    shortTag = "CAM 1",
+    zoomMult = 1.00f,
+    yawDeltaDeg = 0f,
+    pitchDelta = 0f,
+    shoulderOffset = 0f,
+  ),
+  OVER_SHOULDER(
+    id = "over_shoulder",
+    label = "Close Shoulder",
+    shortTag = "CAM 2",
+    zoomMult = 1.24f,
+    yawDeltaDeg = 8f,
+    pitchDelta = 0.07f,
+    shoulderOffset = 0.14f,
+  ),
+  TACTICAL_DRONE(
+    id = "tactical_drone",
+    label = "Tactical Drone",
+    shortTag = "CAM 3",
+    zoomMult = 0.78f,
+    yawDeltaDeg = 0f,
+    pitchDelta = -0.14f,
+    shoulderOffset = 0f,
+  ),
+  CINEMATIC_ORBIT(
+    id = "cinematic_orbit",
+    label = "Cinematic Angle",
+    shortTag = "CAM 4",
+    zoomMult = 1.10f,
+    yawDeltaDeg = -24f,
+    pitchDelta = 0.14f,
+    shoulderOffset = 0.09f,
+  ),
+  PIP_DUAL(
+    id = "pip_dual",
+    label = "Dual Multi-Cam",
+    shortTag = "PiP+",
+    zoomMult = 1.00f,
+    yawDeltaDeg = 0f,
+    pitchDelta = 0f,
+    shoulderOffset = 0f,
+  );
+
+  companion object {
+    fun fromId(id: String): MultiCameraPreset =
+      entries.firstOrNull { it.id == id } ?: PRIMARY
+  }
+}
+
 enum class RamGraphicsMode(
   val id: String,
   val label: String,
@@ -282,6 +445,12 @@ data class AppSettings(
   val showFpsCounter: Boolean = false,
 
   // 3. Graphics & Visual
+  val arenaRenderMode: ArenaRenderMode = ArenaRenderMode.PERSPECTIVE_3D,
+  val cameraPerspective: CameraPerspective = CameraPerspective.THIRD_PERSON,
+  val multiCamPreset: MultiCameraPreset = MultiCameraPreset.PRIMARY,
+  val multiCamPipEnabled: Boolean = false,
+  val cameraLookSensitivity: Float = 1.0f,
+  val cameraLockToAim: Boolean = true,
   val graphicsQuality: GraphicsQuality = GraphicsQuality.ULTRA,
   val ramGraphicsMode: RamGraphicsMode = RamGraphicsMode.BALANCED,
   val ramGraphicsBudgetMb: Int = 256,
@@ -572,6 +741,7 @@ class AppSettingsStore(context: Context) {
       joystickScale = sanitizeFloat(s.joystickScale, 0.8f, 1.4f, 1.0f),
       buttonScale = sanitizeFloat(s.buttonScale, 1.0f, 1.35f, 1.0f),
       moveSensitivity = sanitizeFloat(s.moveSensitivity, 0.6f, 1.6f, 1.0f),
+      cameraLookSensitivity = sanitizeFloat(s.cameraLookSensitivity, 0.5f, 2.0f, 1.0f),
       targetFpsCap = when {
         s.targetFpsCap <= 30 -> 30
         s.targetFpsCap >= 120 -> 120
@@ -623,6 +793,18 @@ class AppSettingsStore(context: Context) {
         showTacticalGrid = prefs.getBoolean("tactical_grid", d.showTacticalGrid),
         showMiniRadar = prefs.getBoolean("mini_radar", d.showMiniRadar),
         showFpsCounter = prefs.getBoolean("fps_counter", d.showFpsCounter),
+        arenaRenderMode = runCatching {
+          ArenaRenderMode.fromId(prefs.getString("arena_render_mode", d.arenaRenderMode.id) ?: d.arenaRenderMode.id)
+        }.getOrDefault(d.arenaRenderMode),
+        cameraPerspective = runCatching {
+          CameraPerspective.fromId(prefs.getString("camera_perspective", d.cameraPerspective.id) ?: d.cameraPerspective.id)
+        }.getOrDefault(d.cameraPerspective),
+        multiCamPreset = runCatching {
+          MultiCameraPreset.fromId(prefs.getString("multi_cam_preset", d.multiCamPreset.id) ?: d.multiCamPreset.id)
+        }.getOrDefault(d.multiCamPreset),
+        multiCamPipEnabled = prefs.getBoolean("multi_cam_pip", d.multiCamPipEnabled),
+        cameraLookSensitivity = prefs.getFloat("camera_look_sens", d.cameraLookSensitivity),
+        cameraLockToAim = prefs.getBoolean("camera_lock_aim", d.cameraLockToAim),
         graphicsQuality = runCatching {
           GraphicsQuality.valueOf(prefs.getString("gfx_quality", d.graphicsQuality.name) ?: d.graphicsQuality.name)
         }.getOrDefault(d.graphicsQuality),
@@ -701,6 +883,12 @@ class AppSettingsStore(context: Context) {
       putBoolean("tactical_grid", s.showTacticalGrid)
       putBoolean("mini_radar", s.showMiniRadar)
       putBoolean("fps_counter", s.showFpsCounter)
+      putString("arena_render_mode", s.arenaRenderMode.id)
+      putString("camera_perspective", s.cameraPerspective.id)
+      putString("multi_cam_preset", s.multiCamPreset.id)
+      putBoolean("multi_cam_pip", s.multiCamPipEnabled)
+      putFloat("camera_look_sens", s.cameraLookSensitivity)
+      putBoolean("camera_lock_aim", s.cameraLockToAim)
       putString("gfx_quality", s.graphicsQuality.name)
       putString("ram_gfx_mode", s.ramGraphicsMode.id)
       putInt("ram_gfx_budget_mb", s.ramGraphicsBudgetMb)

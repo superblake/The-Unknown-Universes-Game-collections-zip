@@ -30,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import com.example.ui.components.MenuLazyColumn
+import com.example.ui.components.ScrollbarColumnContainer
 import com.example.ui.theme.AppIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -524,7 +526,7 @@ fun ArmoryScreen(
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
       when (selectedSection) {
         ArmorySection.MODS -> {
-          LazyColumn(
+          MenuLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -772,7 +774,7 @@ fun ArmoryScreen(
           val workshopItems = remember(armory) {
             armory.filter { it.isCustom || it.universeTag.contains("BO3", ignoreCase = true) || it.universeTag.contains("Workshop", ignoreCase = true) }
           }
-          LazyColumn(
+          MenuLazyColumn(
             modifier = Modifier.fillMaxSize().testTag("workshop_bo3_section_list"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1554,8 +1556,10 @@ fun ForgeArmoryItemDialog(
     text = {
       BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 440.dp
+        val forgeScroll = rememberScrollState()
+        ScrollbarColumnContainer(scrollState = forgeScroll, modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH)) {
         Column(
-          modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
+          modifier = Modifier.fillMaxWidth().verticalScroll(forgeScroll),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
         Text("1-TAP MODULE PRESETS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -1630,6 +1634,7 @@ fun ForgeArmoryItemDialog(
         }
       }
       }
+      }
     },
     confirmButton = {
       Button(
@@ -1677,7 +1682,7 @@ private fun VehiclesCollectionTab(
     ?: MultiverseVehicleCatalog.vehicles.first()
   val customVehicles = vehicleItems.filter { item -> MultiverseVehicleCatalog.byId(item.id) == null }
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("vehicles_collection_list"),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),

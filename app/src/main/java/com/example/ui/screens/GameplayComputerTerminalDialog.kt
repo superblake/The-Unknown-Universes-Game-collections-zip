@@ -19,11 +19,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.ui.components.MenuLazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
@@ -189,7 +189,7 @@ fun GameplayComputerTerminalDialog(
         when (selectedTab) {
           // Tab 0: Fast Travel to Different Areas with your Stuff
           0 -> {
-            LazyColumn(
+            MenuLazyColumn(
               modifier = Modifier.weight(1f).fillMaxWidth(),
               contentPadding = PaddingValues(bottom = 24.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -286,7 +286,7 @@ fun GameplayComputerTerminalDialog(
 
           // Tab 1: Change Your Stuff (Weapons, Magic Spells, Elemental Prism, Vehicles)
           1 -> {
-            LazyColumn(
+            MenuLazyColumn(
               modifier = Modifier.weight(1f).fillMaxWidth(),
               contentPadding = PaddingValues(bottom = 24.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -567,7 +567,7 @@ fun GameplayComputerTerminalDialog(
 
           // Tab 2: Companions (Cats & Dogs)
           2 -> {
-            LazyColumn(
+            MenuLazyColumn(
               modifier = Modifier.weight(1f).fillMaxWidth(),
               contentPadding = PaddingValues(bottom = 24.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),

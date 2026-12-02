@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.MenuLazyColumn
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -210,7 +212,7 @@ fun SettingsDialog(
         }
 
         // Scrollable Settings Cards
-        LazyColumn(
+        MenuLazyColumn(
           modifier = Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth(),
           contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 36.dp),
           verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -826,6 +828,94 @@ fun SettingsDialog(
                   }
                 }
 
+                Text("3D Graphics & Camera Pipeline", style = MaterialTheme.typography.titleMedium)
+                Text(
+                  text = settings.arenaRenderMode.summary,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                  modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  com.example.data.local.ArenaRenderMode.entries.forEach { renderMode ->
+                    FilterChip(
+                      selected = settings.arenaRenderMode == renderMode,
+                      onClick = { onUpdateSettings { it.copy(arenaRenderMode = renderMode) } },
+                      label = { Text(renderMode.label) },
+                      modifier = Modifier.height(48.dp).testTag("chip_render_${renderMode.id}"),
+                    )
+                  }
+                }
+
+                Text("Camera Perspective (1st / 3rd / Top-Down)", style = MaterialTheme.typography.titleMedium)
+                Text(
+                  text = settings.cameraPerspective.summary,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                  modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  com.example.data.local.CameraPerspective.entries.forEach { persp ->
+                    FilterChip(
+                      selected = settings.cameraPerspective == persp,
+                      onClick = { onUpdateSettings { it.copy(cameraPerspective = persp) } },
+                      label = { Text("${persp.shortTag} • ${persp.label}") },
+                      modifier = Modifier.height(48.dp).testTag("chip_persp_${persp.id}"),
+                    )
+                  }
+                }
+
+                Text("Multi-Camera Rig Preset", style = MaterialTheme.typography.titleMedium)
+                Row(
+                  modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  com.example.data.local.MultiCameraPreset.entries.forEach { preset ->
+                    FilterChip(
+                      selected = settings.multiCamPreset == preset,
+                      onClick = {
+                        onUpdateSettings {
+                          it.copy(
+                            multiCamPreset = preset,
+                            multiCamPipEnabled = if (preset == com.example.data.local.MultiCameraPreset.PIP_DUAL) true else it.multiCamPipEnabled,
+                          )
+                        }
+                      },
+                      label = { Text("${preset.shortTag} • ${preset.label}") },
+                      modifier = Modifier.height(48.dp).testTag("chip_multicam_${preset.id}"),
+                    )
+                  }
+                }
+
+                SettingSwitchRow(
+                  title = "Multi-Cam Live PiP Viewport",
+                  description = "Displays a live secondary tactical drone or rear chase camera window under the radar.",
+                  checked = settings.multiCamPipEnabled,
+                  tag = "switch_multicam_pip",
+                  onCheckedChange = { v -> onUpdateSettings { it.copy(multiCamPipEnabled = v) } },
+                )
+
+                SettingSwitchRow(
+                  title = "Lock Camera Yaw to Aim",
+                  description = "Automatically steers 1st/3rd-person camera heading with manual aim & fire direction.",
+                  checked = settings.cameraLockToAim,
+                  tag = "switch_cam_lock_aim",
+                  onCheckedChange = { v -> onUpdateSettings { it.copy(cameraLockToAim = v) } },
+                )
+
+                SettingSliderRow(
+                  title = "Camera Look Sensitivity (${String.format(java.util.Locale.US, "%.2fx", settings.cameraLookSensitivity)})",
+                  description = "Controls 1st/3rd-person orbit yaw & pitch rotation speed from HUD camera controls.",
+                  value = settings.cameraLookSensitivity,
+                  range = 0.5f..2.0f,
+                  steps = 5,
+                  tag = "slider_cam_look_sens",
+                  onValueChange = { v -> onUpdateSettings { it.copy(cameraLookSensitivity = v.coerceIn(0.5f, 2.0f)) } },
+                )
+
                 Text("Graphics Quality Tier", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                   GraphicsQuality.entries.forEach { quality ->
@@ -1120,10 +1210,12 @@ fun SettingsDialog(
         text = {
           BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(120.dp, 400.dp) else 360.dp
-            Column(
-              modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
-              verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            val pinScroll = rememberScrollState()
+            ScrollbarColumnContainer(scrollState = pinScroll, modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH)) {
+              Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(pinScroll),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
               Text(
                 text = "Enter a 4 to 6 digit numeric PIN. Stored locally using salted 1000-round SHA-256.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -1147,6 +1239,7 @@ fun SettingsDialog(
                   style = MaterialTheme.typography.bodySmall,
                 )
               }
+            }
             }
           }
         },

@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -299,22 +300,27 @@ fun CloudSyncAndSaveCard(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 400.dp) else 360.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text(
-              text = "Paste save JSON exported from The Unknown Universes to preview and load it.",
-              style = MaterialTheme.typography.bodySmall,
-            )
-            OutlinedTextField(
-              value = pasteDraft,
-              onValueChange = { pasteDraft = it },
-              label = { Text("Save JSON") },
-              minLines = 4,
-              maxLines = 8,
-              modifier = Modifier.fillMaxWidth().testTag("paste_save_input"),
-            )
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Text(
+                text = "Paste save JSON exported from The Unknown Universes to preview and load it.",
+                style = MaterialTheme.typography.bodySmall,
+              )
+              OutlinedTextField(
+                value = pasteDraft,
+                onValueChange = { pasteDraft = it },
+                label = { Text("Save JSON") },
+                minLines = 4,
+                maxLines = 8,
+                modifier = Modifier.fillMaxWidth().testTag("paste_save_input"),
+              )
+            }
           }
         }
       },
@@ -345,10 +351,14 @@ fun CloudSyncAndSaveCard(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 420.dp) else 380.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
             Text(
               text = "Source v${preview.sourceAppVersion} • Blue Essence: ${preview.totalEssence} • High Score: ${preview.highScore} • Best Wave: ${preview.highestWave}",
               style = MaterialTheme.typography.bodyMedium,
@@ -374,6 +384,7 @@ fun CloudSyncAndSaveCard(
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.primary,
             )
+            }
           }
         }
       },

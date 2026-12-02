@@ -269,6 +269,7 @@ fun DrawScope.drawRigCharacter(
     val isDelsin = outfitId.startsWith("delsin")
     val isDeadSpaceRig = outfitId.startsWith("ds_")
     val isGammaHulk = outfitId == "marvel_hulk_v1"
+    val isDoomsday = outfitId.startsWith("doomsday")
     val isRealLifeMe = outfitId.startsWith("mrcrossover") ||
       outfitId.startsWith("origin_sentinel") ||
       outfitId.startsWith("cole") ||
@@ -350,6 +351,7 @@ fun DrawScope.drawRigCharacter(
       val capeColor = when {
         isBatman -> Color(0xFF0B0E17)
         isSuperman -> Color(0xFFD50000)
+        isDoomsday -> Color(0xFF0A4D2E)
         isAbyss -> Color(0xFF2B0E3B)
         archetype == "biomorph" -> Color(0xFF3A0E24)
         archetype == "chrono" -> Color(0xFF1D2C4D)
@@ -497,6 +499,21 @@ fun DrawScope.drawRigCharacter(
     isNiko -> {
       drawRect(color = secondaryColor, topLeft = Offset(chestMid.x - 5f * u, chestMid.y - 3.5f * u), size = androidx.compose.ui.geometry.Size(10f * u, 7f * u), style = Stroke(width = 2f * u))
     }
+    isDoomsday -> {
+      val crestCol = if (outfitId.contains("clock")) Color(0xFFFFD54F) else secondaryColor
+      drawCircle(color = crestCol, radius = 5.8f * u, center = chestMid, style = Stroke(width = 2.4f * u))
+      for (angDeg in listOf(-60f, 0f, 60f, 120f, 180f, 240f)) {
+        val rad = angDeg * kotlin.math.PI.toFloat() / 180f
+        drawLine(
+          crestCol,
+          Offset(chestMid.x + kotlin.math.cos(rad) * 3.5f * u, chestMid.y + kotlin.math.sin(rad) * 3.5f * u),
+          Offset(chestMid.x + kotlin.math.cos(rad) * 9.5f * u, chestMid.y + kotlin.math.sin(rad) * 9.5f * u),
+          strokeWidth = 2.4f * u,
+          cap = StrokeCap.Round,
+        )
+      }
+      drawCircle(color = visorColorOverride ?: Color(0xFFFF3D00), radius = 2.5f * u, center = chestMid)
+    }
     isRealLifeMe && !highContrast -> {
       val collarMid = Offset(skeleton.chest.x, skeleton.chest.y - 1.5f * u)
       drawLine(Color(0xFFE2E8F0).copy(alpha = 0.72f), collarMid, Offset(skeleton.pelvis.x, skeleton.pelvis.y - 1.5f * u), strokeWidth = 2.1f * u, cap = StrokeCap.Round)
@@ -516,8 +533,15 @@ fun DrawScope.drawRigCharacter(
   )
 
   // Shoulder Pauldrons & Division Orange ISAC Beacon
-  drawCircle(color = armorColor, radius = (if (isRealLifeMe) 5.8f else 7.0f) * u, center = skeleton.lShoulder)
-  drawCircle(color = armorColor, radius = (if (isRealLifeMe) 5.8f else 7.0f) * u, center = skeleton.rShoulder)
+  drawCircle(color = armorColor, radius = (if (isRealLifeMe) 5.8f else if (isDoomsday) 8.2f else 7.0f) * u, center = skeleton.lShoulder)
+  drawCircle(color = armorColor, radius = (if (isRealLifeMe) 5.8f else if (isDoomsday) 8.2f else 7.0f) * u, center = skeleton.rShoulder)
+  if (isDoomsday) {
+    val boneCol = secondaryColor
+    drawLine(boneCol, skeleton.lShoulder, Offset(skeleton.lShoulder.x - 9f * u, skeleton.lShoulder.y - 9f * u), strokeWidth = 3.2f * u, cap = StrokeCap.Round)
+    drawLine(boneCol, skeleton.lShoulder, Offset(skeleton.lShoulder.x - 11f * u, skeleton.lShoulder.y - 2f * u), strokeWidth = 2.8f * u, cap = StrokeCap.Round)
+    drawLine(boneCol, skeleton.rShoulder, Offset(skeleton.rShoulder.x + 9f * u, skeleton.rShoulder.y - 9f * u), strokeWidth = 3.2f * u, cap = StrokeCap.Round)
+    drawLine(boneCol, skeleton.rShoulder, Offset(skeleton.rShoulder.x + 11f * u, skeleton.rShoulder.y - 2f * u), strokeWidth = 2.8f * u, cap = StrokeCap.Round)
+  }
   if (archetype == "operator") {
     drawCircle(color = Color(0xFFFF8F00), radius = 3.4f * u, center = Offset(skeleton.lShoulder.x, skeleton.lShoulder.y - 3.5f * u))
   }
@@ -665,6 +689,14 @@ fun DrawScope.drawRigCharacter(
     drawLine(gCol, Offset(skeleton.head.x + 8f * u, skeleton.head.y - 10f * u), Offset(skeleton.head.x + 11f * u, skeleton.head.y - 19f * u), strokeWidth = 3.2f * u, cap = StrokeCap.Round)
     drawCircle(Color(0xFFFFEA00), radius = 2.3f * u, center = Offset(skeleton.head.x - 4.2f * u, skeleton.head.y - 1.5f * u))
     drawCircle(Color(0xFFFFEA00), radius = 2.3f * u, center = Offset(skeleton.head.x + 4.2f * u, skeleton.head.y - 1.5f * u))
+  } else if (isDoomsday) {
+    val crestBone = secondaryColor
+    val eyeGlow = visorColorOverride ?: Color(0xFFFF1744)
+    drawLine(crestBone, Offset(skeleton.head.x - 6f * u, skeleton.head.y - 10f * u), Offset(skeleton.head.x - 9f * u, skeleton.head.y - 19f * u), strokeWidth = 3.0f * u, cap = StrokeCap.Round)
+    drawLine(crestBone, Offset(skeleton.head.x, skeleton.head.y - 11f * u), Offset(skeleton.head.x, skeleton.head.y - 21f * u), strokeWidth = 3.2f * u, cap = StrokeCap.Round)
+    drawLine(crestBone, Offset(skeleton.head.x + 6f * u, skeleton.head.y - 10f * u), Offset(skeleton.head.x + 9f * u, skeleton.head.y - 19f * u), strokeWidth = 3.0f * u, cap = StrokeCap.Round)
+    drawLine(eyeGlow, Offset(skeleton.head.x - 7.5f * u, skeleton.head.y - 2.4f * u), Offset(skeleton.head.x - 2f * u, skeleton.head.y - 0.6f * u), strokeWidth = 2.8f * u, cap = StrokeCap.Round)
+    drawLine(eyeGlow, Offset(skeleton.head.x + 2f * u, skeleton.head.y - 0.6f * u), Offset(skeleton.head.x + 7.5f * u, skeleton.head.y - 2.4f * u), strokeWidth = 2.8f * u, cap = StrokeCap.Round)
   } else {
     drawLine(
       color = visorColorOverride ?: secondaryColor,

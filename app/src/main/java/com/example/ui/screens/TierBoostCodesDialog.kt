@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.ui.components.MenuLazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,7 +67,7 @@ fun TierBoostCodesDialog(
     text = {
       BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val listMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 420.dp
-        LazyColumn(
+        MenuLazyColumn(
           modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = listMaxH),
           verticalArrangement = Arrangement.spacedBy(10.dp),
           contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),

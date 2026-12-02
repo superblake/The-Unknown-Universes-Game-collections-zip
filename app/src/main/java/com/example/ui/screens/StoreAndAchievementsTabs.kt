@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.ui.components.MenuLazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -64,7 +64,7 @@ fun BlueEssenceStoreTab(
     else ProgressionCatalog.storeItems.filter { it.category == selectedCategory }
   }
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("blue_essence_store_list"),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -286,7 +286,7 @@ fun AchievementsMenuTab(
   val unlockedCount = achievements.count { it.unlocked }
   val claimableCount = achievements.count { it.unlocked && !it.claimed }
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("achievements_menu_list"),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -296,4 +296,192 @@ class ForgeModelsAndArenaTest {
     assertEquals("Elapsed ticks must stay consistent across 60Hz and 120Hz", sim60.elapsedTicks, sim120.elapsedTicks)
     assertEquals("Continuous exponential damping should match across frame rates", sim60.playerVelX, sim120.playerVelX, 0.0005f)
   }
+
+  @Test
+  fun testDynamicEventsIsolationSpeedRoundScalingAndRebuiltLocations() {
+    // 1. High-rank speed perks and essence resonance must stay bounded so player speed buffs aren't excessive
+    val maxedProg = OperatorProgressionState(
+      activeAreaId = "area_rebuilt_empire_city",
+      perkRanks = mapOf("stamin_up" to 5, "speed_cola" to 5),
+      yellowEssence = 500_000L,
+      redEssence = 500_000L,
+      greenEssence = 500_000L,
+      combinedEssence = 500_000L,
+    )
+    val boundedLoadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      maxedProg,
+      500_000L,
+    )
+    assertTrue("Player moveBoost must stay bounded <= 1.80f (was ${boundedLoadout.moveBoost})", boundedLoadout.moveBoost <= 1.80f)
+
+    // 2. Rebuilt Empire City and Edenian Living Forest areas exist in catalog
+    val areas = maxedProg.allPlayableAreas()
+    val rebuiltEmpire = areas.firstOrNull { it.id == "area_rebuilt_empire_city" }
+    assertTrue("area_rebuilt_empire_city must exist", rebuiltEmpire != null)
+    assertEquals("empire_city_infamous", rebuiltEmpire?.linkedWorldId)
+    val edenianColiseum = areas.firstOrNull { it.id == "area_mk_outworld_coliseum" }
+    assertTrue(edenianColiseum?.name?.contains("Edenian Living Forest") == true)
+
+    // 3. Rebuilt Empire City spawns drawing-faithful buildings & StructurePropKinds
+    val empireWorld = com.example.data.model.UniverseCatalog.worldById("empire_city_infamous")
+    val sim = com.example.ui.screens.ArenaSimState(
+      world = empireWorld,
+      modeId = "hero_patrol",
+      loadout = boundedLoadout,
+      hasConsumableEquipped = true,
+      initialSettings = com.example.data.local.AppSettings(),
+      progression = maxedProg,
+      initialBlueEssence = 50_000L,
+    )
+    assertTrue(sim.buildings.any { it.name.contains("Monolith") || it.name.contains("DUP Orange Conduit") })
+    val propKinds = sim.structureProps.map { it.kind }.toSet()
+    assertTrue(com.example.ui.screens.StructurePropKind.HOLOGRAM_CUBE in propKinds)
+    assertTrue(com.example.ui.screens.StructurePropKind.DUP_BARRIER_RAIL in propKinds)
+    assertTrue(com.example.ui.screens.StructurePropKind.BLACKGATE_FENCE in propKinds)
+    assertTrue(com.example.ui.screens.StructurePropKind.HIVE_SPIRE in propKinds)
+    assertTrue(com.example.ui.screens.StructurePropKind.RAINBOW_BRIDGE in propKinds)
+
+    // 4. Normal decimal formatting for round labels
+    assertEquals("1", com.example.ui.screens.formatRoundRoman(1L))
+    assertEquals("60", com.example.ui.screens.formatRoundRoman(60L))
+
+    // 5. Enemy speeds are faster (>= 0.002f) and enemy HP & armor scale strongly with Rounds
+    sim.hostiles.clear()
+    sim.spawnWave(1L)
+    val wave1AvgHp = sim.hostiles.map { it.maxHp }.average()
+    val wave1MaxArmor = sim.hostiles.maxOf { it.maxArmor }
+    assertTrue("Wave 1 enemy speed must be raised (>= 0.0019f)", sim.hostiles.all { it.speed >= 0.0019f })
+
+    sim.hostiles.clear()
+    sim.spawnWave(5L)
+    val wave5AvgHp = sim.hostiles.map { it.maxHp }.average()
+    val wave5MaxArmor = sim.hostiles.maxOf { it.maxArmor }
+    assertTrue("Round 5 average HP ($wave5AvgHp) must scale strongly above Round 1 ($wave1AvgHp)", wave5AvgHp > wave1AvgHp * 2.5)
+    assertTrue("Round 5 armor ($wave5MaxArmor) must scale above Round 1 ($wave1MaxArmor)", wave5MaxArmor > wave1MaxArmor)
+
+    // 6. Isolated Dynamic Events strictly separate PLAYER_ONLY, ENEMY_ONLY, and WORLD_UTILITY scopes
+    sim.triggerDynamicEvent(com.example.ui.screens.ArenaDynamicEventKind.PLAYER_OVERCHARGE)
+    assertTrue(sim.playerEventDamageMult() > 1.0f)
+    assertTrue(sim.playerEventFireRateMult() > 1.0f)
+    assertEquals(1.0f, sim.enemyEventSpeedMult(), 0.0001f)
+    assertEquals(1.0f, sim.enemyEventFireRateMult(), 0.0001f)
+    assertEquals(1.0f, sim.enemyEventDamageMult(), 0.0001f)
+    assertEquals(1.0f, sim.enemyEventIncomingDamageMult(), 0.0001f)
+
+    sim.triggerDynamicEvent(com.example.ui.screens.ArenaDynamicEventKind.ENEMY_FRENZY)
+    assertTrue(sim.enemyEventSpeedMult() > 1.0f)
+    assertTrue(sim.enemyEventFireRateMult() > 1.0f)
+    assertEquals(1.0f, sim.playerEventDamageMult(), 0.0001f)
+    assertEquals(1.0f, sim.playerEventFireRateMult(), 0.0001f)
+    assertEquals(1.0f, sim.playerEventSpeedMult(), 0.0001f)
+    assertEquals(0.0f, sim.playerEventDamageReduction(), 0.0001f)
+    assertEquals(0.0f, sim.playerEventShieldRegenPerSec(), 0.0001f)
+
+    sim.triggerDynamicEvent(com.example.ui.screens.ArenaDynamicEventKind.ENEMY_IRONCLAD)
+    assertTrue(sim.enemyEventIncomingDamageMult() < 1.0f)
+    assertTrue(sim.enemyEventDamageMult() > 1.0f)
+    assertEquals(1.0f, sim.playerEventDamageMult(), 0.0001f)
+
+    sim.triggerDynamicEvent(com.example.ui.screens.ArenaDynamicEventKind.WORLD_ESSENCE_JACKPOT)
+    assertEquals(2L, sim.worldEventDropScoreMult())
+    assertEquals(1.0f, sim.playerEventDamageMult(), 0.0001f)
+    assertEquals(1.0f, sim.enemyEventDamageMult(), 0.0001f)
+
+    sim.clearDynamicEvent()
+    assertEquals(null, sim.hudActiveEventKind)
+
+    // 7. Camera Perspectives (1P / 3P / TOP), Multi-Camera Presets, Look Yaw & Projection Round-Trip
+    sim.setCameraPerspective(com.example.data.local.CameraPerspective.FIRST_PERSON)
+    assertEquals(com.example.data.local.CameraPerspective.FIRST_PERSON, sim.hudCameraPerspective)
+    sim.selectMultiCameraPreset(com.example.data.local.MultiCameraPreset.OVER_SHOULDER)
+    assertEquals(com.example.data.local.MultiCameraPreset.OVER_SHOULDER, sim.hudMultiCamPreset)
+    sim.toggleMultiCamPip()
+    assertTrue(sim.hudMultiCamPipEnabled)
+    sim.adjustCameraLook(0.35f, 0.04f)
+    sim.adjustCameraZoom(0.15f)
+    sim.resetCameraRig()
+    assertEquals(-kotlin.math.PI.toFloat() * 0.5f, sim.cameraYawRad, 0.001f)
+    assertEquals(com.example.data.local.MultiCameraPreset.OVER_SHOULDER.zoomMult, sim.hudCameraZoomMult, 0.001f)
+    sim.selectMultiCameraPreset(com.example.data.local.MultiCameraPreset.PRIMARY)
+    assertEquals(com.example.data.local.MultiCameraPreset.PRIMARY, sim.hudMultiCamPreset)
+
+    com.example.data.local.CameraPerspective.entries.forEach { persp ->
+      com.example.ui.screens.activeCameraPerspective = persp
+      com.example.ui.screens.activeCameraYawRad = -kotlin.math.PI.toFloat() * 0.5f
+      com.example.ui.screens.activeCameraPitchBias = 0f
+      com.example.ui.screens.activeCameraZoomMult = 1.0f
+      val mapped = com.example.ui.screens.worldToPerspectiveScreen(
+        sim.playerX + 0.1f,
+        sim.playerY - 0.3f,
+        sim.cameraOriginX(),
+        sim.cameraOriginY(),
+        1280f,
+        800f,
+      )
+      assertTrue(mapped.x.isFinite() && mapped.y.isFinite())
+      val inv = com.example.ui.screens.screenToWorldCoords(mapped.x, mapped.y, sim.cameraOriginX(), sim.cameraOriginY(), 1280f, 800f)
+      assertTrue(inv.first.isFinite() && inv.second.isFinite())
+    }
+
+    // 8. Trains, Trams, Trolleys, Collection Omni-Rig, General Drivable & Non-Drivable Vehicles
+    val catalogIds = com.example.data.model.MultiverseVehicleCatalog.vehicles.map { it.id }.toSet()
+    assertTrue("vehicle_ishimura_tram" in catalogIds)
+    assertTrue("vehicle_empire_subway_train" in catalogIds)
+    assertTrue("vehicle_san_fran_trolley" in catalogIds)
+    assertTrue("vehicle_tranzit_bus" in catalogIds)
+    assertTrue("vehicle_edenian_chariot" in catalogIds)
+    assertTrue("vehicle_republic_gunship" in catalogIds)
+    assertTrue("vehicle_city_patrol_cruiser" in catalogIds)
+    assertTrue("vehicle_frontier_pickup" in catalogIds)
+    assertTrue("vehicle_collection_nexus_crawler" in catalogIds)
+
+    val transitKinds = sim.transitUnits.map { it.kind }.toSet()
+    assertTrue(com.example.ui.screens.ArenaTransitKind.EXPRESS_TRAIN in transitKinds)
+    assertTrue(com.example.ui.screens.ArenaTransitKind.MINING_TRAM in transitKinds)
+    assertTrue(com.example.ui.screens.ArenaTransitKind.STREET_TROLLEY in transitKinds)
+    assertTrue(com.example.ui.screens.ArenaTransitKind.ARMORED_BUS in transitKinds)
+    assertTrue("World parked drivable vehicles must be spawned", sim.worldParkedVehicles.size >= 8)
+    assertTrue("General non-drivable scenic vehicles must be spawned", sim.ambientNonDrivableVehicles.size >= 8)
+
+    val train0 = sim.transitUnits.first { it.kind == com.example.ui.screens.ArenaTransitKind.EXPRESS_TRAIN }
+    val pBefore = train0.progress
+    sim.stepFrame(1f)
+    assertTrue("Transit units must move smoothly along their tracks", train0.progress != pBefore)
+
+    // 9. Doomsday-Inspired Outfits
+    val doomsdayOutfits = com.example.data.model.MultiverseArsenalCatalog.outfits.filter {
+      it.characterGroup == com.example.data.model.CharacterUniverseGroup.DOOMSDAY
+    }.map { it.id }.toSet()
+    assertTrue("doomsday_containment_v1" in doomsdayOutfits)
+    assertTrue("doomsday_apex_v2" in doomsdayOutfits)
+    assertTrue("doomsday_doom_emperor_v3" in doomsdayOutfits)
+    assertTrue("doomsday_clock_omega_v4" in doomsdayOutfits)
+
+    // 10. Expanded Enterable Areas, Cutaway Interiors & Doomsday Drawing-Inspired Places
+    assertTrue("At least 30 enterable buildings/areas expected, got ${sim.buildings.size}", sim.buildings.size >= 30)
+    val stationBld = sim.buildings.firstOrNull { it.interiorKind == "station" }
+    assertTrue("Enterable station building must exist", stationBld != null)
+    val hangarBld = sim.buildings.firstOrNull { it.interiorKind == "hangar" }
+    assertTrue("Enterable hangar/armory building must exist", hangarBld != null)
+    val doomsdayBld = sim.buildings.firstOrNull { it.interiorKind == "doomsday" }
+    assertTrue("Enterable Doomsday vault/hall building must exist", doomsdayBld != null)
+    assertTrue(sim.structureProps.any { it.kind == com.example.ui.screens.StructurePropKind.DOOMSDAY_MONOLITH })
+    assertTrue(sim.drawingEasterEggs.any { it.kind == com.example.ui.screens.DrawingEasterEggKind.DOOMSDAY_BONE_CREST })
+    val doomsdayArea = maxedProg.allPlayableAreas().firstOrNull { it.id == "area_doomsday_citadel_vault" }
+    assertTrue("area_doomsday_citadel_vault must exist in playable areas", doomsdayArea != null)
+
+    val testBld = stationBld!!
+    testBld.explored = true
+    // Stand just outside its doorway, then interact to step straight inside
+    sim.playerX = testBld.x + testBld.width * 0.5f
+    sim.playerY = testBld.y + testBld.height + 0.08f
+    sim.stepFrame(1f)
+    assertTrue("Doorway prompt should offer ENTER", sim.hudNearbyPrompt?.startsWith("ENTER ") == true)
+    assertTrue(sim.interactNearestWorldObject())
+    assertEquals(testBld.id, sim.hudInsideBuildingId)
+    sim.stepFrame(1f)
+    assertTrue(sim.hudActiveBuildingName?.startsWith("INSIDE:") == true)
+  }
 }

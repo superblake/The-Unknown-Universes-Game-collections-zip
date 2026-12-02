@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
@@ -211,15 +212,18 @@ fun ExportCompatScreen(
     }
   }
 
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .background(MaterialTheme.colorScheme.background)
-      .padding(16.dp)
-      .testTag("export_compat_list"),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
-  ) {
+  ScrollbarColumnContainer(
+    scrollState = rememberScrollState(),
+    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+  ) { scrollState ->
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .verticalScroll(scrollState)
+        .padding(start = 16.dp, end = 22.dp, top = 16.dp, bottom = 16.dp)
+        .testTag("export_compat_list"),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
       Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -809,5 +813,6 @@ fun ExportCompatScreen(
         }
       }
       Spacer(Modifier.height(32.dp))
+    }
   }
 }

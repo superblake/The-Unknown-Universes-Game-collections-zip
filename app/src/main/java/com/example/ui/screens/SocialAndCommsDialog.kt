@@ -20,13 +20,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.MenuLazyColumn
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -285,19 +286,24 @@ fun SocialAndCommsDialog(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(120.dp, 380.dp) else 340.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text("Enter an operator's Callsign or User ID to add them to your friends list.")
-            OutlinedTextField(
-              value = addFriendCallsignDraft,
-              onValueChange = { addFriendCallsignDraft = it },
-              label = { Text("Operator Callsign") },
-              placeholder = { Text("e.g. Cole_Kessler, Miles_1610") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth().testTag("add_friend_callsign_input"),
-            )
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Text("Enter an operator's Callsign or User ID to add them to your friends list.")
+              OutlinedTextField(
+                value = addFriendCallsignDraft,
+                onValueChange = { addFriendCallsignDraft = it },
+                label = { Text("Operator Callsign") },
+                placeholder = { Text("e.g. Cole_Kessler, Miles_1610") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("add_friend_callsign_input"),
+              )
+            }
           }
         }
       },
@@ -331,33 +337,38 @@ fun SocialAndCommsDialog(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 420.dp) else 380.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            OutlinedTextField(
-              value = clanNameDraft,
-              onValueChange = { clanNameDraft = it },
-              label = { Text("Clan Name") },
-              placeholder = { Text("e.g. Avengers Syndicate") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth().testTag("create_clan_name_input"),
-            )
-            OutlinedTextField(
-              value = clanTagDraft,
-              onValueChange = { clanTagDraft = it.uppercase() },
-              label = { Text("Clan Tag (2-5 letters)") },
-              placeholder = { Text("e.g. AVNG") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth().testTag("create_clan_tag_input"),
-            )
-            OutlinedTextField(
-              value = clanMottoDraft,
-              onValueChange = { clanMottoDraft = it },
-              label = { Text("Clan Motto") },
-              placeholder = { Text("e.g. United across all realities.") },
-              modifier = Modifier.fillMaxWidth().testTag("create_clan_motto_input"),
-            )
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              OutlinedTextField(
+                value = clanNameDraft,
+                onValueChange = { clanNameDraft = it },
+                label = { Text("Clan Name") },
+                placeholder = { Text("e.g. Avengers Syndicate") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("create_clan_name_input"),
+              )
+              OutlinedTextField(
+                value = clanTagDraft,
+                onValueChange = { clanTagDraft = it.uppercase() },
+                label = { Text("Clan Tag (2-5 letters)") },
+                placeholder = { Text("e.g. AVNG") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("create_clan_tag_input"),
+              )
+              OutlinedTextField(
+                value = clanMottoDraft,
+                onValueChange = { clanMottoDraft = it },
+                label = { Text("Clan Motto") },
+                placeholder = { Text("e.g. United across all realities.") },
+                modifier = Modifier.fillMaxWidth().testTag("create_clan_motto_input"),
+              )
+            }
           }
         }
       },
@@ -389,26 +400,31 @@ fun SocialAndCommsDialog(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(120.dp, 360.dp) else 320.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text("Donate Blue Essence to level up Clan [${progression.clan.tag}] and increase perks for all members!")
-            Text("Current Clan Bank: ${progression.clan.totalEssenceDonated} Blue Essence • Level ${progression.clan.level}/25")
-            Row(
-              modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              donationOptions.forEach { amount ->
-                OutlinedButton(
-                  onClick = {
-                    onDonateClan(amount)
-                    showDonateDialog = false
-                  },
-                  enabled = totalBlueEssence >= amount,
-                  modifier = Modifier.testTag("donate_chip_$amount"),
-                ) {
-                  Text("$amount B.Ess")
+              Text("Donate Blue Essence to level up Clan [${progression.clan.tag}] and increase perks for all members!")
+              Text("Current Clan Bank: ${progression.clan.totalEssenceDonated} Blue Essence • Level ${progression.clan.level}/25")
+              Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                donationOptions.forEach { amount ->
+                  OutlinedButton(
+                    onClick = {
+                      onDonateClan(amount)
+                      showDonateDialog = false
+                    },
+                    enabled = totalBlueEssence >= amount,
+                    modifier = Modifier.testTag("donate_chip_$amount"),
+                  ) {
+                    Text("$amount B.Ess")
+                  }
                 }
               }
             }
@@ -431,7 +447,7 @@ private fun FriendsListTab(
   onWhisperClicked: (FriendEntry) -> Unit,
   onJoinFriendMatch: (String) -> Unit,
 ) {
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("friends_list_tab"),
     contentPadding = PaddingValues(16.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -588,7 +604,7 @@ private fun ChatStreamTab(
       }
     }
 
-    LazyColumn(
+    MenuLazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
       reverseLayout = false,
       contentPadding = PaddingValues(vertical = 8.dp),
@@ -661,7 +677,7 @@ private fun LiveTacticalChatTab(
       }
     }
 
-    LazyColumn(
+    MenuLazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
       contentPadding = PaddingValues(vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -738,7 +754,7 @@ private fun WhisperChatTab(
         Text("Select a friend above to begin 1-on-1 private messaging.", color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     } else {
-      LazyColumn(
+      MenuLazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -880,12 +896,14 @@ private fun ClanAndCommsTab(
           .padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(8.dp),
       ) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Text("CLAN MEMBERS ROSTER", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-          clan.members.forEach { m ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-              Text("${m.callsign} (${m.rank.title})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-              Text("Lv.${m.level} • ${m.stars}★ • ${m.donatedEssence} B.Donated", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ScrollbarColumnContainer(scrollState = rememberScrollState()) { scrollState ->
+          Column(modifier = Modifier.verticalScroll(scrollState).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("CLAN MEMBERS ROSTER", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            clan.members.forEach { m ->
+              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${m.callsign} (${m.rank.title})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                Text("Lv.${m.level} • ${m.stars}★ • ${m.donatedEssence} B.Donated", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
             }
           }
         }
@@ -901,41 +919,43 @@ private fun ClanAndCommsTab(
           .padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(8.dp),
       ) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("MULTIVERSE CLANS DIRECTORY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-              if (clan.id != SocialCatalog.defaultClan.id) {
-                TextButton(onClick = onLeaveClan, modifier = Modifier.height(28.dp).testTag("leave_clan_btn")) {
-                  Text("Leave Clan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+        ScrollbarColumnContainer(scrollState = rememberScrollState()) { scrollState ->
+          Column(modifier = Modifier.verticalScroll(scrollState).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+              Text("MULTIVERSE CLANS DIRECTORY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+              Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (clan.id != SocialCatalog.defaultClan.id) {
+                  TextButton(onClick = onLeaveClan, modifier = Modifier.height(28.dp).testTag("leave_clan_btn")) {
+                    Text("Leave Clan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                  }
                 }
-              }
-              TextButton(onClick = onOpenCreateClan, modifier = Modifier.height(28.dp).testTag("open_create_clan_btn")) {
-                Text("+ Create Clan", style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = onOpenCreateClan, modifier = Modifier.height(28.dp).testTag("open_create_clan_btn")) {
+                  Text("+ Create Clan", style = MaterialTheme.typography.labelSmall)
+                }
               }
             }
-          }
-          SocialCatalog.recommendedClans.forEach { recClan ->
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Column {
-                Text("[${recClan.tag}] ${recClan.name}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                Text("Lv.${recClan.level} • ${recClan.members.size} members", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-              if (recClan.id != clan.id) {
-                OutlinedButton(
-                  onClick = { onJoinClan(recClan) },
-                  shape = RoundedCornerShape(6.dp),
-                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                  modifier = Modifier.height(28.dp).testTag("join_clan_${recClan.tag}"),
-                ) {
-                  Text("Join", style = MaterialTheme.typography.labelSmall)
+            SocialCatalog.recommendedClans.forEach { recClan ->
+              Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column {
+                  Text("[${recClan.tag}] ${recClan.name}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                  Text("Lv.${recClan.level} • ${recClan.members.size} members", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-              } else {
-                Text("Current Clan", style = MaterialTheme.typography.labelSmall, color = Color(0xFF00E676))
+                if (recClan.id != clan.id) {
+                  OutlinedButton(
+                    onClick = { onJoinClan(recClan) },
+                    shape = RoundedCornerShape(6.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.height(28.dp).testTag("join_clan_${recClan.tag}"),
+                  ) {
+                    Text("Join", style = MaterialTheme.typography.labelSmall)
+                  }
+                } else {
+                  Text("Current Clan", style = MaterialTheme.typography.labelSmall, color = Color(0xFF00E676))
+                }
               }
             }
           }
@@ -952,7 +972,7 @@ private fun ClanAndCommsTab(
       modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
 
-    LazyColumn(
+    MenuLazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
       contentPadding = PaddingValues(vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),

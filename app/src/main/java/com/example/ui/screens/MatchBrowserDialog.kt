@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.MenuLazyColumn
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -337,7 +339,7 @@ fun MatchBrowserDialog(
                   }
                 }
               } else {
-                LazyColumn(
+                MenuLazyColumn(
                   modifier = Modifier.fillMaxSize(),
                   contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
                   verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -433,19 +435,24 @@ fun MatchBrowserDialog(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(120.dp, 360.dp) else 320.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text("Enter the security passcode to join '${pending.roomName}' (Host: ${pending.hostCallsign})")
-            OutlinedTextField(
-              value = passcodeDraft,
-              onValueChange = { passcodeDraft = it },
-              label = { Text("Passcode") },
-              placeholder = { Text("e.g. 7744") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth().testTag("match_passcode_input"),
-            )
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Text("Enter the security passcode to join '${pending.roomName}' (Host: ${pending.hostCallsign})")
+              OutlinedTextField(
+                value = passcodeDraft,
+                onValueChange = { passcodeDraft = it },
+                label = { Text("Passcode") },
+                placeholder = { Text("e.g. 7744") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("match_passcode_input"),
+              )
+            }
           }
         }
       },
@@ -652,7 +659,7 @@ private fun HostPrivateMatchTab(
   val playableAreas = remember(progression.customGameMaps) { progression.allPlayableAreas() }
   val regionServers = remember(activeRegion) { RegionalServerCatalog.serversForRegion(activeRegion) }
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().testTag("host_private_match_tab"),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -937,15 +944,19 @@ private fun DirectCodeJoinTab(
 ) {
   var passcode by remember { mutableStateOf("") }
 
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(24.dp)
-      .testTag("direct_code_join_tab"),
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-  ) {
+  ScrollbarColumnContainer(
+    scrollState = rememberScrollState(),
+    modifier = Modifier.fillMaxSize(),
+  ) { scrollState ->
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .verticalScroll(scrollState)
+        .padding(24.dp)
+        .testTag("direct_code_join_tab"),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
     Icon(AppIcons.Key, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(56.dp))
     Text("DIRECT ROOM CODE ENTRY", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     Text(
@@ -981,6 +992,7 @@ private fun DirectCodeJoinTab(
       Icon(AppIcons.Public, contentDescription = null, modifier = Modifier.size(20.dp))
       Spacer(Modifier.width(8.dp))
       Text("DIRECT CONNECT & JOIN", fontWeight = FontWeight.Bold)
+    }
     }
   }
 }

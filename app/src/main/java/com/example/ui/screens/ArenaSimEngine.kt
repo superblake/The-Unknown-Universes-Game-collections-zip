@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.example.data.local.AppSettings
+import com.example.data.local.CameraPerspective
+import com.example.data.local.MultiCameraPreset
 import com.example.data.local.ParticleDensity
 import com.example.data.local.RamGraphicsMode
 import com.example.data.model.ArmoryItem
@@ -133,6 +135,91 @@ enum class ArenaStationKind(val label: String, val color: Color) {
   TERMINAL_COMPUTER("UPLINK COMPUTER", Color(0xFF00E5FF)),
 }
 
+enum class ArenaEventScope(val badgeLabel: String) {
+  PLAYER_ONLY("PLAYER BUFF ONLY"),
+  ENEMY_ONLY("ENEMY BUFF ONLY"),
+  WORLD_UTILITY("WORLD EVENT"),
+}
+
+enum class ArenaDynamicEventKind(
+  val scope: ArenaEventScope,
+  val title: String,
+  val summary: String,
+  val accentHex: Long,
+  val durationSec: Int,
+) {
+  PLAYER_OVERCHARGE(
+    scope = ArenaEventScope.PLAYER_ONLY,
+    title = "Player Overcharge",
+    summary = "+35% Player DMG & +25% Fire Rate • Enemies Unaffected",
+    accentHex = 0xFF00E5FF,
+    durationSec = 22,
+  ),
+  PLAYER_MOMENTUM(
+    scope = ArenaEventScope.PLAYER_ONLY,
+    title = "Velocity Surge",
+    summary = "+18% Player Speed & Faster Dash • Enemies Unaffected",
+    accentHex = 0xFF00E676,
+    durationSec = 20,
+  ),
+  PLAYER_AEGIS_REGEN(
+    scope = ArenaEventScope.PLAYER_ONLY,
+    title = "Aegis Ward",
+    summary = "+25% Player DR & +6/s Shield Regen • Enemies Unaffected",
+    accentHex = 0xFF38BDF8,
+    durationSec = 22,
+  ),
+  ENEMY_FRENZY(
+    scope = ArenaEventScope.ENEMY_ONLY,
+    title = "Hostile Frenzy",
+    summary = "+38% Enemy Speed & +35% Attack Rate • Player Unbuffed",
+    accentHex = 0xFFFF1744,
+    durationSec = 20,
+  ),
+  ENEMY_IRONCLAD(
+    scope = ArenaEventScope.ENEMY_ONLY,
+    title = "Enemy Ironclad",
+    summary = "-35% DMG Taken by Enemies & +25% Enemy DMG",
+    accentHex = 0xFFFF6D00,
+    durationSec = 20,
+  ),
+  ENEMY_BLOODLUST(
+    scope = ArenaEventScope.ENEMY_ONLY,
+    title = "Hostile Bloodlust",
+    summary = "+35% Enemy DMG & +22% Enemy Speed",
+    accentHex = 0xFFE040FB,
+    durationSec = 20,
+  ),
+  WORLD_ESSENCE_JACKPOT(
+    scope = ArenaEventScope.WORLD_UTILITY,
+    title = "Essence Jackpot",
+    summary = "2x Score, Essence, Gold & Diamond Drops",
+    accentHex = 0xFFFFD54F,
+    durationSec = 25,
+  ),
+  WORLD_COMPANION_OVERDRIVE(
+    scope = ArenaEventScope.WORLD_UTILITY,
+    title = "Overdrive Network",
+    summary = "Companions, Turrets & Traps 2x Action Speed",
+    accentHex = 0xFF7C4DFF,
+    durationSec = 22,
+  ),
+  WORLD_SUPPLY_RAIN(
+    scope = ArenaEventScope.WORLD_UTILITY,
+    title = "Supply Rain",
+    summary = "Bonus Loot Crates & Drops Spawn Every 4s",
+    accentHex = 0xFF26C6DA,
+    durationSec = 20,
+  ),
+  WORLD_KINETIC_STORM(
+    scope = ArenaEventScope.WORLD_UTILITY,
+    title = "Kinetic Pulse Storm",
+    summary = "2x Trap Recharge & Arena Shockwave Pulses",
+    accentHex = 0xFFFFAB40,
+    durationSec = 20,
+  ),
+}
+
 enum class CompanionFurPattern {
   SOLID,
   SPOTTED,
@@ -154,6 +241,7 @@ enum class DrawingEasterEggKind(val displayName: String, val accentColor: Color)
   MARVEL_GAMMA_TITAN("Gamma Mutant Crest", Color(0xFF00E676)),
   COD_CIRCUIT_VANGUARD("Circuit Knight Wing Crest", Color(0xFFFF3D71)),
   MK_DUAL_BLADE_CREST("Crimson-Ice Ninja Blade Crest", Color(0xFFFFD54F)),
+  DOOMSDAY_BONE_CREST("Doomsday Bone-Crest Monolith", Color(0xFFFF3D00)),
 }
 
 enum class StructurePropKind {
@@ -173,7 +261,67 @@ enum class StructurePropKind {
   HELIPAD,
   SOLAR_ARRAY,
   CARGO_CRANE,
+  HOLOGRAM_CUBE,
+  BLACKGATE_FENCE,
+  DUP_BARRIER_RAIL,
+  RAINBOW_BRIDGE,
+  HIVE_SPIRE,
+  DOOMSDAY_MONOLITH,
 }
+
+enum class ArenaTransitKind(val label: String) {
+  EXPRESS_TRAIN("Express Train"),
+  MINING_TRAM("Maglev Tram"),
+  STREET_TROLLEY("Streetcar Trolley"),
+  ARMORED_BUS("Transit Bus"),
+}
+
+data class ArenaTransitUnit(
+  val id: String,
+  val name: String,
+  val kind: ArenaTransitKind,
+  val worldTag: String,
+  val x1: Float,
+  val y1: Float,
+  val x2: Float,
+  val y2: Float,
+  var progress: Float = 0.25f,
+  var dir: Int = 1,
+  val speed: Float = 0.0020f,
+  val accentColor: Color,
+) {
+  fun currentX(): Float = x1 + (x2 - x1) * progress
+  fun currentY(): Float = y1 + (y2 - y1) * progress
+  fun headingAngle(): Float = atan2((y2 - y1) * dir, (x2 - x1) * dir)
+}
+
+data class ArenaWorldParkedVehicle(
+  val id: String,
+  val spec: com.example.data.model.VehicleCollectionSpec,
+  val placeTag: String,
+  var x: Float,
+  var y: Float,
+  var facingAngle: Float = 0f,
+)
+
+enum class ArenaAmbientVehicleKind(val label: String) {
+  SEDAN("City Sedan"),
+  BOX_TRUCK("Cargo Box Truck"),
+  EMERGENCY_AMBULANCE("Medical Ambulance"),
+  FORKLIFT_LOADER("Industrial Forklift"),
+  SERVICE_VAN("Utility Van"),
+}
+
+data class ArenaAmbientWorldVehicle(
+  val id: String,
+  val label: String,
+  val kind: ArenaAmbientVehicleKind,
+  val x: Float,
+  val y: Float,
+  val facingAngle: Float = 0f,
+  val accentColor: Color,
+  val isWrecked: Boolean = false,
+)
 
 data class ArenaHazardZone(
   val id: String,
@@ -478,6 +626,8 @@ data class ArenaBuilding(
   var lootCachesRemaining: Int = 2,
   var guardWaveSpawned: Boolean = false,
   var turretCooldownTicks: Float = 60f,
+  val interiorKind: String = "vault",
+  var interiorRestockCdTicks: Float = 0f,
 )
 
 data class ArenaTrap(
@@ -904,14 +1054,15 @@ data class ArenaLoadoutStats(
         } else 0
       }
       val matchRules = progression.effectiveMatchRules()
-      val bootsMoveBonus = (((boots?.level ?: 1) - 1) * 0.0035f) + ((boots?.tier ?: 1) - 1) * 0.02f + (bootsStarAbove * 0.025f)
-      val stockMoveBonus = (if (wc.stockId == "lightweight_skeleton") 0.08f else 0f) + attachmentMoveBonus
-      val speedMutatorMult = if (matchRules.doubleSpeed) 1.45f else 1.0f
-      val moveBoost = ((1f + speedPerkCount * 0.14f + (perks.size * 0.05f) + pass.moveSpeedBonus +
-        (skCd * 0.03f) + (skInfamousKarmic * 0.03f) + (skArkhamFreeflow * 0.025f) + (skSpiderAcuity * 0.04f) + (skRlGymCardio * 0.04f) +
-        (protParkourRank * 0.03f) + bootsMoveBonus + stockMoveBonus + outfitMoveBonus + storyAreaMove +
-        ((staminUpRank * 0.10f + freeflowFocusRank * 0.04f) * perkAmpMult) + (yellowCoreAbove * 0.04f)) * resonance.moveSpeedMult * era.speedMod * speedMutatorMult)
-        .coerceIn(0.85f, 4.2f)
+      val bootsMoveBonus = (((boots?.level ?: 1) - 1) * 0.0012f) + ((boots?.tier ?: 1) - 1) * 0.007f + (bootsStarAbove * 0.01f)
+      val stockMoveBonus = (if (wc.stockId == "lightweight_skeleton") 0.035f else 0f) + attachmentMoveBonus * 0.45f
+      val speedMutatorMult = if (matchRules.doubleSpeed) 1.22f else 1.0f
+      val moveBoost = ((1f + speedPerkCount * 0.045f + (perks.size * 0.016f) + (pass.moveSpeedBonus * 0.45f) +
+        (skCd * 0.012f) + (skInfamousKarmic * 0.012f) + (skArkhamFreeflow * 0.010f) + (skSpiderAcuity * 0.015f) + (skRlGymCardio * 0.015f) +
+        (protParkourRank * 0.012f) + bootsMoveBonus + stockMoveBonus + (outfitMoveBonus * 0.45f) + (storyAreaMove * 0.45f) +
+        ((staminUpRank * 0.035f + freeflowFocusRank * 0.015f) * perkAmpMult) + (yellowCoreAbove * 0.015f)) *
+        (1f + (resonance.moveSpeedMult - 1f) * 0.42f) * (1f + (era.speedMod - 1f) * 0.55f) * speedMutatorMult)
+        .coerceIn(0.85f, 1.80f)
 
       val magExtraSpread = if (wc.magazineId == "extended_mag_2") 1 else 0
       val multiShot = (1 + upgrades.sumOf { (it.tier / 2).toInt().coerceAtLeast(1) } +
@@ -1163,6 +1314,9 @@ class ArenaSimState(
   var activeWonderWeapon: WonderWeaponKind? = null
   var wonderWeaponTicks = 0f
   var playerShotCounter = 0
+  private var dynamicEventTicksLeft = 0f
+  private var dynamicEventCooldownTicks = 180f
+  private var dynamicEventAuxAccum = 0f
 
   fun animRad(ratePerTick: Float, offset: Float = 0f): Float {
     val tau = 2.0 * PI
@@ -1265,6 +1419,9 @@ class ArenaSimState(
   val teleporters = ArrayList<ArenaTeleporterPad>(8)
   val portals = ArrayList<ArenaPortalGate>(8)
   val zipLines = ArrayList<ArenaZipLine>(6)
+  val transitUnits = ArrayList<ArenaTransitUnit>(8)
+  val worldParkedVehicles = ArrayList<ArenaWorldParkedVehicle>(14)
+  val ambientNonDrivableVehicles = ArrayList<ArenaAmbientWorldVehicle>(20)
   val controlZones = ArrayList<ArenaControlZone>(4)
   val wonderPickups = ArrayList<ArenaWonderPickup>(8)
   val weaponPickups = ArrayList<ArenaWeaponPickup>(8)
@@ -1277,6 +1434,7 @@ class ArenaSimState(
 
   var activeZipLine: ArenaZipLine? = null
   var zipProgress = 0f
+  var ridingTransitUnit by mutableStateOf<ArenaTransitUnit?>(null)
   var teleportCooldownTicks = 0f
   var mpInfectTicksRemaining = 90f * 60f
   var mpHardpointRotateTicks = 0f
@@ -1387,16 +1545,58 @@ class ArenaSimState(
   private var cataclysmCd = 0f
   val activeVehicleItem: ArmoryItem? = armoryItems.firstOrNull { it.category == "vehicle" && it.equipped }
     ?: armoryItems.firstOrNull { it.category == "vehicle" }
-  val activeVehicleSpec: com.example.data.model.VehicleCollectionSpec? = activeVehicleItem?.let {
+  private val defaultVehicleSpec: com.example.data.model.VehicleCollectionSpec? = activeVehicleItem?.let {
     com.example.data.model.MultiverseVehicleCatalog.byId(it.id)
   } ?: com.example.data.model.MultiverseVehicleCatalog.vehicles.firstOrNull()
+  var activeVehicleOverride by mutableStateOf<com.example.data.model.VehicleCollectionSpec?>(null)
+  val activeVehicleSpec: com.example.data.model.VehicleCollectionSpec?
+    get() = activeVehicleOverride ?: defaultVehicleSpec
   var vehicleX = ARENA_CENTER - 0.34f
   var vehicleY = ARENA_CENTER + 0.14f
   var vehicleFacingAngle = 0f
   var hudInVehicle by mutableStateOf(false)
   private var vehicleSupportCd = 0f
 
+  fun swapIntoParkedVehicle(parked: ArenaWorldParkedVehicle): Boolean {
+    if (hudRunEnded) return false
+    val oldSpec = activeVehicleSpec
+    if (oldSpec != null && oldSpec.id != parked.spec.id) {
+      val dropX = vehicleX
+      val dropY = vehicleY
+      val dropAngle = vehicleFacingAngle
+      parked.x = dropX
+      parked.y = dropY
+      parked.facingAngle = dropAngle
+      val swappedOut = parked.copy(spec = oldSpec, x = dropX, y = dropY, facingAngle = dropAngle)
+      worldParkedVehicles.remove(parked)
+      worldParkedVehicles.add(swappedOut)
+    } else {
+      worldParkedVehicles.remove(parked)
+    }
+    ridingTransitUnit = null
+    activeZipLine = null
+    hudOnZipline = false
+    activeVehicleOverride = parked.spec
+    vehicleX = parked.x.coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f)
+    vehicleY = parked.y.coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f)
+    vehicleFacingAngle = parked.facingAngle
+    hudInVehicle = true
+    playerX = vehicleX
+    playerY = vehicleY
+    addSparkIfAllowed(vehicleX, vehicleY, Color(parked.spec.accentHex), 18f)
+    postCallout("BOARDED ${parked.spec.name.uppercase()} (${parked.spec.vehicleType.uppercase()})!")
+    return true
+  }
+
   fun toggleOrCallVehicle(): Boolean {
+    val activeTransit = ridingTransitUnit
+    if (activeTransit != null) {
+      ridingTransitUnit = null
+      playerX = (activeTransit.currentX() + 0.20f).coerceIn(0.24f, ARENA_WORLD_SIZE - 0.24f)
+      playerY = (activeTransit.currentY() + 0.18f).coerceIn(0.24f, ARENA_WORLD_SIZE - 0.24f)
+      postCallout("EXITED ${activeTransit.name.uppercase()}")
+      return true
+    }
     val veh = activeVehicleSpec ?: return false
     if (hudRunEnded) return false
     if (hudInVehicle) {
@@ -1407,6 +1607,28 @@ class ArenaSimState(
       playerVelY = 0f
       postCallout("EXITED ${veh.name.uppercase()} • PARKED IN WORLD")
       return true
+    }
+    val nearTransit = transitUnits.firstOrNull { unit ->
+      val tdx = unit.currentX() - playerX
+      val tdy = unit.currentY() - playerY
+      tdx * tdx + tdy * tdy <= 0.30f * 0.30f
+    }
+    if (nearTransit != null) {
+      ridingTransitUnit = nearTransit
+      activeZipLine = null
+      hudOnZipline = false
+      playerX = nearTransit.currentX()
+      playerY = nearTransit.currentY()
+      postCallout("RIDING ${nearTransit.name.uppercase()}! TAP VEH TO EXIT")
+      return true
+    }
+    val nearParked = worldParkedVehicles.firstOrNull { pv ->
+      val pdx = pv.x - playerX
+      val pdy = pv.y - playerY
+      pdx * pdx + pdy * pdy <= 0.32f * 0.32f
+    }
+    if (nearParked != null) {
+      return swapIntoParkedVehicle(nearParked)
     }
     val dx = vehicleX - playerX
     val dy = vehicleY - playerY
@@ -1449,6 +1671,7 @@ class ArenaSimState(
   var hudTacticalCdSec by mutableIntStateOf(0)
   var hudVacuumChargePct by mutableIntStateOf(0)
   var hudActiveBuildingName by mutableStateOf<String?>(null)
+  var hudInsideBuildingId by mutableStateOf<String?>(null)
   var hudActiveWeaponName by mutableStateOf(loadout.weaponSpec.name)
   var hudActiveWeaponRarity by mutableStateOf(com.example.data.model.CharacterRarity.COMMON)
   var hudActiveWonderRarity by mutableStateOf(com.example.data.model.CharacterRarity.RARE)
@@ -1510,6 +1733,16 @@ class ArenaSimState(
   var hudDashReady by mutableStateOf(true)
   var hudOverdriveActive by mutableStateOf(false)
   var hudActiveDropText by mutableStateOf<String?>(null)
+  var hudActiveEventKind by mutableStateOf<ArenaDynamicEventKind?>(null)
+  var hudActiveEventSecLeft by mutableIntStateOf(0)
+  var hudCameraPerspective by mutableStateOf(initialSettings.cameraPerspective)
+  var hudMultiCamPreset by mutableStateOf(initialSettings.multiCamPreset)
+  var hudMultiCamPipEnabled by mutableStateOf(initialSettings.multiCamPipEnabled || initialSettings.multiCamPreset == MultiCameraPreset.PIP_DUAL)
+  var hudCameraZoomMult by mutableFloatStateOf(initialSettings.multiCamPreset.zoomMult)
+  var hudCameraLockToAim by mutableStateOf(initialSettings.cameraLockToAim)
+  var cameraYawRad by mutableFloatStateOf(-PI.toFloat() * 0.5f)
+  var cameraPitchBias by mutableFloatStateOf(initialSettings.multiCamPreset.pitchDelta)
+  private var manualCameraHoldTicks = 0f
   var hudCallout by mutableStateOf<String?>(null)
   var hudBossName by mutableStateOf<String?>(null)
   var hudBossHpRatio by mutableFloatStateOf(0f)
@@ -1580,6 +1813,11 @@ class ArenaSimState(
   private val isMarvelMap = customAreaCategory == com.example.data.model.CustomMapGameCategory.MARVEL ||
     world.id == "marvel_multiverse_alliance" ||
     progression.activeAreaId.contains("marvel", ignoreCase = true)
+  private val isEmpireCityMap = progression.activeAreaId == "area_rebuilt_empire_city" ||
+    progression.activeAreaId == "area_empire_city" ||
+    world.id == "empire_city_infamous"
+  private val isDoomsdayMap = progression.activeAreaId == "area_doomsday_citadel_vault" ||
+    progression.equippedOutfitId.startsWith("doomsday")
 
   val collectionDifficulty = progression.collectionDifficulty(world.id)
   val ngPlusSpec = progression.ngPlusSpec
@@ -1689,29 +1927,52 @@ class ArenaSimState(
     val initialWave = matchRules.startingWave.toLong().coerceAtLeast(1L)
     hudWave = initialWave
     spawnWave(initialWave)
-    if (activeVehicleSpec != null) {
+    val initVehicle = activeVehicleSpec
+    if (initVehicle != null) {
       val vTier = (activeVehicleItem?.tier?.toInt() ?: 1).coerceAtLeast(1)
       val vStars = activeVehicleItem?.let { progression.armoryItemStar(it.id) } ?: 1
       val tierScale = 1f + (vTier - 1) * 0.08f + (vStars - 1) * 0.06f
-      inGameBonusMaxShield += ((activeVehicleSpec.armorRating / 2).coerceAtLeast(30) * tierScale).roundToInt()
-      inGameMoveMult *= (1.0f + activeVehicleSpec.speedRating * 0.002f + (vTier - 1) * 0.008f)
-      when (activeVehicleSpec.id) {
+      inGameBonusMaxShield += ((initVehicle.armorRating / 2).coerceAtLeast(30) * tierScale).roundToInt()
+      inGameMoveMult = (inGameMoveMult * (1.0f + initVehicle.speedRating * 0.0008f + (vTier - 1) * 0.003f)).coerceAtMost(1.18f)
+      when (initVehicle.id) {
         "vehicle_bank_transport" -> {
           inGameDiamondMult += 1.5f * tierScale
           inGameTuuCashMult += 1.5f * tierScale
         }
-        "vehicle_rail_skimmer" -> {
-          manaMax = (manaMax + 40f * tierScale).coerceAtMost(600f)
+        "vehicle_rail_skimmer", "vehicle_ishimura_tram", "vehicle_edenian_chariot" -> {
+          manaMax = (manaMax + 45f * tierScale).coerceAtMost(600f)
           manaCurrent = manaMax
           hudManaMax = manaMax
           hudMana = manaCurrent
         }
-        "vehicle_stark_quinjet" -> inGameFireRateMult += 0.25f * tierScale
-        "vehicle_blacklight_apc" -> inGameSiphonPerKill += (6 * tierScale).roundToInt()
+        "vehicle_stark_quinjet", "vehicle_republic_gunship", "vehicle_empire_subway_train" -> {
+          inGameFireRateMult += 0.25f * tierScale
+        }
+        "vehicle_blacklight_apc", "vehicle_tranzit_bus" -> {
+          inGameSiphonPerKill += (6 * tierScale).roundToInt()
+        }
         "vehicle_arkham_tumbler" -> inGameBonusMaxShield += (45 * tierScale).roundToInt()
+        "vehicle_san_fran_trolley" -> {
+          inGameDiamondMult += 0.8f * tierScale
+          inGameMoveMult = (inGameMoveMult * 1.06f).coerceAtMost(1.22f)
+        }
+        "vehicle_city_patrol_cruiser" -> {
+          inGameBonusMaxShield += (30 * tierScale).roundToInt()
+          inGameMoveMult = (inGameMoveMult * 1.05f).coerceAtMost(1.22f)
+        }
+        "vehicle_frontier_pickup" -> {
+          inGameBonusMaxShield += (35 * tierScale).roundToInt()
+          inGameTuuCashMult += 0.5f * tierScale
+        }
+        "vehicle_collection_nexus_crawler" -> {
+          inGameBonusMaxShield += (80 * tierScale).roundToInt()
+          inGameFireRateMult += 0.15f * tierScale
+          inGameDiamondMult += 0.6f * tierScale
+          inGameTuuCashMult += 0.6f * tierScale
+        }
       }
       hudShield = effectiveMaxShield()
-      postCallout("VEHICLE PARKED NEARBY: ${activeVehicleSpec.name.uppercase()} T$vTier/${vStars}★ (${activeVehicleSpec.specialAbility})!")
+      postCallout("VEHICLE PARKED NEARBY: ${initVehicle.name.uppercase()} T$vTier/${vStars}★ (${initVehicle.specialAbility})!")
     }
   }
 
@@ -1844,6 +2105,17 @@ class ArenaSimState(
       val arch: List<String>,
     )
     val templates: List<SectionTemplate> = when {
+      isEmpireCityMap -> listOf(
+        SectionTemplate("Gotham Harbor Viaduct", "VIADUCT NW", 0xFF231822, 0xFFFF6D00, SectionFloorStyle.FOUNDRY, listOf("blackgate_enforcer", "dup_conduit")),
+        SectionTemplate("Gentek Bio-Tendril Lab", "GENTEK N", 0xFF1F1612, 0xFFFF6D00, SectionFloorStyle.BIO, listOf("gentek_mutant", "blackwatch")),
+        SectionTemplate("Water Hive Geodesic Dome", "HIVE DOME NE", 0xFF0A202D, 0xFF00E5FF, SectionFloorStyle.NEON, listOf("water_hive_swarm", "cosmic_raider")),
+        SectionTemplate("Blackgate Chain-Link Yard", "BLACKGATE W", 0xFF121824, 0xFF40C4FF, SectionFloorStyle.URBAN, listOf("blackgate_enforcer", "reaper_conduit")),
+        SectionTemplate("Rebuilt Empire City Plaza", "EMPIRE HUB", 0xFF0B1F2E, 0xFF00E5FF, SectionFloorStyle.TECH, listOf("reaper_conduit", "dup_conduit", "blackwatch")),
+        SectionTemplate("Electric Subway Rail District", "SUBWAY E", 0xFF0A2229, 0xFF29B6F6, SectionFloorStyle.NEON, listOf("dup_conduit", "trooper")),
+        SectionTemplate("TUU CoD Stories Bunker", "BUNKER SW", 0xFF191B24, 0xFFFFD54F, SectionFloorStyle.CRYPT, listOf("necromorph", "slasher")),
+        SectionTemplate("Edenian Living Forest Annex", "EDENIA S", 0xFF0F2116, 0xFF00E676, SectionFloorStyle.BIO, listOf("mk_tarkatan", "gentek_mutant")),
+        SectionTemplate("Neon Hologram Cube Terminal", "HOLOGRAM SE", 0xFF15122B, 0xFFFF9100, SectionFloorStyle.VOID, listOf("rift_phantom", "dup_conduit")),
+      )
       isMkOnslaughtMap -> listOf(
         SectionTemplate("Lin Kuei Cryo Sanctum", "LIN KUEI NW", 0xFF0C1E2B, 0xFF00E5FF, SectionFloorStyle.CRYO, listOf("mk_cyber_lin_kuei", "trooper")),
         SectionTemplate("Netherrealm Fire Gardens", "SHIRAI N", 0xFF28100A, 0xFFFF5722, SectionFloorStyle.FOUNDRY, listOf("mk_tarkatan", "mk_shokan")),
@@ -2084,6 +2356,77 @@ class ArenaSimState(
     }
   }
 
+  // Isolated Dynamic Event Multipliers (strictly separated by ArenaEventScope)
+  fun playerEventDamageMult(): Float =
+    if (hudActiveEventKind == ArenaDynamicEventKind.PLAYER_OVERCHARGE) 1.35f else 1.0f
+
+  fun playerEventFireRateMult(): Float =
+    if (hudActiveEventKind == ArenaDynamicEventKind.PLAYER_OVERCHARGE) 1.25f else 1.0f
+
+  fun playerEventSpeedMult(): Float =
+    if (hudActiveEventKind == ArenaDynamicEventKind.PLAYER_MOMENTUM) 1.18f else 1.0f
+
+  fun playerEventDamageReduction(): Float =
+    if (hudActiveEventKind == ArenaDynamicEventKind.PLAYER_AEGIS_REGEN) 0.25f else 0.0f
+
+  fun playerEventShieldRegenPerSec(): Float =
+    if (hudActiveEventKind == ArenaDynamicEventKind.PLAYER_AEGIS_REGEN) 6.0f else 0.0f
+
+  fun enemyEventSpeedMult(): Float = when (hudActiveEventKind) {
+    ArenaDynamicEventKind.ENEMY_FRENZY -> 1.38f
+    ArenaDynamicEventKind.ENEMY_BLOODLUST -> 1.22f
+    else -> 1.0f
+  }
+
+  fun enemyEventFireRateMult(): Float = when (hudActiveEventKind) {
+    ArenaDynamicEventKind.ENEMY_FRENZY -> 1.35f
+    ArenaDynamicEventKind.ENEMY_BLOODLUST -> 1.18f
+    else -> 1.0f
+  }
+
+  fun enemyEventDamageMult(): Float = when (hudActiveEventKind) {
+    ArenaDynamicEventKind.ENEMY_BLOODLUST -> 1.35f
+    ArenaDynamicEventKind.ENEMY_IRONCLAD -> 1.25f
+    else -> 1.0f
+  }
+
+  fun enemyEventIncomingDamageMult(): Float =
+    if (hudActiveEventKind == ArenaDynamicEventKind.ENEMY_IRONCLAD) 0.65f else 1.0f
+
+  fun worldEventDropScoreMult(): Long =
+    if (hudActiveEventKind == ArenaDynamicEventKind.WORLD_ESSENCE_JACKPOT) 2L else 1L
+
+  fun worldEventSupportRateMult(): Float =
+    if (hudActiveEventKind == ArenaDynamicEventKind.WORLD_COMPANION_OVERDRIVE) 2.0f else 1.0f
+
+  fun triggerDynamicEvent(kind: ArenaDynamicEventKind? = null) {
+    val chosen = kind ?: run {
+      val current = hudActiveEventKind
+      val candidates = ArenaDynamicEventKind.entries.filter { it != current }
+      candidates[Random.nextInt(candidates.size)]
+    }
+    hudActiveEventKind = chosen
+    dynamicEventTicksLeft = chosen.durationSec * 60f
+    dynamicEventCooldownTicks = 660f
+    dynamicEventAuxAccum = 0f
+    hudActiveEventSecLeft = chosen.durationSec
+    postCallout("${chosen.scope.badgeLabel}: ${chosen.title.uppercase()} (${chosen.summary})")
+  }
+
+  fun cycleDynamicEvent() {
+    val entries = ArenaDynamicEventKind.entries
+    val cur = hudActiveEventKind
+    val next = if (cur == null) entries.first() else entries[(entries.indexOf(cur) + 1) % entries.size]
+    triggerDynamicEvent(next)
+  }
+
+  fun clearDynamicEvent() {
+    hudActiveEventKind = null
+    dynamicEventTicksLeft = 0f
+    hudActiveEventSecLeft = 0
+    dynamicEventAuxAccum = 0f
+  }
+
   fun applyDamageToHostile(h: ArenaHostile, rawDamage: Int, damageType: ArenaDamageType): Boolean {
     if (rawDamage <= 0) return false
     if (damageType in h.immuneTypes) {
@@ -2097,7 +2440,8 @@ class ArenaSimState(
       }
       return false
     }
-    var remaining = rawDamage
+    val effectiveDamage = (rawDamage * enemyEventIncomingDamageMult()).roundToInt().coerceAtLeast(1)
+    var remaining = effectiveDamage
     if (h.armor > 0) {
       val absorbed = minOf(h.armor, remaining)
       h.armor -= absorbed
@@ -2109,7 +2453,7 @@ class ArenaSimState(
     if (remaining > 0) {
       h.hp -= remaining
     }
-    hudDamageDealt += rawDamage.toLong()
+    hudDamageDealt += effectiveDamage.toLong()
     return true
   }
 
@@ -2210,7 +2554,7 @@ class ArenaSimState(
     val dest = placeDestinations().firstOrNull { it.id == destId } ?: return false
     val enteredBuilding = buildings.firstOrNull { it.id == dest.id }
     val spawnX = if (enteredBuilding != null) (enteredBuilding.x + enteredBuilding.width * 0.5f) else dest.x
-    val spawnY = if (enteredBuilding != null) (enteredBuilding.y + enteredBuilding.height + 0.14f) else dest.y
+    val spawnY = if (enteredBuilding != null) (enteredBuilding.y + enteredBuilding.height * 0.62f) else dest.y
     playerX = spawnX.coerceIn(0.25f, ARENA_WORLD_SIZE - 0.25f)
     playerY = spawnY.coerceIn(0.25f, ARENA_WORLD_SIZE - 0.25f)
     playerVelX = 0f
@@ -2219,6 +2563,7 @@ class ArenaSimState(
     dashVelY = 0f
     activeZipLine = null
     hudOnZipline = false
+    ridingTransitUnit = null
     camX = playerX - 0.5f
     camY = playerY - 0.5f
     dashInvulnTicks = maxOf(dashInvulnTicks, 30f)
@@ -2243,7 +2588,10 @@ class ArenaSimState(
       vehicleY = (playerY + 0.22f).coerceIn(0.25f, ARENA_WORLD_SIZE - 0.25f)
     }
     if (enteredBuilding != null) {
+      hudInsideBuildingId = enteredBuilding.id
       hudActiveBuildingName = if (enteredBuilding.explored) enteredBuilding.name else "${enteredBuilding.name} (BREACH INSIDE)"
+    } else {
+      hudInsideBuildingId = null
     }
     val sec = sectionAt(playerX, playerY)
     hudCurrentSectionName = sec.name
@@ -2251,7 +2599,8 @@ class ArenaSimState(
     hudCurrentPlaceName = dest.label
     pulseRingRadius = 0.05f
     postCallout(
-      if (enteredBuilding != null && !enteredBuilding.explored) "OUTSIDE ${enteredBuilding.name.uppercase()} — BREACH DOORWAY TO LOOT!"
+      if (enteredBuilding != null && !enteredBuilding.explored) "ENTERED ${enteredBuilding.name.uppercase()} — HOLD TO BREACH VAULT!"
+      else if (enteredBuilding != null) "ENTERED INTERIOR: ${enteredBuilding.name.uppercase()}!"
       else "ARRIVED AT ${dest.kind}: ${dest.label.uppercase()}!"
     )
     return true
@@ -2434,6 +2783,83 @@ class ArenaSimState(
   fun cameraOriginX(): Float = camX
   fun cameraOriginY(): Float = camY
 
+  fun setCameraPerspective(perspective: CameraPerspective) {
+    hudCameraPerspective = perspective
+    cameraPitchBias = when (perspective) {
+      CameraPerspective.FIRST_PERSON -> 0.04f + hudMultiCamPreset.pitchDelta
+      CameraPerspective.THIRD_PERSON -> hudMultiCamPreset.pitchDelta
+      CameraPerspective.TOP_DOWN -> 0f
+    }
+    if (perspective == CameraPerspective.TOP_DOWN) {
+      cameraYawRad = -PI.toFloat() * 0.5f
+    } else if (touchAimActive) {
+      cameraYawRad = atan2(aimY, aimX)
+    }
+    manualCameraHoldTicks = 0f
+    postCallout("CAMERA PERSPECTIVE: ${perspective.label.uppercase()}")
+  }
+
+  fun cycleCameraPerspective() {
+    val entries = CameraPerspective.entries
+    val next = entries[(hudCameraPerspective.ordinal + 1) % entries.size]
+    setCameraPerspective(next)
+  }
+
+  fun selectMultiCameraPreset(preset: MultiCameraPreset) {
+    hudMultiCamPreset = preset
+    hudCameraZoomMult = preset.zoomMult
+    cameraPitchBias = preset.pitchDelta
+    if (preset == MultiCameraPreset.PIP_DUAL) {
+      hudMultiCamPipEnabled = true
+    }
+    postCallout("MULTI-CAM: ${preset.label.uppercase()} (${preset.shortTag})")
+  }
+
+  fun cycleMultiCameraPreset() {
+    val entries = MultiCameraPreset.entries
+    val next = entries[(hudMultiCamPreset.ordinal + 1) % entries.size]
+    selectMultiCameraPreset(next)
+  }
+
+  fun toggleMultiCamPip() {
+    hudMultiCamPipEnabled = !hudMultiCamPipEnabled
+    postCallout(if (hudMultiCamPipEnabled) "MULTI-CAM PiP FEED: ONLINE" else "MULTI-CAM PiP FEED: HIDDEN")
+  }
+
+  fun toggleCameraLockToAim() {
+    hudCameraLockToAim = !hudCameraLockToAim
+    postCallout(if (hudCameraLockToAim) "CAMERA YAW LOCKED TO AIM" else "FREE CAMERA ORBIT ENABLED")
+  }
+
+  fun adjustCameraLook(deltaYawRad: Float, deltaPitchBias: Float = 0f) {
+    if (hudCameraPerspective == CameraPerspective.TOP_DOWN && kotlin.math.abs(deltaYawRad) > 0.0001f) {
+      hudCameraPerspective = CameraPerspective.THIRD_PERSON
+    }
+    val sens = liveSettings.cameraLookSensitivity.coerceIn(0.4f, 2.5f)
+    var nextYaw = cameraYawRad + deltaYawRad * sens
+    while (nextYaw > PI.toFloat()) nextYaw -= (2f * PI.toFloat())
+    while (nextYaw < -PI.toFloat()) nextYaw += (2f * PI.toFloat())
+    cameraYawRad = nextYaw
+    cameraPitchBias = (cameraPitchBias + deltaPitchBias).coerceIn(-0.22f, 0.25f)
+    manualCameraHoldTicks = 180f
+    if (hudCameraPerspective == CameraPerspective.FIRST_PERSON) {
+      aimX = cos(cameraYawRad)
+      aimY = sin(cameraYawRad)
+    }
+  }
+
+  fun adjustCameraZoom(delta: Float) {
+    hudCameraZoomMult = (hudCameraZoomMult + delta).coerceIn(0.68f, 1.75f)
+  }
+
+  fun resetCameraRig() {
+    cameraYawRad = -PI.toFloat() * 0.5f
+    cameraPitchBias = hudMultiCamPreset.pitchDelta
+    hudCameraZoomMult = hudMultiCamPreset.zoomMult
+    manualCameraHoldTicks = 0f
+    postCallout("CAMERA RIG RECENTERED NORTH")
+  }
+
   private fun setupBuildingsAndTraps() {
     buildings.clear()
     traps.clear()
@@ -2575,6 +3001,25 @@ class ArenaSimState(
         "Fleshpound Lockdown Wing",
         "Horzine Evacuation Roof",
       )
+    } else if (isEmpireCityMap) {
+      listOf(
+        "Emerald Cyan-Stripe Monolith",
+        "Cobalt Conduit Tower",
+        "Crimson Conduit Reactor",
+        "DUP Orange Conduit Plaza",
+        "Slotted Blue Subway Rail",
+        "Blackgate Portal Arch",
+        "Gotham Harbor Viaduct",
+        "Gentek Bio-Tendril Lab",
+        "TUU CoD Stories Bunker",
+        "Water Hive Geodesic Dome",
+        "Hologram Prism Cube Depot",
+        "Toxic Green Subway Canal",
+        "Edenian Living Forest Shrine",
+        "Ray Sphere Overdrive Pad",
+        "Zeke's Conduit Workshop",
+        "Alden Stasis Spire",
+      )
     } else if (isBankVault) {
       listOf(
         "Federal Teller Atrium",
@@ -2614,30 +3059,66 @@ class ArenaSimState(
         "Frontier Control Deck",
       )
     }
-    // Distribute 18 multi-part structures: Spawn Bank & Vault courtyard landmarks + all 9 sections of the 24x24 world!
+    // Distribute 28 multi-part enterable structures: Spawn Bank & Vault courtyard, Transit Stations, Citadel Halls & all 9 sections of the 24x24 world!
     val positions = listOf(
-      Pair(ARENA_CENTER - 0.78f, ARENA_CENTER - 0.56f), // Spawn NW Bank Wing (visible immediately)
-      Pair(ARENA_CENTER - 0.76f, ARENA_CENTER + 0.08f), // Spawn SW Vault Wing (visible immediately)
-      Pair(ARENA_CENTER - 0.20f, ARENA_CENTER - 0.96f), // Center North Courtyard
-      Pair(ARENA_CENTER + 0.65f, ARENA_CENTER - 0.92f), // Center East Courtyard
-      Pair(11.65f, 3.60f),  // N Section Main
-      Pair(13.20f, 5.10f),  // N Section Wing
-      Pair(3.65f, 11.65f),  // W Section Main
-      Pair(5.10f, 13.10f),  // W Section Wing
-      Pair(19.65f, 11.65f), // E Section Main
-      Pair(18.10f, 10.10f), // E Section Wing
-      Pair(11.65f, 19.60f), // S Section Main
-      Pair(10.10f, 18.20f), // S Section Wing
-      Pair(3.65f, 3.60f),   // NW Section Main
-      Pair(5.30f, 4.90f),   // NW Section Wing
-      Pair(19.65f, 3.60f),  // NE Section Main
-      Pair(18.00f, 4.90f),  // NE Section Wing
-      Pair(3.65f, 19.60f),  // SW Section Main (Outer Bank Exchange)
-      Pair(19.65f, 19.60f), // SE Section Main (Outer Diamond Vault)
+      Pair(ARENA_CENTER - 0.78f, ARENA_CENTER - 0.56f), // 0: Spawn NW Bank Wing (visible immediately)
+      Pair(ARENA_CENTER - 0.76f, ARENA_CENTER + 0.08f), // 1: Spawn SW Vault Wing (visible immediately)
+      Pair(ARENA_CENTER - 0.20f, ARENA_CENTER - 0.96f), // 2: Center North Courtyard
+      Pair(ARENA_CENTER + 0.65f, ARENA_CENTER - 0.92f), // 3: Center East Courtyard
+      Pair(11.65f, 3.60f),  // 4: N Section Main
+      Pair(13.20f, 5.10f),  // 5: N Section Wing
+      Pair(3.65f, 11.65f),  // 6: W Section Main
+      Pair(5.10f, 13.10f),  // 7: W Section Wing
+      Pair(19.65f, 11.65f), // 8: E Section Main
+      Pair(18.10f, 10.10f), // 9: E Section Wing
+      Pair(11.65f, 19.60f), // 10: S Section Main
+      Pair(10.10f, 18.20f), // 11: S Section Wing
+      Pair(3.65f, 3.60f),   // 12: NW Section Main
+      Pair(5.30f, 4.90f),   // 13: NW Section Wing
+      Pair(19.65f, 3.60f),  // 14: NE Section Main
+      Pair(18.00f, 4.90f),  // 15: NE Section Wing
+      Pair(3.65f, 19.60f),  // 16: SW Section Main (Outer Bank Exchange)
+      Pair(19.65f, 19.60f), // 17: SE Section Main (Outer Diamond Vault)
+      Pair(ARENA_CENTER + 0.76f, ARENA_CENTER + 0.42f), // 18: Central Grand Transit Express Terminal
+      Pair(ARENA_CENTER - 0.08f, ARENA_CENTER + 0.88f), // 19: Metro Subway Platform Concourse
+      Pair(16.65f, 12.60f), // 20: East Tram Maintenance Carhouse
+      Pair(7.15f, 12.65f),  // 21: West Streetcar Trolley Barn
+      Pair(ARENA_CENTER - 1.18f, ARENA_CENTER - 0.18f), // 22: Citadel War Room & Armory
+      Pair(ARENA_CENTER + 0.24f, ARENA_CENTER + 0.18f), // 23: Med-Bay Quarantine & Recovery Clinic
+      Pair(14.80f, 8.70f),  // 24: Conduit & Gentek Reactor Chamber
+      Pair(12.40f, 16.75f), // 25: South Border Bunker & Munitions Wing
+      Pair(11.15f, 7.10f),  // 26: North Frontier Watchtower Interior
+      Pair(17.25f, 17.15f), // 27: Omni-Collection Convergence Hangar
+      Pair(ARENA_CENTER + 0.96f, ARENA_CENTER - 0.56f), // 28: Calaton Doomsday Containment Vault
+      Pair(6.90f, 6.80f),   // 29: Zero-Hour Clockwork & Doom Sovereign Hall
     )
     for (idx in positions.indices) {
       val (bx, by) = positions[idx]
       val name = when {
+        idx == 28 -> if (isDoomsdayMap) "Calaton Containment Vault" else "Doomsday Fracture Vault"
+        idx == 29 -> if (isDoomsdayMap) "Doom Sovereign Throne Hall" else "Zero-Hour Clockwork Doom Hall"
+        isDoomsdayMap && idx == 0 -> "Bone-Crest Breaker Gorge"
+        isDoomsdayMap && idx == 1 -> "Zero-Hour Clockwork Plaza"
+        isDoomsdayMap && idx == 16 -> "Apex Evolution Crater"
+        isDoomsdayMap && idx == 17 -> "Apocalypse Conduit Bunker"
+        idx == 18 -> if (isEmpireCityMap) "Empire Central Rail Station" else "Grand Transit Express Terminal"
+        idx == 19 -> if (isEmpireCityMap) "Toxic Green Subway Concourse" else "Metro Subway Platform Concourse"
+        idx == 20 -> if (isDeadSpaceMap) "USG Ishimura Tram Carhouse" else "East Tram Maintenance Carhouse"
+        idx == 21 -> "West Streetcar Trolley Barn"
+        idx == 22 -> "Citadel War Room & Armory"
+        idx == 23 -> if (isH1z1Map || isDeadSpaceMap) "Med-Bay Quarantine Clinic" else "Field Med-Bay & Bio Clinic"
+        idx == 24 -> if (isEmpireCityMap) "Gentek Bio-Conduit Chamber" else "Conduit Reactor Core Hall"
+        idx == 25 -> "South Border Bunker Depot"
+        idx == 26 -> "North Frontier Watchtower Hall"
+        idx == 27 -> "Omni-Collection Hangar Garage"
+        isEmpireCityMap && idx == 0 -> "Emerald Cyan-Stripe Monolith"
+        isEmpireCityMap && idx == 1 -> "DUP Orange Conduit Plaza"
+        isEmpireCityMap && idx == 16 -> "Zeke's Conduit Workshop"
+        isEmpireCityMap && idx == 17 -> "Alden Stasis Spire"
+        isMkOnslaughtMap && idx == 0 -> "Edenian Living Forest Shrine"
+        isMkOnslaughtMap && idx == 1 -> "Shao Kahn Outworld Coliseum"
+        isMkOnslaughtMap && idx == 16 -> "Shirai Ryu Fire Temple"
+        isMkOnslaughtMap && idx == 17 -> "Lin Kuei Ice Sanctum"
         isBankVault && idx == 0 -> "Federal Central Bank Atrium"
         isBankVault && idx == 1 -> "Titanium Diamond Vault Core"
         !isBankVault && idx == 0 -> "Federal Bank Exchange"
@@ -2649,10 +3130,35 @@ class ArenaSimState(
       }
       val sec = sectionAt(bx, by)
       val bColor = when {
+        idx == 28 || idx == 29 -> Color(0xFFFF3D00)
+        isDoomsdayMap && idx in listOf(0, 1, 16, 17) -> if (idx % 2 == 0) Color(0xFF00E676) else Color(0xFFFF3D00)
+        idx == 18 || idx == 19 -> Color(0xFF29B6F6)
+        idx == 20 || idx == 21 -> Color(0xFFFFB300)
+        idx == 22 || idx == 25 -> Color(0xFFFF5252)
+        idx == 23 -> Color(0xFF00E676)
+        idx == 24 || idx == 26 -> Color(0xFF00E5FF)
+        idx == 27 -> Color(0xFFE040FB)
+        isEmpireCityMap && idx == 0 -> Color(0xFF00C853)
+        isEmpireCityMap && idx == 1 -> Color(0xFFFF9100)
+        isEmpireCityMap && idx == 16 -> Color(0xFF2979FF)
+        isEmpireCityMap && idx == 17 -> Color(0xFF00E5FF)
+        isMkOnslaughtMap && idx == 0 -> Color(0xFF00E676)
+        isMkOnslaughtMap && idx == 1 -> Color(0xFFFF3D71)
+        isMkOnslaughtMap && idx == 16 -> Color(0xFFFF6D00)
+        isMkOnslaughtMap && idx == 17 -> Color(0xFF40C4FF)
         idx == 0 || (!isBankVault && idx == 16) -> Color(0xFF00E676)
         idx == 1 || (!isBankVault && idx == 17) -> Color(0xFFFFD54F)
         idx < 4 -> Color(areaSpec.accentHex)
         else -> Color(sec.accentHex)
+      }
+      val iKind = when {
+        idx == 28 || idx == 29 || name.contains("Doom", true) || name.contains("Calaton", true) -> "doomsday"
+        idx == 18 || idx == 19 || idx == 20 || idx == 21 -> "station"
+        idx == 22 || idx == 27 -> "hangar"
+        idx == 23 || idx == 24 || name.contains("Lab", true) || name.contains("Clinic", true) || name.contains("Gentek", true) -> "lab"
+        name.contains("Shrine", true) || name.contains("Temple", true) || name.contains("Forest", true) || name.contains("Coliseum", true) -> "shrine"
+        name.contains("Bank", true) || name.contains("Vault", true) -> "vault"
+        else -> "bunker"
       }
       buildings.add(
         ArenaBuilding(
@@ -2660,20 +3166,23 @@ class ArenaSimState(
           name = name,
           x = bx,
           y = by,
-          width = if (idx % 3 == 0) 0.62f else 0.56f,
-          height = if (idx % 2 == 0) 0.46f else 0.42f,
+          width = if (idx == 18 || idx == 27 || idx % 3 == 0) 0.64f else 0.56f,
+          height = if (idx == 18 || idx == 27 || idx % 2 == 0) 0.48f else 0.42f,
           accentColor = bColor,
+          interiorKind = iKind,
         )
       )
-      traps.add(
-        ArenaTrap(
-          id = "trap_b_$idx",
-          x = bx + 0.30f,
-          y = by + 0.52f,
-          kind = if (idx % 2 == 0) ArenaTrapKind.ELECTRIC else ArenaTrapKind.FIRE,
-          radius = 0.17f + areaState.trapDensityTier * 0.009f,
+      if (idx < 22) {
+        traps.add(
+          ArenaTrap(
+            id = "trap_b_$idx",
+            x = bx + 0.30f,
+            y = by + 0.54f,
+            kind = if (idx % 2 == 0) ArenaTrapKind.ELECTRIC else ArenaTrapKind.FIRE,
+            radius = 0.17f + areaState.trapDensityTier * 0.009f,
+          )
         )
-      )
+      }
     }
     // Central quadrant Electric & Fire Traps surrounding spawn courtyard (ARENA_CENTER ± 0.52f)
     val ringOffsets = listOf(
@@ -2890,6 +3399,15 @@ class ArenaSimState(
     waterZones.add(ArenaWaterZone("wat_south_lagoon", 12.6f, 19.2f, 0.80f, 0.44f, Color(0xFF2979FF)))
     waterZones.add(ArenaWaterZone("wat_nw_glacial", 4.8f, 4.9f, 0.65f, 0.40f, Color(0xFF80D8FF)))
     waterZones.add(ArenaWaterZone("wat_se_reservoir", 19.4f, 19.4f, 0.68f, 0.42f, Color(0xFF00E676)))
+    if (isEmpireCityMap) {
+      waterZones.add(ArenaWaterZone("wat_empire_toxic_canal", ARENA_CENTER - 0.56f, ARENA_CENTER + 0.74f, 0.44f, 0.20f, Color(0xFF76FF03), isStream = true))
+      waterZones.add(ArenaWaterZone("wat_empire_harbor_lagoon", 4.2f, 4.3f, 0.70f, 0.42f, Color(0xFF00B0FF)))
+      waterZones.add(ArenaWaterZone("wat_empire_hive_basin", 19.6f, 4.4f, 0.66f, 0.40f, Color(0xFF00E5FF)))
+    }
+    if (isMkOnslaughtMap) {
+      waterZones.add(ArenaWaterZone("wat_edenia_oasis", ARENA_CENTER - 0.48f, ARENA_CENTER - 0.72f, 0.46f, 0.24f, Color(0xFF00E676), isStream = true))
+      waterZones.add(ArenaWaterZone("wat_mk_deadpool_acid", 4.6f, 19.6f, 0.68f, 0.42f, Color(0xFF76FF03)))
+    }
 
     // 5. Atmospheric World Lights & Searchlight Streetlamps
     val lightCoords = listOf(
@@ -3000,7 +3518,36 @@ class ArenaSimState(
       Triple(18.4f, 20.4f, StructurePropKind.SOLAR_ARRAY to "SE Energy Collector Grid"),
       Triple(20.2f, 18.6f, StructurePropKind.CARGO_CRANE to "SE Gantry Crane"),
       Triple(19.4f, 18.2f, StructurePropKind.SANDBAG_BARRICADE to "SE Perimeter Defense Wall"),
-    )
+
+      // User-Drawing Rebuilt In-Arena & Empire City Landmarks
+      Triple(ARENA_CENTER + 0.36f, ARENA_CENTER - 0.68f, StructurePropKind.HOLOGRAM_CUBE to "Orange Wireframe Hologram Cube"),
+      Triple(ARENA_CENTER - 0.96f, ARENA_CENTER + 0.38f, StructurePropKind.BLACKGATE_FENCE to "Blackgate Chain-Link Wing"),
+      Triple(ARENA_CENTER + 0.72f, ARENA_CENTER - 0.04f, StructurePropKind.DUP_BARRIER_RAIL to "DUP Slotted Electric Subway Rail"),
+      Triple(ARENA_CENTER - 0.14f, ARENA_CENTER - 0.76f, StructurePropKind.RAINBOW_BRIDGE to "TUU 5-Color Rainbow Path"),
+      Triple(ARENA_CENTER + 0.42f, ARENA_CENTER + 0.72f, StructurePropKind.HIVE_SPIRE to "Water Hive Geodesic Spire"),
+      Triple(4.2f, 3.8f, StructurePropKind.BLACKGATE_FENCE to "Gotham Harbor Viaduct Railing"),
+      Triple(12.2f, 4.1f, StructurePropKind.HIVE_SPIRE to "Gentek Bio-Tendril Atrium"),
+      Triple(19.8f, 4.2f, StructurePropKind.HOLOGRAM_CUBE to "Water Hive Neon Hologram Cube"),
+      Triple(4.1f, 11.9f, StructurePropKind.BLACKGATE_FENCE to "Blackgate Security Checkpoint"),
+      Triple(19.9f, 12.1f, StructurePropKind.DUP_BARRIER_RAIL to "Electric Subway Rail Overpass"),
+      Triple(4.1f, 19.7f, StructurePropKind.RAINBOW_BRIDGE to "CoD Stories Rainbow Teleporter Path"),
+      Triple(12.0f, 19.5f, StructurePropKind.TREE_GROVE to "Edenian Living Forest Canopy"),
+      Triple(19.6f, 19.6f, StructurePropKind.HOLOGRAM_CUBE to "Neon Cube Matrix Terminal"),
+      Triple(ARENA_CENTER + 0.88f, ARENA_CENTER - 0.42f, StructurePropKind.DOOMSDAY_MONOLITH to "Doomsday Bone-Crest Obelisk"),
+      Triple(6.95f, 7.35f, StructurePropKind.DOOMSDAY_MONOLITH to "Zero-Hour Clockwork Doom Dial"),
+    ) + (if (isEmpireCityMap) listOf(
+      Triple(ARENA_CENTER - 0.38f, ARENA_CENTER + 0.64f, StructurePropKind.DUP_BARRIER_RAIL to "Empire City Slotted Blue Rail"),
+      Triple(ARENA_CENTER - 0.72f, ARENA_CENTER - 0.72f, StructurePropKind.HOLOGRAM_CUBE to "Rebuilt Empire Hologram Node"),
+      Triple(ARENA_CENTER + 0.92f, ARENA_CENTER + 0.32f, StructurePropKind.BLACKGATE_FENCE to "Empire Security Fence Gate"),
+    ) else emptyList()) + (if (isDoomsdayMap) listOf(
+      Triple(ARENA_CENTER - 0.48f, ARENA_CENTER - 0.56f, StructurePropKind.DOOMSDAY_MONOLITH to "Calaton Bio-Containment Spike Pillar"),
+      Triple(ARENA_CENTER + 0.48f, ARENA_CENTER + 0.52f, StructurePropKind.DOOMSDAY_MONOLITH to "Doom Sovereign Arcane Clasp Spire"),
+      Triple(ARENA_CENTER - 0.64f, ARENA_CENTER + 0.62f, StructurePropKind.HOLOGRAM_CUBE to "Zero-Hour Hologram Fracture Cube"),
+    ) else emptyList()) + (if (isMkOnslaughtMap) listOf(
+      Triple(ARENA_CENTER - 0.34f, ARENA_CENTER - 0.62f, StructurePropKind.TREE_GROVE to "Edenian Living Forest Heart"),
+      Triple(ARENA_CENTER + 0.42f, ARENA_CENTER - 0.62f, StructurePropKind.HIVE_SPIRE to "Edenian Vine Blossom Spire"),
+      Triple(ARENA_CENTER - 0.68f, ARENA_CENTER + 0.56f, StructurePropKind.MONUMENT to "Outworld Coliseum Champion Obelisk"),
+    ) else emptyList())
     propSpecs.forEachIndexed { idx, (px, py, kindLabel) ->
       val secCol = Color(sectionAt(px, py).accentHex)
       structureProps.add(ArenaStructureProp("prop_$idx", px, py, kindLabel.first, secCol, kindLabel.second))
@@ -3148,6 +3695,7 @@ class ArenaSimState(
       Pair(4.2f, 4.9f),                                 // MARVEL_GAMMA_TITAN
       Pair(19.8f, 4.8f),                                // COD_CIRCUIT_VANGUARD
       Pair(19.8f, 19.2f),                               // MK_DUAL_BLADE_CREST
+      Pair(ARENA_CENTER + 0.92f, ARENA_CENTER - 0.20f), // DOOMSDAY_BONE_CREST
     )
     DrawingEasterEggKind.entries.forEachIndexed { idx, kind ->
       val (ex, ey) = eggCoords[idx % eggCoords.size]
@@ -3161,6 +3709,190 @@ class ArenaSimState(
         )
       )
     }
+
+    // 13. Moving World Trains, Maglev Trams, Streetcar Trolleys & Transit Buses in Their Respective Corridors
+    transitUnits.clear()
+    worldParkedVehicles.clear()
+    transitUnits.add(
+      ArenaTransitUnit(
+        id = "transit_express_train_main",
+        name = when {
+          isEmpireCityMap -> "Empire City Electric Subway Express"
+          isSwPrequelsMap || world.id == "sector_star_wars_nexus" -> "Coruscant Freight Mag-Train"
+          else -> "Nexus Cross-Sector Express Train"
+        },
+        kind = ArenaTransitKind.EXPRESS_TRAIN,
+        worldTag = "CENTRAL EAST-WEST RAIL",
+        x1 = 4.0f,
+        y1 = 12.16f,
+        x2 = 20.0f,
+        y2 = 12.16f,
+        progress = 0.44f,
+        dir = 1,
+        speed = 0.0014f,
+        accentColor = if (isEmpireCityMap) Color(0xFF00E5FF) else Color(0xFFFFD54F),
+      )
+    )
+    transitUnits.add(
+      ArenaTransitUnit(
+        id = "transit_north_train",
+        name = "Northern Frontier Armored Rail Express",
+        kind = ArenaTransitKind.EXPRESS_TRAIN,
+        worldTag = "NORTH RAIL VIADUCT",
+        x1 = 4.2f,
+        y1 = 4.10f,
+        x2 = 19.8f,
+        y2 = 4.10f,
+        progress = 0.62f,
+        dir = -1,
+        speed = 0.0015f,
+        accentColor = Color(0xFF40C4FF),
+      )
+    )
+    transitUnits.add(
+      ArenaTransitUnit(
+        id = "transit_courtyard_tram",
+        name = when {
+          isDeadSpaceMap -> "USG Ishimura Engineering Maglev Tram"
+          isEmpireCityMap -> "DUP Slotted Rail Conduit Tram"
+          isMkOnslaughtMap -> "Edenian Living Forest Sky-Tram"
+          else -> "Courtyard Stasis Maglev Tram"
+        },
+        kind = ArenaTransitKind.MINING_TRAM,
+        worldTag = "TRAM JUNCTION LINE",
+        x1 = ARENA_CENTER - 1.55f,
+        y1 = ARENA_CENTER - 0.78f,
+        x2 = ARENA_CENTER + 1.55f,
+        y2 = ARENA_CENTER - 0.78f,
+        progress = 0.30f,
+        dir = 1,
+        speed = 0.0022f,
+        accentColor = when {
+          isMkOnslaughtMap -> Color(0xFF00E676)
+          isEmpireCityMap -> Color(0xFF29B6F6)
+          else -> Color(0xFF38BDF8)
+        },
+      )
+    )
+    transitUnits.add(
+      ArenaTransitUnit(
+        id = "transit_nw_tram",
+        name = "Industrial Deck Shuttle Tram",
+        kind = ArenaTransitKind.MINING_TRAM,
+        worldTag = "NW ENGINEERING DECK",
+        x1 = 3.5f,
+        y1 = 5.45f,
+        x2 = 6.9f,
+        y2 = 5.45f,
+        progress = 0.50f,
+        dir = 1,
+        speed = 0.0024f,
+        accentColor = Color(0xFFFF9100),
+      )
+    )
+    transitUnits.add(
+      ArenaTransitUnit(
+        id = "transit_central_trolley",
+        name = when {
+          isEmpireCityMap -> "Neon District Catenary Trolley"
+          isMkOnslaughtMap -> "Outworld Courtyard Heritage Trolley"
+          else -> "Central Boulevard Streetcar Trolley"
+        },
+        kind = ArenaTransitKind.STREET_TROLLEY,
+        worldTag = "BOULEVARD STREETCAR",
+        x1 = 12.18f,
+        y1 = 9.4f,
+        x2 = 12.18f,
+        y2 = 14.6f,
+        progress = 0.28f,
+        dir = 1,
+        speed = 0.0019f,
+        accentColor = Color(0xFFFFAB40),
+      )
+    )
+    transitUnits.add(
+      ArenaTransitUnit(
+        id = "transit_south_trolley",
+        name = "Gotham Commons Catenary Trolley",
+        kind = ArenaTransitKind.STREET_TROLLEY,
+        worldTag = "SOUTH HARBOR TRACK",
+        x1 = 11.75f,
+        y1 = 17.6f,
+        x2 = 11.75f,
+        y2 = 21.3f,
+        progress = 0.55f,
+        dir = -1,
+        speed = 0.0018f,
+        accentColor = Color(0xFFFF5252),
+      )
+    )
+    transitUnits.add(
+      ArenaTransitUnit(
+        id = "transit_west_bus",
+        name = "Green Run Armored Transit Bus",
+        kind = ArenaTransitKind.ARMORED_BUS,
+        worldTag = "WEST TRANSIT LOOP",
+        x1 = 4.35f,
+        y1 = 9.8f,
+        x2 = 4.35f,
+        y2 = 14.4f,
+        progress = 0.38f,
+        dir = 1,
+        speed = 0.0017f,
+        accentColor = Color(0xFFFF9100),
+      )
+    )
+
+    // 14. Parked Thematic Multiverse Vehicles & Collection Omni-Rig Stationed at Respective Map Landmarks
+    val equippedVehId = activeVehicleSpec?.id
+    val parkedPlacements = listOf(
+      Triple("vehicle_collection_nexus_crawler", "Omni-Collection Showcase Plaza", Pair(ARENA_CENTER + 0.14f, ARENA_CENTER - 0.56f)),
+      Triple("vehicle_city_patrol_cruiser", "Boulevard Police Curb", Pair(ARENA_CENTER - 0.22f, ARENA_CENTER + 0.68f)),
+      Triple("vehicle_frontier_pickup", "Frontier Freight Staging", Pair(6.20f, 11.45f)),
+      Triple("vehicle_ishimura_tram", "Engineering Tram Yard", Pair(ARENA_CENTER - 0.68f, ARENA_CENTER - 0.84f)),
+      Triple("vehicle_san_fran_trolley", "Central Trolley Turnout", Pair(ARENA_CENTER + 0.36f, ARENA_CENTER + 0.62f)),
+      Triple("vehicle_empire_subway_train", "Slotted Subway Spur", Pair(ARENA_CENTER + 0.96f, ARENA_CENTER + 0.06f)),
+      Triple("vehicle_tranzit_bus", "West Transit Bus Depot", Pair(5.45f, 12.25f)),
+      Triple("vehicle_arkham_tumbler", "Blackgate Viaduct Ramp", Pair(ARENA_CENTER + 0.88f, ARENA_CENTER - 0.72f)),
+      Triple("vehicle_stark_quinjet", "North Extraction Helipad", Pair(12.35f, 5.15f)),
+      Triple("vehicle_blacklight_apc", "NW Gentek Motorpool", Pair(4.90f, 5.15f)),
+      Triple("vehicle_republic_gunship", "NE Kyber Landing Pad", Pair(19.15f, 4.95f)),
+      Triple("vehicle_edenian_chariot", "South Edenian Sanctuary", Pair(11.60f, 18.85f)),
+      Triple("vehicle_rail_skimmer", "East Mag-Rail Siding", Pair(19.15f, 12.30f)),
+    )
+    parkedPlacements.forEachIndexed { pIdx, (vehId, placeTag, coord) ->
+      if (vehId != equippedVehId) {
+        val spec = com.example.data.model.MultiverseVehicleCatalog.byId(vehId)
+        if (spec != null) {
+          worldParkedVehicles.add(
+            ArenaWorldParkedVehicle(
+              id = "parked_${vehId}_$pIdx",
+              spec = spec,
+              placeTag = placeTag,
+              x = coord.first.coerceIn(0.4f, ARENA_WORLD_SIZE - 0.4f),
+              y = coord.second.coerceIn(0.4f, ARENA_WORLD_SIZE - 0.4f),
+              facingAngle = (pIdx % 4) * (PI.toFloat() * 0.5f),
+            )
+          )
+        }
+      }
+    }
+
+    // 15. General Non-Drivable Ambient Street & Depot Vehicles (scenic traffic & heavy loaders)
+    ambientNonDrivableVehicles.clear()
+    val ambientSpecs = listOf(
+      ArenaAmbientWorldVehicle("amb_sedan_1", "Parked City Taxi Sedan", ArenaAmbientVehicleKind.SEDAN, ARENA_CENTER - 0.42f, ARENA_CENTER + 0.28f, 0f, Color(0xFFFFD54F)),
+      ArenaAmbientWorldVehicle("amb_amb_1", "Medical Evacuation Ambulance", ArenaAmbientVehicleKind.EMERGENCY_AMBULANCE, ARENA_CENTER + 0.56f, ARENA_CENTER + 0.34f, PI.toFloat(), Color(0xFFFF3D71)),
+      ArenaAmbientWorldVehicle("amb_truck_1", "Bank Bullion Cargo Box Truck", ArenaAmbientVehicleKind.BOX_TRUCK, ARENA_CENTER - 0.94f, ARENA_CENTER - 0.14f, PI.toFloat() * 0.5f, Color(0xFF90CAF9)),
+      ArenaAmbientWorldVehicle("amb_van_1", "Conduit Grid Service Van", ArenaAmbientVehicleKind.SERVICE_VAN, ARENA_CENTER + 0.46f, ARENA_CENTER - 0.98f, 0.25f, Color(0xFF00E5FF)),
+      ArenaAmbientWorldVehicle("amb_forklift_1", "Ishimura Cargo Bay Forklift", ArenaAmbientVehicleKind.FORKLIFT_LOADER, 4.45f, 4.35f, 0.8f, Color(0xFFFFAB40)),
+      ArenaAmbientWorldVehicle("amb_sedan_2", "Aborted Blackwatch Sedan", ArenaAmbientVehicleKind.SEDAN, 5.10f, 13.45f, -0.4f, Color(0xFFB0BEC5), isWrecked = true),
+      ArenaAmbientWorldVehicle("amb_truck_2", "East Conduit Supply Hauler", ArenaAmbientVehicleKind.BOX_TRUCK, 19.20f, 11.20f, PI.toFloat() * 0.5f, Color(0xFF40C4FF)),
+      ArenaAmbientWorldVehicle("amb_amb_2", "Blackgate Field Triage Unit", ArenaAmbientVehicleKind.EMERGENCY_AMBULANCE, 12.60f, 18.40f, 0f, Color(0xFFFF5252)),
+      ArenaAmbientWorldVehicle("amb_forklift_2", "North Depot Hydraulic Loader", ArenaAmbientVehicleKind.FORKLIFT_LOADER, 11.45f, 4.55f, 2.2f, Color(0xFFFF9100)),
+      ArenaAmbientWorldVehicle("amb_van_2", "Harbor Maintenance Van", ArenaAmbientVehicleKind.SERVICE_VAN, 18.85f, 19.15f, -1.2f, Color(0xFF69F0AE)),
+    )
+    ambientNonDrivableVehicles.addAll(ambientSpecs)
   }
 
   private fun spawnAreaCollectibles() {
@@ -3450,10 +4182,23 @@ class ArenaSimState(
 
   fun interactNearestWorldObject(): Boolean {
     if (hudRunEnded) return false
-    // 1. Active Building Breach Boost (+45% manual hack/breach progress + free cache)
+    // 1. Enterable Building Interiors: doorway entry, active breach boost, or explored interior console resupply!
     for (bi in 0 until buildings.size) {
       val b = buildings.getOrNull(bi) ?: continue
-      if (playerX in (b.x - 0.14f)..(b.x + b.width + 0.14f) && playerY in (b.y - 0.14f)..(b.y + b.height + 0.14f)) {
+      val insideNow = playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)
+      val atDoorway = !insideNow &&
+        playerX in (b.x - 0.12f)..(b.x + b.width + 0.12f) &&
+        playerY in (b.y + b.height - 0.02f)..(b.y + b.height + 0.24f)
+      if (atDoorway) {
+        playerX = b.x + b.width * 0.5f
+        playerY = b.y + b.height * 0.58f
+        camX = playerX - 0.5f
+        camY = playerY - 0.5f
+        hudInsideBuildingId = b.id
+        postCallout("ENTERED INTERIOR: ${b.name.uppercase()}!")
+        return true
+      }
+      if (insideNow || (playerX in (b.x - 0.14f)..(b.x + b.width + 0.14f) && playerY in (b.y - 0.14f)..(b.y + b.height + 0.14f))) {
         if (!b.explored) {
           b.breachProgress = (b.breachProgress + 0.45f).coerceAtMost(1f)
           pulseRingRadius = 0.04f
@@ -3463,6 +4208,18 @@ class ArenaSimState(
             val pct = (b.breachProgress * 100f).toInt()
             postCallout("BREACHING ${b.name.uppercase()}: $pct% (KEEP CLEARING / TAP USE)")
           }
+          return true
+        } else if (insideNow && b.interiorRestockCdTicks <= 0f) {
+          b.interiorRestockCdTicks = 900f // 15s cooldown per interior cache terminal
+          hudShield = (hudShield + 20).coerceAtMost(loadout.maxShield)
+          powerCd = 0f
+          consumableCd = 0f
+          lethalCd = 0f
+          tacticalCd = 0f
+          hudMpOitcAmmo = maxOf(hudMpOitcAmmo, 1)
+          hudScore += 120L
+          pulseRingRadius = 0.04f
+          postCallout("${b.name.uppercase()} INTERIOR TERMINAL: +20 SHIELD & ABILITIES RESUPPLIED!")
           return true
         }
       }
@@ -3579,6 +4336,32 @@ class ArenaSimState(
         stasisTicks = maxOf(stasisTicks, 150f)
         postCallout("RESTING AT ${camp.name.uppercase()}: +60 SHIELD & HORDE CALMED")
         return true
+      }
+    }
+    if (ridingTransitUnit != null) {
+      return toggleOrCallVehicle()
+    }
+    for (ti in 0 until transitUnits.size) {
+      val unit = transitUnits.getOrNull(ti) ?: continue
+      val tdx = unit.currentX() - playerX
+      val tdy = unit.currentY() - playerY
+      if (tdx * tdx + tdy * tdy <= 0.28f * 0.28f) {
+        ridingTransitUnit = unit
+        activeZipLine = null
+        hudOnZipline = false
+        hudInVehicle = false
+        playerX = unit.currentX()
+        playerY = unit.currentY()
+        postCallout("BOARDED ${unit.name.uppercase()}!")
+        return true
+      }
+    }
+    for (pi in 0 until worldParkedVehicles.size) {
+      val pv = worldParkedVehicles.getOrNull(pi) ?: continue
+      val pdx = pv.x - playerX
+      val pdy = pv.y - playerY
+      if (pdx * pdx + pdy * pdy <= 0.30f * 0.30f) {
+        return swapIntoParkedVehicle(pv)
       }
     }
     if (!hudInVehicle && activeVehicleSpec != null) {
@@ -3765,8 +4548,8 @@ class ArenaSimState(
     val magicDiffFactor = if (overchargeOn) progression.magicState.difficultyScalingFactor.coerceIn(1.0f, 3.0f) else 1.0f
     val overchargeCountBonus = if (overchargeOn) 1f + (magicDiffFactor - 1f) * 0.35f else 1.0f
     val count = (rawCount * lc.enemyDensityMultiplier.coerceIn(0.75f, 2.5f) * ngPlusSpawnBoost * customSpawnBoost * overchargeCountBonus).roundToInt().coerceIn(8, 80)
-    val roundHpMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.22f + (w * w * 0.02f)
-    val roundArmorMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.10f
+    val roundHpMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.42f + (w * w * 0.045f)
+    val roundArmorMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.18f
     val customHpScale = cm.effectiveHostileHpMultFor(activeArea, customMaps)
     val customSpeedScale = cm.effectiveEnemySpeedMultFor(activeArea, customMaps)
     val totalHpScale = diffTier.enemyHpScale * collectionDifficulty.enemyHpScale * ngPlusSpec.enemyHpScale * customHpScale * magicDiffFactor
@@ -3806,10 +4589,10 @@ class ArenaSimState(
           .coerceAtLeast(1)
       }
       val baseSpd = when (archetype) {
-        "rusher", "water_hive_swarm", "rift_phantom", "symbiote_stalker", "oscorp_goblin_drone", "sith_acolyte", "zed_gorefast" -> (0.0017f + w * 0.00016f).coerceAtMost(0.0038f)
-        "mech", "dup_conduit", "clockwork_automaton", "blackgate_enforcer", "super_battle_droid", "zed_scrake" -> (0.0008f + w * 0.00010f).coerceAtMost(0.0020f)
-        "zed_fleshpound" -> (0.0013f + w * 0.00014f).coerceAtMost(0.0032f)
-        else -> (0.00105f + w * 0.00014f).coerceAtMost(0.0030f)
+        "rusher", "water_hive_swarm", "rift_phantom", "symbiote_stalker", "oscorp_goblin_drone", "sith_acolyte", "zed_gorefast" -> (0.0028f + w * 0.00028f).coerceAtMost(0.0068f)
+        "mech", "dup_conduit", "clockwork_automaton", "blackgate_enforcer", "super_battle_droid", "zed_scrake" -> (0.0018f + w * 0.00018f).coerceAtMost(0.0045f)
+        "zed_fleshpound" -> (0.0024f + w * 0.00022f).coerceAtMost(0.0056f)
+        else -> (0.0022f + w * 0.00022f).coerceAtMost(0.0056f)
       }
       val spd = baseSpd * totalSpeedScale
       val immunities = rollImmunitiesForWave(wave = w, isElite = isElite, isBoss = false, indexSeed = i)
@@ -3846,6 +4629,9 @@ class ArenaSimState(
     }
     if (modeId == "conduit_ctf") {
       traps.forEach { it.cooldownTicks = (it.cooldownTicks * 0.5f).coerceAtLeast(0f) }
+    }
+    if (w >= 2L) {
+      triggerDynamicEvent()
     }
   }
 
@@ -3992,8 +4778,8 @@ class ArenaSimState(
     } else 1.0f
     val totalHpScale = lc.worldDifficultyTier.enemyHpScale * collectionDifficulty.enemyHpScale * ngPlusSpec.enemyHpScale * cm.effectiveHostileHpMultFor(activeArea, progression.customGameMaps) * bossOvercharge
     val totalSpeedScale = lc.worldDifficultyTier.enemySpeedScale * collectionDifficulty.enemySpeedScale * ngPlusSpec.enemySpeedScale * cm.effectiveEnemySpeedMultFor(activeArea, progression.customGameMaps) * (1f + (bossOvercharge - 1f) * 0.15f)
-    val roundHpMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.28f + (w * w * 0.03f)
-    val roundArmorMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.16f
+    val roundHpMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.52f + (w * w * 0.055f)
+    val roundArmorMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.22f
     val playerBonusScale = loadout.playerBonusHealthScale.coerceAtLeast(1.0f)
     val armorBonusScale = 1f + (playerBonusScale - 1f) * 0.40f
 
@@ -4010,7 +4796,7 @@ class ArenaSimState(
         y = (playerY - 0.68f).coerceIn(0.4f, ARENA_WORLD_SIZE - 0.4f),
         hp = hp,
         maxHp = hp,
-        speed = 0.00095f * totalSpeedScale,
+        speed = (0.0022f + w * 0.00018f).coerceAtMost(0.0052f) * totalSpeedScale,
         isElite = true,
         isBoss = true,
         archetype = arch,
@@ -4346,7 +5132,7 @@ class ArenaSimState(
       val isMapBoosted = isWonderBoostedForCurrentMap(wonder)
       val mapAffinityDmgMult = if (isMapBoosted) 1.65f else 1.0f
       val mapExtraPierce = if (isMapBoosted) 2 else 0
-      val wonderDmg = (((wonder.baseDamage + packLevel * 2) * coreDmgMult * wonderTierMult * wonderStarMult * wonderRarityMult * mapAffinityDmgMult * purpleBonus * critBoost * loadout.critDamageGearBonus * instagibBoost)).roundToInt().coerceAtLeast(1)
+      val wonderDmg = (((wonder.baseDamage + packLevel * 2) * coreDmgMult * wonderTierMult * wonderStarMult * wonderRarityMult * mapAffinityDmgMult * purpleBonus * critBoost * loadout.critDamageGearBonus * instagibBoost * playerEventDamageMult())).roundToInt().coerceAtLeast(1)
 
       if (progression.wonderCustom.amplifierId == "amp_superman_fortress") {
         hudShield = (hudShield + 2).coerceAtMost(loadout.maxShield)
@@ -4674,7 +5460,7 @@ class ArenaSimState(
     val baseDmg = ((packLevel + loadout.weaponBonusDamage) * packDamageMult + if (overdriveTicks > 0f) 2 else 0)
     val weaponRarityMult = hudActiveWeaponRarity.statMultiplier
     val slideMult = if (hudSliding) 1.45f else 1.0f
-    val dmg = if (modeId == "mp_one_in_chamber") 9999 else (baseDmg * weaponRarityMult * critBoost * loadout.critDamageGearBonus * instagibBoost * slideMult).roundToInt().coerceAtLeast(1)
+    val dmg = if (modeId == "mp_one_in_chamber") 9999 else (baseDmg * weaponRarityMult * critBoost * loadout.critDamageGearBonus * instagibBoost * slideMult * playerEventDamageMult()).roundToInt().coerceAtLeast(1)
     val pierce = (packLevel - 1 + loadout.weaponExtraPierce).coerceAtLeast(0)
     val weaponDefaultColor = when (loadout.weaponSpec.id) {
       "wpn_pulse_carbine" -> Color(0xFF00E5FF)
@@ -5089,13 +5875,12 @@ class ArenaSimState(
     if (hudPackTier < PowerTier.MAX_TIER) {
       hudPackTier++
       maxPackTierReached = maxOf(maxPackTierReached, hudPackTier)
-      val roman = formatRoundRoman(hudPackTier.toLong())
       overdriveTicks = 240f
       pulseRingRadius = 0.05f
-      postCallout("PACK-A-PUNCH TIER $roman ($hudPackTier/${PowerTier.MAX_TIER})! (x${packDamageMultiplier(hudPackTier)} DMG)")
+      postCallout("PACK-A-PUNCH TIER $hudPackTier/${PowerTier.MAX_TIER}! (x${packDamageMultiplier(hudPackTier)} DMG)")
     } else {
       hudShield = (hudShield + 100).coerceAtMost(loadout.maxShield)
-      postCallout("MULTIVERSAL PACK TIER LX (${PowerTier.MAX_TIER}) OVERDRIVE! (+100 ARMOR)")
+      postCallout("MULTIVERSAL PACK TIER ${PowerTier.MAX_TIER} OVERDRIVE! (+100 ARMOR)")
     }
   }
 
@@ -5377,7 +6162,7 @@ class ArenaSimState(
         hudShield = (hudShield + 60).coerceAtMost(effectiveMaxShield())
       }
       "upg_doa_feet" -> {
-        inGameMoveMult = (inGameMoveMult + 0.16f).coerceAtMost(2.0f)
+        inGameMoveMult = (inGameMoveMult + 0.06f).coerceAtMost(1.36f)
         dashCd = 0f
       }
       "upg_doa_wingman" -> {
@@ -5689,7 +6474,7 @@ class ArenaSimState(
 
   fun damagePlayer(rawDmg: Int): Boolean {
     if (hudRunEnded || modeId == "sandbox" || dashInvulnTicks > 0f) return false
-    val totalDr = (loadout.skillDamageReductionRatio + inGameDmgReduction + hudEpoch.defenseBonus).coerceIn(0f, 0.85f)
+    val totalDr = (loadout.skillDamageReductionRatio + inGameDmgReduction + hudEpoch.defenseBonus + playerEventDamageReduction()).coerceIn(0f, 0.85f)
     val domeFactor = if (aegisDomeTicks > 0f) 0.15f else 1.0f
     var mitigated = (rawDmg * (1f - totalDr) * domeFactor).roundToInt().coerceAtLeast(1)
     if (hudArmorPlates > 0 && aegisDomeTicks <= 0f) {
@@ -5742,18 +6527,20 @@ class ArenaSimState(
       val ang = (i / raiderCount.toFloat()) * 2f * PI.toFloat()
       val rx = (baseX + cos(ang) * 0.72f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f)
       val ry = (baseY + sin(ang) * 0.72f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f)
-      val hp = (18 + hudWave.toInt() * 4).coerceAtLeast(18)
+      val raidRoundMult = 1.0f + (hudWave - 1L).coerceAtLeast(0L) * 0.40f + (hudWave * hudWave * 0.04f)
+      val hp = ((18 + hudWave.toInt() * 5) * raidRoundMult).roundToInt().coerceAtLeast(18)
+      val raidArmor = ((4 + hudWave.toInt() * 2) * (1.0f + (hudWave - 1L).coerceAtLeast(0L) * 0.15f)).roundToInt().coerceAtLeast(4)
       hostiles.add(
         ArenaHostile(
           x = rx,
           y = ry,
           hp = hp,
           maxHp = hp,
-          speed = 0.0014f,
+          speed = (0.0028f + hudWave * 0.00018f).coerceAtMost(0.0058f),
           isElite = i % 3 == 0,
           archetype = chooseArchetype(world.id, hudWave, i),
-          armor = 4,
-          maxArmor = 4,
+          armor = raidArmor,
+          maxArmor = raidArmor,
         )
       )
     }
@@ -5842,7 +6629,8 @@ class ArenaSimState(
     if (hudRunEnded || dashCd > 0f) return
     val baseDashCd = if (loadout.hasClawEdge) 40f else 50f
     val lowGrav = progression.levelCustom.lowGravityDash || matchRules.lowGravity
-    dashCd = (if (lowGrav) baseDashCd * 0.6f else baseDashCd) * loadout.skillDashCdMult
+    val eventDashCdMult = if (hudActiveEventKind == ArenaDynamicEventKind.PLAYER_MOMENTUM) 0.65f else 1.0f
+    dashCd = (if (lowGrav) baseDashCd * 0.6f else baseDashCd) * loadout.skillDashCdMult * eventDashCdMult
     dashInvulnTicks = if (lowGrav) 32f else 24f
     val dashDist = if (lowGrav) 0.22f else 0.16f
     val oldX = playerX
@@ -6068,8 +6856,8 @@ class ArenaSimState(
     }
     for (bi in 0 until buildings.size) {
       val b = buildings.getOrNull(bi) ?: continue
-      if (!b.explored && wx in (b.x - 0.14f)..(b.x + b.width + 0.14f) && wy in (b.y - 0.14f)..(b.y + b.height + 0.14f) &&
-        playerX in (b.x - 0.28f)..(b.x + b.width + 0.28f) && playerY in (b.y - 0.28f)..(b.y + b.height + 0.28f)
+      if (wx in (b.x - 0.14f)..(b.x + b.width + 0.14f) && wy in (b.y - 0.14f)..(b.y + b.height + 0.22f) &&
+        playerX in (b.x - 0.28f)..(b.x + b.width + 0.28f) && playerY in (b.y - 0.28f)..(b.y + b.height + 0.30f)
       ) {
         return interactNearestWorldObject()
       }
@@ -6124,7 +6912,7 @@ class ArenaSimState(
       h.isElite -> 160L
       else -> 70L
     }
-    val effectiveMult = scoreMult * (if (matchRules.doubleBlueEssence) 2L else 1L)
+    val effectiveMult = scoreMult * (if (matchRules.doubleBlueEssence) 2L else 1L) * worldEventDropScoreMult()
     val hardcoreBonus = if (matchRules.friendlyFire) base / 4L else 0L
     val doaScaledBase = ((base + hardcoreBonus) * hudDoaMultiplier).roundToInt().toLong()
     val scaledReward = ((doaScaledBase * effectiveMult) * gameplayRewardMultiplier).roundToInt().toLong().coerceAtLeast(1L)
@@ -6215,7 +7003,7 @@ class ArenaSimState(
     }
 
     // Spawn Multi-Color Essence Orbs, Gold, Diamonds, TUUCash, Env Resources & System Shards!
-    fun scaledDrop(raw: Long): Long = (raw * gameplayRewardMultiplier).roundToInt().toLong().coerceAtLeast(1L)
+    fun scaledDrop(raw: Long): Long = (raw * gameplayRewardMultiplier * worldEventDropScoreMult()).roundToInt().toLong().coerceAtLeast(1L)
     val orbRoll = Random.nextFloat()
     val currencyRoll = Random.nextFloat()
     val isBankVaultArea = areaSpec.id.contains("bank") || areaSpec.id.contains("vault")
@@ -6622,8 +7410,67 @@ class ArenaSimState(
       if (spiritWaveRadius > 0.42f) spiritWaveRadius = 0f
     }
 
+    // Isolated Dynamic Arena Events lifecycle & world utility effects
+    if (hudActiveEventKind != null) {
+      dynamicEventTicksLeft = (dynamicEventTicksLeft - dt).coerceAtLeast(0f)
+      val evSec = (dynamicEventTicksLeft / 60f).toInt().coerceAtLeast(0)
+      if (hudActiveEventSecLeft != evSec) hudActiveEventSecLeft = evSec
+      when (hudActiveEventKind) {
+        ArenaDynamicEventKind.WORLD_SUPPLY_RAIN -> {
+          dynamicEventAuxAccum += dt
+          if (dynamicEventAuxAccum >= 240f) {
+            dynamicEventAuxAccum = 0f
+            val ang = Random.nextFloat() * 2f * PI.toFloat()
+            val sx = (playerX + cos(ang) * 0.42f).coerceIn(0.35f, ARENA_WORLD_SIZE - 0.35f)
+            val sy = (playerY + sin(ang) * 0.42f).coerceIn(0.35f, ARENA_WORLD_SIZE - 0.35f)
+            if (lootCrates.count { !it.opened } < 14) {
+              lootCrates.add(ArenaLootCrate("crate_ev_${elapsedTicks}", sx, sy, rarity = rollDropRarity(minRank = 3), fromHazard = false))
+            } else {
+              drops.add(ArenaDrop(sx, sy, ArenaDropKind.entries[Random.nextInt(ArenaDropKind.entries.size)]))
+            }
+            addSparkIfAllowed(sx, sy, Color(0xFF26C6DA), 16f)
+          }
+        }
+        ArenaDynamicEventKind.WORLD_KINETIC_STORM -> {
+          dynamicEventAuxAccum += dt
+          if (dynamicEventAuxAccum >= 180f) {
+            dynamicEventAuxAccum = 0f
+            pulseRingRadius = 0.06f
+            val hIterEv = hostiles.iterator()
+            while (hIterEv.hasNext()) {
+              val h = hIterEv.next()
+              val dx = h.x - playerX
+              val dy = h.y - playerY
+              val dSq = dx * dx + dy * dy
+              if (dSq <= 0.62f * 0.62f) {
+                val d = sqrt(dSq).coerceAtLeast(0.01f)
+                h.knockVelX += (dx / d) * 0.018f
+                h.knockVelY += (dy / d) * 0.018f
+                applyDamageToHostile(h, (6 + hudWave.toInt()).coerceAtLeast(6), ArenaDamageType.ENERGY)
+                if (h.hp <= 0) {
+                  hIterEv.remove()
+                  onHostileDefeated(h, if (doubleEssenceTicks > 0f) 2L else 1L)
+                }
+              }
+            }
+          }
+        }
+        else -> Unit
+      }
+      if (dynamicEventTicksLeft <= 0f) {
+        clearDynamicEvent()
+        postCallout("ARENA EVENT ENDED • NEXT EVENT INBOUND SOON")
+      }
+    } else if (!hudRunEnded) {
+      dynamicEventCooldownTicks -= dt
+      if (dynamicEventCooldownTicks <= 0f) {
+        triggerDynamicEvent()
+      }
+    }
+
+    val supportRateMult = worldEventSupportRateMult()
     // Player Base Citadel Automated Turrets + AoE Survival Epoch Bonus & Active Raid Defense
-    baseTurretCd -= dt
+    baseTurretCd -= dt * supportRateMult
     val baseTurretTier = progression.playerBaseState.turretTier
     if (baseTurretCd <= 0f && hostiles.isNotEmpty()) {
       baseTurretCd = (58f - baseTurretTier * 2f - hudEpoch.tier * 2f).coerceAtLeast(14f)
@@ -6692,7 +7539,7 @@ class ArenaSimState(
       val wAng = -animRad(0.065f)
       wingmanX = playerX + cos(wAng) * 0.095f
       wingmanY = playerY + sin(wAng) * 0.095f
-      wingmanFireCd -= dt
+      wingmanFireCd -= dt * supportRateMult
       if (wingmanFireCd <= 0f && hostiles.isNotEmpty() && bolts.size < 180) {
         wingmanFireCd = (28f - wingmanLevel * 4f).coerceAtLeast(10f)
         val nearest = hostiles.minByOrNull { (it.x - wingmanX) * (it.x - wingmanX) + (it.y - wingmanY) * (it.y - wingmanY) }
@@ -6720,7 +7567,7 @@ class ArenaSimState(
 
     // Tesla Overwatch Pylon
     if (teslaLevel > 0 && hostiles.isNotEmpty()) {
-      teslaCd -= dt
+      teslaCd -= dt * supportRateMult
       if (teslaCd <= 0f) {
         teslaCd = (58f - teslaLevel * 6f).coerceAtLeast(22f)
         var zapped = 0
@@ -6749,7 +7596,7 @@ class ArenaSimState(
       for (tIdx in 0 until defenseTurrets.size) {
         val turret = defenseTurrets.getOrNull(tIdx) ?: continue
         if (turret.muzzleFlashTicks > 0f) turret.muzzleFlashTicks = (turret.muzzleFlashTicks - dt).coerceAtLeast(0f)
-        turret.fireCdTicks -= dt
+        turret.fireCdTicks -= dt * supportRateMult
         if (turret.fireCdTicks <= 0f) {
           val rSq = turret.range * turret.range
           var bestH: ArenaHostile? = null
@@ -6869,7 +7716,8 @@ class ArenaSimState(
     }
 
     // Active Vehicle Signature Combat Support
-    if (activeVehicleSpec != null && hostiles.isNotEmpty()) {
+    val activeVehNow = activeVehicleSpec
+    if (activeVehNow != null && hostiles.isNotEmpty()) {
       vehicleSupportCd -= dt
       if (vehicleSupportCd <= 0f) {
         val vTier = (activeVehicleItem?.tier?.toInt() ?: 1).coerceAtLeast(1)
@@ -6877,9 +7725,9 @@ class ArenaSimState(
         vehicleSupportCd = (420f - (vTier * 4f)).coerceAtLeast(180f)
         val near = hostiles.filter { (it.x - vehicleX) * (it.x - vehicleX) + (it.y - vehicleY) * (it.y - vehicleY) <= 1.35f * 1.35f }.take(3)
         if (near.isNotEmpty()) {
-          val vCol = Color(activeVehicleSpec.accentHex)
+          val vCol = Color(activeVehNow.accentHex)
           near.forEach { h ->
-            val dmg = (activeVehicleSpec.firepowerRating / 4) + hudEpoch.tier * 4 + vTier * 3 + vStars * 4
+            val dmg = (activeVehNow.firepowerRating / 4) + hudEpoch.tier * 4 + vTier * 3 + vStars * 4
             applyDamageToHostile(h, dmg, ArenaDamageType.ENERGY)
             addArcIfAllowed(vehicleX, vehicleY, h.x, h.y, vCol, 15f)
           }
@@ -6892,6 +7740,20 @@ class ArenaSimState(
             }
           }
         }
+      }
+    }
+    // Advance Live Trains, Maglev Trams, Street Trolleys & Transit Buses along world lines
+    for (tui in 0 until transitUnits.size) {
+      val tu = transitUnits.getOrNull(tui) ?: continue
+      val nextP = tu.progress + tu.dir * tu.speed * dt
+      if (nextP >= 1f) {
+        tu.progress = 1f
+        tu.dir = -1
+      } else if (nextP <= 0f) {
+        tu.progress = 0f
+        tu.dir = 1
+      } else {
+        tu.progress = nextP
       }
     }
     if (hudBaseRaidActive) {
@@ -6974,7 +7836,7 @@ class ArenaSimState(
       val assistMult = (if (liveSettings.assistShieldBoost) 1.55f else 1.0f) * (if (insideCamp) 3.2f else 1.0f)
       val toxicMult = if (activeHaz?.kind == ArenaHazardKind.TOXIC) 0.45f else 1.0f
       val customRegenMult = progression.collectionCustomMode.effectiveRegenMultFor(progression.activeAreaId, progression.customGameMaps)
-      regenAccum += (loadout.passiveRegenPerSec + if (insideCamp) 8f else 0f) * assistMult * toxicMult * customRegenMult * dtSec
+      regenAccum += (loadout.passiveRegenPerSec + playerEventShieldRegenPerSec() + if (insideCamp) 8f else 0f) * assistMult * toxicMult * customRegenMult * dtSec
       if (regenAccum >= 1f) {
         val add = regenAccum.toInt()
         regenAccum -= add
@@ -6984,8 +7846,9 @@ class ArenaSimState(
 
     if (teleportCooldownTicks > 0f) teleportCooldownTicks = (teleportCooldownTicks - dt).coerceAtLeast(0f)
 
-    // Zip Line Active Traversal
+    // Zip Line / Rail Transit Active Traversal
     val activeZip = activeZipLine
+    val activeTransit = ridingTransitUnit
     if (activeZip != null) {
       zipProgress = (zipProgress + 0.018f * dt).coerceAtMost(1f)
       playerX = activeZip.x1 + (activeZip.x2 - activeZip.x1) * zipProgress
@@ -6999,6 +7862,13 @@ class ArenaSimState(
         postCallout("ZIPLINE LANDING! +100 TRAVERSAL XP")
         grantSurvivalXp(10L)
       }
+    } else if (activeTransit != null) {
+      playerX = activeTransit.currentX().coerceIn(0.24f, ARENA_WORLD_SIZE - 0.24f)
+      playerY = activeTransit.currentY().coerceIn(0.24f, ARENA_WORLD_SIZE - 0.24f)
+      playerVelX = 0f
+      playerVelY = 0f
+      dashInvulnTicks = maxOf(dashInvulnTicks, 8f)
+      hudSprinting = false
     } else {
       // Water Zone wading slow/cooling check
       val inWaterNow = waterZones.any { wz ->
@@ -7017,19 +7887,37 @@ class ArenaSimState(
       if (hudSprinting != sprintingNow) hudSprinting = sprintingNow
       val stanceSpeedFactor = when {
         hudCrouching -> 0.72f
-        sprintingNow -> 1.28f
+        sprintingNow -> 1.18f
         else -> 1.0f
       }
       val waterFactor = if (inWaterNow) 0.84f else 1.0f
       val cryoMoveFactor = (if (activeHaz?.kind == ArenaHazardKind.ICE || playerCryoSlowTicks > 0f) 0.76f else 1.0f)
-      val vehicleDriveFactor = if (hudInVehicle && activeVehicleSpec != null) {
-        (1.26f + activeVehicleSpec.speedRating * 0.0042f).coerceIn(1.26f, 1.85f)
+      val curVeh = activeVehicleSpec
+      val vehicleDriveFactor = if (hudInVehicle && curVeh != null) {
+        (1.15f + curVeh.speedRating * 0.0022f).coerceIn(1.15f, 1.45f)
       } else 1.0f
-      val maxSpd = 0.0066f * loadout.moveBoost * inGameMoveMult * stanceSpeedFactor * waterFactor * cryoMoveFactor * vehicleDriveFactor * liveSettings.moveSensitivity.coerceIn(0.6f, 1.6f)
+      manualCameraHoldTicks = (manualCameraHoldTicks - dt).coerceAtLeast(0f)
+      val maxSpd = 0.0052f * loadout.moveBoost * inGameMoveMult * stanceSpeedFactor * waterFactor * cryoMoveFactor * vehicleDriveFactor * playerEventSpeedMult() * liveSettings.moveSensitivity.coerceIn(0.6f, 1.6f)
       if (moving) {
         val len = sqrt(joyMagSq).coerceAtLeast(0.001f)
-        val nx = joyDx / len
-        val ny = joyDy / len
+        val rawNx = joyDx / len
+        val rawNy = joyDy / len
+        val nx: Float
+        val ny: Float
+        if (hudCameraPerspective == CameraPerspective.TOP_DOWN) {
+          nx = rawNx
+          ny = rawNy
+        } else {
+          val fwdX = cos(cameraYawRad)
+          val fwdY = sin(cameraYawRad)
+          val rightX = -fwdY
+          val rightY = fwdX
+          val rotX = rawNx * rightX + (-rawNy) * fwdX
+          val rotY = rawNx * rightY + (-rawNy) * fwdY
+          val rotLen = sqrt(rotX * rotX + rotY * rotY).coerceAtLeast(0.001f)
+          nx = rotX / rotLen
+          ny = rotY / rotLen
+        }
         if (!touchAimActive) {
           aimX = nx
           aimY = ny
@@ -7070,6 +7958,21 @@ class ArenaSimState(
       if (kotlin.math.abs(dashVelY) < 0.00004f) dashVelY = 0f
     }
 
+    // Perspective Camera Yaw Steering (Top-Down returns North-up; 1P/3P smoothly steers when locked to aim)
+    if (hudCameraPerspective == CameraPerspective.TOP_DOWN) {
+      var diff = (-PI.toFloat() * 0.5f) - cameraYawRad
+      while (diff > PI.toFloat()) diff -= 2f * PI.toFloat()
+      while (diff < -PI.toFloat()) diff += 2f * PI.toFloat()
+      cameraYawRad += diff * (0.14f * dt).coerceAtMost(0.45f)
+    } else if (hudCameraLockToAim && manualCameraHoldTicks <= 0f && (touchAimActive || fireAutoTicker <= 2f)) {
+      val aimAng = atan2(aimY, aimX)
+      var diff = aimAng - cameraYawRad
+      while (diff > PI.toFloat()) diff -= 2f * PI.toFloat()
+      while (diff < -PI.toFloat()) diff += 2f * PI.toFloat()
+      val steerRate = if (hudCameraPerspective == CameraPerspective.FIRST_PERSON) 0.12f else 0.045f
+      cameraYawRad += diff * (steerRate * dt).coerceAtMost(0.32f)
+    }
+
     // Track current map section & announce section changes
     val curSection = sectionAt(playerX, playerY)
     if (hudCurrentSectionName != curSection.name) {
@@ -7081,9 +7984,14 @@ class ArenaSimState(
       postCallout("ENTERING ${curSection.biomeTag}: ${curSection.name.uppercase()}")
     }
 
-    // Tight damped camera tracking
-    val targetCamX = playerX - 0.5f
-    val targetCamY = playerY - 0.5f
+    // Tight damped camera tracking with perspective lead/pull
+    val camLead = when (hudCameraPerspective) {
+      CameraPerspective.FIRST_PERSON -> 0.07f
+      CameraPerspective.THIRD_PERSON -> -0.04f
+      CameraPerspective.TOP_DOWN -> 0f
+    }
+    val targetCamX = playerX - 0.5f + cos(cameraYawRad) * camLead
+    val targetCamY = playerY - 0.5f + sin(cameraYawRad) * camLead
     val camFollow = (1f - kotlin.math.exp(-0.42f * dt)).coerceIn(0.05f, 0.72f)
     camX += (targetCamX - camX) * camFollow
     camY += (targetCamY - camY) * camFollow
@@ -7138,9 +8046,22 @@ class ArenaSimState(
     val nearUnbreachedBld = buildings.firstOrNull { b ->
       !b.explored && playerX in (b.x - 0.10f)..(b.x + b.width + 0.10f) && playerY in (b.y - 0.10f)..(b.y + b.height + 0.10f)
     }
+    val nearDoorwayBld = buildings.firstOrNull { b ->
+      !(playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)) &&
+        playerX in (b.x - 0.12f)..(b.x + b.width + 0.12f) &&
+        playerY in (b.y + b.height - 0.02f)..(b.y + b.height + 0.24f)
+    }
+    val insideReadyBld = buildings.firstOrNull { b ->
+      b.explored && b.interiorRestockCdTicks <= 0f &&
+        playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)
+    }
     var nearPrompt: String? = null
     if (nearUnbreachedBld != null) {
       nearPrompt = "BREACH ${(nearUnbreachedBld.breachProgress * 100f).toInt()}%"
+    } else if (nearDoorwayBld != null) {
+      nearPrompt = "ENTER ${nearDoorwayBld.name.take(9).uppercase()}"
+    } else if (insideReadyBld != null) {
+      nearPrompt = "INTERIOR CACHE"
     } else if (zipLines.any { (it.x1 - playerX) * (it.x1 - playerX) + (it.y1 - playerY) * (it.y1 - playerY) <= 0.22f * 0.22f }) {
       nearPrompt = "ZIPLINE"
     } else if (teleportCooldownTicks <= 0f && portals.any { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.20f * 0.20f }) {
@@ -7165,12 +8086,23 @@ class ArenaSimState(
           ArenaStationKind.MYSTERY_BOX -> "MYSTERY BOX"
           ArenaStationKind.TERMINAL_COMPUTER -> "ACCESS COMPUTER"
         }
-      } else if (insideCamp) {
-        nearPrompt = "REST CAMP"
-      } else if (!hudInVehicle && activeVehicleSpec != null &&
-        (vehicleX - playerX) * (vehicleX - playerX) + (vehicleY - playerY) * (vehicleY - playerY) <= 0.28f * 0.28f
-      ) {
-        nearPrompt = "DRIVE ${activeVehicleSpec.name.take(7).uppercase()}"
+      } else if (ridingTransitUnit != null) {
+        nearPrompt = "EXIT TRANSIT"
+      } else {
+        val nearTu = transitUnits.firstOrNull { (it.currentX() - playerX) * (it.currentX() - playerX) + (it.currentY() - playerY) * (it.currentY() - playerY) <= 0.28f * 0.28f }
+        val nearPv = worldParkedVehicles.firstOrNull { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.30f * 0.30f }
+        val nearAmb = ambientNonDrivableVehicles.firstOrNull { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.24f * 0.24f }
+        val curVehPrompt = activeVehicleSpec
+        when {
+          nearTu != null -> nearPrompt = "RIDE ${nearTu.kind.label.take(7).uppercase()}"
+          nearPv != null -> nearPrompt = "BOARD ${nearPv.spec.vehicleType.take(7).uppercase()}"
+          insideCamp -> nearPrompt = "REST CAMP"
+          !hudInVehicle && curVehPrompt != null &&
+            (vehicleX - playerX) * (vehicleX - playerX) + (vehicleY - playerY) * (vehicleY - playerY) <= 0.28f * 0.28f -> {
+            nearPrompt = "DRIVE ${curVehPrompt.name.take(7).uppercase()}"
+          }
+          nearAmb != null -> nearPrompt = "${nearAmb.kind.label.take(8).uppercase()} (PARKED)"
+        }
       }
     }
     if (hudNearbyPrompt != nearPrompt) hudNearbyPrompt = nearPrompt
@@ -7185,30 +8117,37 @@ class ArenaSimState(
     robotGhostX = playerX + cos(ghostAngle) * 0.062f
     robotGhostY = playerY + sin(ghostAngle) * 0.062f - 0.018f
 
-    // Active Building Exploration & Timed Breaching (requires staying & holding/tapping inside rather than teleporting!)
+    // Active Building Exploration, Interior Cutaway & Timed Breaching
     var insideBuilding: String? = null
+    var insideId: String? = null
     val areaTurretLvl = progression.areaState().defenseTurretTier
     for (bi in 0 until buildings.size) {
       val b = buildings.getOrNull(bi) ?: continue
+      if (b.interiorRestockCdTicks > 0f) {
+        b.interiorRestockCdTicks = (b.interiorRestockCdTicks - dt).coerceAtLeast(0f)
+      }
       if (playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)) {
+        insideId = b.id
         if (!b.explored) {
           if (!b.guardWaveSpawned && hostiles.size < 54) {
             b.guardWaveSpawned = true
             val gx = b.x + b.width * 0.5f
             val gy = b.y + b.height + 0.10f
+            val guardRoundMult = 1.0f + (hudWave - 1L).coerceAtLeast(0L) * 0.35f + (hudWave * hudWave * 0.03f)
             repeat(2) { gi ->
-              val gHp = (8 + hudWave.toInt() * 3).coerceAtLeast(8)
+              val gHp = ((8 + hudWave.toInt() * 4) * guardRoundMult).roundToInt().coerceAtLeast(8)
+              val gArmor = if (gi == 0) (4 + hudWave.toInt()).coerceAtLeast(4) else 0
               hostiles.add(
                 ArenaHostile(
                   x = gx + (if (gi == 0) -0.10f else 0.10f),
                   y = gy,
                   hp = gHp,
                   maxHp = gHp,
-                  speed = 0.0013f,
+                  speed = (0.0026f + hudWave * 0.00018f).coerceAtMost(0.0056f),
                   isElite = gi == 0,
                   archetype = chooseArchetype(world.id, hudWave, bi + gi),
-                  armor = if (gi == 0) 4 else 0,
-                  maxArmor = if (gi == 0) 4 else 0,
+                  armor = gArmor,
+                  maxArmor = gArmor,
                 )
               )
             }
@@ -7221,7 +8160,7 @@ class ArenaSimState(
             insideBuilding = b.name
           }
         } else {
-          insideBuilding = b.name
+          insideBuilding = "INSIDE: ${b.name}"
         }
       }
       // Building defense turret fires when hostiles approach
@@ -7240,6 +8179,7 @@ class ArenaSimState(
       }
     }
     if (hudActiveBuildingName != insideBuilding) hudActiveBuildingName = insideBuilding
+    if (hudInsideBuildingId != insideId) hudInsideBuildingId = insideId
 
     // Multiplayer Mode Live Mechanics (Domination A/B/C, Hardpoint Rotation, Attack of the Undead Timer)
     if (modeId == "mp_domination" && controlZones.isNotEmpty()) {
@@ -7333,9 +8273,10 @@ class ArenaSimState(
 
     // Electric & Fire Traps automatic proximity trigger & shock/burn damage
     val scoreMultForTraps = if (doubleEssenceTicks > 0f) 2L else 1L
+    val trapCdRate = if (hudActiveEventKind == ArenaDynamicEventKind.WORLD_KINETIC_STORM) supportRateMult * 2.0f else supportRateMult
     for (ti in 0 until traps.size) {
       val trap = traps.getOrNull(ti) ?: continue
-      if (trap.cooldownTicks > 0f) trap.cooldownTicks = (trap.cooldownTicks - dt).coerceAtLeast(0f)
+      if (trap.cooldownTicks > 0f) trap.cooldownTicks = (trap.cooldownTicks - dt * trapCdRate).coerceAtLeast(0f)
       if (trap.activeTicks > 0f) trap.activeTicks = (trap.activeTicks - dt).coerceAtLeast(0f)
 
       val rSq = trap.radius * trap.radius
@@ -7370,7 +8311,7 @@ class ArenaSimState(
 
     // Auto-fire / Touch-drag fire
     if ((hudAutoFire && hostiles.isNotEmpty()) || touchAimActive) {
-      fireAutoTicker -= dt
+      fireAutoTicker -= dt * playerEventFireRateMult()
       if (fireAutoTicker <= 0f) {
         fireVolley()
         val effCadence = (loadout.fireCadenceTicks / inGameFireRateMult.coerceAtLeast(1.0f)).coerceAtLeast(1.4f)
@@ -7451,7 +8392,7 @@ class ArenaSimState(
         cat.x += (targetCatX - cat.x) * catFollow
         cat.y += (targetCatY - cat.y) * catFollow
 
-        cat.healCooldownTicks -= dt
+        cat.healCooldownTicks -= dt * supportRateMult
         if (cat.healCooldownTicks <= 0f) {
           val catLv = progression.catCompanionLevel(cat.spec.id)
           cat.healCooldownTicks = ((cat.spec.pulseIntervalSec * 60f) * (1f - ((catLv - 1) * 0.03f)).coerceIn(0.45f, 1.0f)).coerceAtLeast(55f)
@@ -7518,7 +8459,7 @@ class ArenaSimState(
         dog.x += (targetDogX - dog.x) * dogFollow
         dog.y += (targetDogY - dog.y) * dogFollow
 
-        dog.actionCooldownTicks -= dt
+        dog.actionCooldownTicks -= dt * supportRateMult
         if (dog.actionCooldownTicks <= 0f) {
           val dogLv = progression.dogCompanionLevel(dog.spec.id)
           dog.actionCooldownTicks = ((dog.spec.barkIntervalSec * 60f) * (1f - ((dogLv - 1) * 0.025f)).coerceIn(0.48f, 1.0f)).coerceAtLeast(60f)
@@ -7712,7 +8653,7 @@ class ArenaSimState(
           val rawShot = if (liveSettings.assistShieldBoost) 5 else 8
           val customIncomingMult = progression.collectionCustomMode.effectiveIncomingDamageMultFor(progression.activeAreaId, progression.customGameMaps)
           val crouchMitigation = if (hudCrouching) 0.65f else 1.0f
-          val shotDmg = ((if (matchRules.friendlyFire) rawShot * 1.35f else rawShot.toFloat()) * customIncomingMult * crouchMitigation).roundToInt().coerceAtLeast(1)
+          val shotDmg = ((if (matchRules.friendlyFire) rawShot * 1.35f else rawShot.toFloat()) * customIncomingMult * crouchMitigation * enemyEventDamageMult()).roundToInt().coerceAtLeast(1)
           damagePlayer(shotDmg)
           if (b.isMirroredElemental) {
             when (b.damageType) {
@@ -7815,12 +8756,13 @@ class ArenaSimState(
         val dy = playerY - h.y
         val dSq = dx * dx + dy * dy
         val d = sqrt(dSq).coerceAtLeast(0.001f)
-        h.x = (h.x + (dx / d) * h.speed * slowMult * paceDt).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
-        h.y = (h.y + (dy / d) * h.speed * slowMult * paceDt).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+        val enemySpdEvent = enemyEventSpeedMult()
+        h.x = (h.x + (dx / d) * h.speed * slowMult * enemySpdEvent * paceDt).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+        h.y = (h.y + (dy / d) * h.speed * slowMult * enemySpdEvent * paceDt).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
 
         // Expanded frequent hostile ranged attacks carrying the player's own active damage type!
         if (d > 0.14f && d < 1.65f && bolts.size < 160) {
-          h.rangedCooldownTicks -= paceDt
+          h.rangedCooldownTicks -= paceDt * enemyEventFireRateMult()
           if (h.rangedCooldownTicks <= 0f) {
             h.rangedCooldownTicks = when {
               h.isBoss -> 50f
@@ -7883,7 +8825,7 @@ class ArenaSimState(
             val customIncomingMult = progression.collectionCustomMode.effectiveIncomingDamageMultFor(progression.activeAreaId, progression.customGameMaps)
             val preGuardDmg = if (liveSettings.assistShieldBoost) (baseDmg * 2 / 3).coerceAtLeast(4) else baseDmg
             val crouchMitigation = if (hudCrouching) 0.65f else 1.0f
-            val dmg = (preGuardDmg * customIncomingMult * crouchMitigation).roundToInt().coerceAtLeast(1)
+            val dmg = (preGuardDmg * customIncomingMult * crouchMitigation * enemyEventDamageMult()).roundToInt().coerceAtLeast(1)
             damagePlayer(dmg)
           }
         }
@@ -8122,20 +9064,20 @@ class ArenaSimState(
         when (modeId) {
           "campaign" -> {
             combinedEssenceEarned += 15L
-            postCallout("CAMPAIGN ANCHOR SECURED! ROUND ${formatRoundRoman(hudWave)} INCOMING (+15 COMB ESS)")
+            postCallout("Campaign Anchor Secured! Round $hudWave Incoming (+15 Comb Ess)")
           }
           "conduit_ctf" -> {
             blastShardsEarned += 4L
             traps.forEach { it.cooldownTicks = 0f }
-            postCallout("CONDUIT RELAY CHARGED! TRAPS ARMED (+4 SHARDS)")
+            postCallout("Conduit Relay Charged! Round $hudWave • Traps Armed (+4 Shards)")
           }
           "hero_patrol" -> {
             characterShardsCollected += 1L
             overdriveTicks = maxOf(overdriveTicks, 180f)
-            postCallout("SECTOR PATROL SECURED! +1 HERO SHARD • ROUND ${formatRoundRoman(hudWave)}")
+            postCallout("Sector Patrol Secured! +1 Hero Shard • Round $hudWave")
           }
           else -> {
-            postCallout("ROUND ${formatRoundRoman(hudWave)} INCOMING")
+            postCallout("Round $hudWave Incoming")
           }
         }
         spawnWave(hudWave)

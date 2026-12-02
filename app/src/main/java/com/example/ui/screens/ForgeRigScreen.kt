@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.example.ui.components.MenuLazyColumn
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -288,7 +290,7 @@ fun ForgeRigScreen(
   val clips = listOf("idle", "sprint", "lunge", "slam", "vault", "inspect")
   val archetypes = listOf("operator", "biomorph", "infernal", "chrono", "starblade")
 
-  LazyColumn(
+  MenuLazyColumn(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -949,10 +951,14 @@ fun ForgeRigScreen(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val dlgMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 420.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = dlgMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = dlgMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
           Text(
             text = "Choose a BO3 Mod Tools skeleton target and export format:",
             style = MaterialTheme.typography.bodySmall,
@@ -1040,7 +1046,8 @@ fun ForgeRigScreen(
             },
             modifier = Modifier.fillMaxWidth().height(48.dp).testTag("dialog_switch_prisma3d_btn"),
           ) { Text("Switch to Prisma3D Exporter (.prisma / .p3d)") }
-        }
+            }
+          }
         }
       },
       confirmButton = {
@@ -1081,10 +1088,14 @@ fun ForgeRigScreen(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val p3dMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 420.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = p3dMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = p3dMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
           Text(
             text = "Export ${snapshotRig.name} for 3D animation, rigging, and rendering in Prisma3D on mobile & tablet.",
             style = MaterialTheme.typography.bodySmall,
@@ -1208,7 +1219,8 @@ fun ForgeRigScreen(
           ) {
             Text("Share Scene JSON")
           }
-        }
+            }
+          }
         }
       },
       confirmButton = {
@@ -1228,10 +1240,14 @@ fun ForgeRigScreen(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val newRigMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 400.dp) else 360.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = newRigMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = newRigMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
           OutlinedTextField(
             value = newName,
             onValueChange = { newName = it.take(50) },
@@ -1250,7 +1266,8 @@ fun ForgeRigScreen(
               )
             }
           }
-        }
+            }
+          }
         }
       },
       confirmButton = {
@@ -1288,10 +1305,14 @@ fun ForgeRigScreen(
       text = {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val importMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 420.dp
-          Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = importMaxH).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxWidth().heightIn(max = importMaxH),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
           Text(
             text = "Pick any Prisma3D file (.p3d, .prisma, .prisma3d, .obj, .gltf, .glb, .zip) or tap a ready-to-rig template below.",
             style = MaterialTheme.typography.bodySmall,
@@ -1349,7 +1370,8 @@ fun ForgeRigScreen(
             maxLines = 5,
             modifier = Modifier.fillMaxWidth().testTag("prisma3d_paste_input"),
           )
-        }
+            }
+          }
         }
       },
       confirmButton = {

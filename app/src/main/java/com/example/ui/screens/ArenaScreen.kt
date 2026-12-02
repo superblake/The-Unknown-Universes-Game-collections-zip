@@ -63,10 +63,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.mutableStateOf
+import com.example.ui.components.MenuLazyColumn
+import com.example.ui.components.ScrollbarColumnContainer
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -85,10 +86,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.data.local.AppSettings
+import com.example.data.local.ArenaRenderMode
+import com.example.data.local.CameraPerspective
 import com.example.data.local.CollectionResolutionMode
 import com.example.data.local.ColorBlindMode
 import com.example.data.local.GraphicsQuality
 import com.example.data.local.LocalGameStrings
+import com.example.data.local.MultiCameraPreset
 import com.example.data.local.ParticleDensity
 import com.example.data.local.resolveArenaPalette
 import com.example.data.model.ArmoryItem
@@ -226,6 +230,22 @@ fun ArenaScreen(
   }
   LaunchedEffect(settings.autoFireEnabled) {
     sim.hudAutoFire = settings.autoFireEnabled
+  }
+  LaunchedEffect(settings.cameraPerspective) {
+    if (sim.hudCameraPerspective != settings.cameraPerspective) {
+      sim.setCameraPerspective(settings.cameraPerspective)
+    }
+  }
+  LaunchedEffect(settings.multiCamPreset) {
+    if (sim.hudMultiCamPreset != settings.multiCamPreset) {
+      sim.selectMultiCameraPreset(settings.multiCamPreset)
+    }
+  }
+  LaunchedEffect(settings.multiCamPipEnabled) {
+    sim.hudMultiCamPipEnabled = settings.multiCamPipEnabled || sim.hudMultiCamPreset == MultiCameraPreset.PIP_DUAL
+  }
+  LaunchedEffect(settings.cameraLockToAim) {
+    sim.hudCameraLockToAim = settings.cameraLockToAim
   }
 
   val palette = remember(activeAreaSpec.accentHex, activeAreaSpec.secondaryHex, settings.colorBlindMode, settings.highContrastMode, settings.themeMode) {
@@ -421,6 +441,15 @@ fun ArenaScreen(
     Color(0xFF0A101E).copy(alpha = settings.hudOpacity)
   }
 
+  var localRenderModeOverride by remember { mutableStateOf<ArenaRenderMode?>(null) }
+  val currentRenderMode = localRenderModeOverride ?: settings.arenaRenderMode
+  activeArenaRenderMode = currentRenderMode
+  activeCameraPerspective = sim.hudCameraPerspective
+  activeCameraPreset = sim.hudMultiCamPreset
+  activeCameraYawRad = sim.cameraYawRad
+  activeCameraPitchBias = sim.cameraPitchBias
+  activeCameraZoomMult = sim.hudCameraZoomMult
+
   val resMode = settings.collectionResolutionMode
   activeArenaZoomScale = resMode.arenaZoomScale
   activeArenaResolutionScale = when (resMode) {
@@ -486,6 +515,23 @@ fun ArenaScreen(
             }
             KeyEvent.KEYCODE_B -> { sim.triggerBaseDefenseRaid(); true }
             KeyEvent.KEYCODE_X -> { sim.toggleOrCallVehicle(); true }
+            KeyEvent.KEYCODE_F1 -> {
+              sim.setCameraPerspective(CameraPerspective.FIRST_PERSON)
+              onUpdateSettings?.invoke { it.copy(cameraPerspective = CameraPerspective.FIRST_PERSON) }
+              true
+            }
+            KeyEvent.KEYCODE_F2 -> {
+              sim.setCameraPerspective(CameraPerspective.THIRD_PERSON)
+              onUpdateSettings?.invoke { it.copy(cameraPerspective = CameraPerspective.THIRD_PERSON) }
+              true
+            }
+            KeyEvent.KEYCODE_F3 -> {
+              sim.setCameraPerspective(CameraPerspective.TOP_DOWN)
+              onUpdateSettings?.invoke { it.copy(cameraPerspective = CameraPerspective.TOP_DOWN) }
+              true
+            }
+            KeyEvent.KEYCODE_LEFT_BRACKET -> { sim.adjustCameraLook(-0.22f); true }
+            KeyEvent.KEYCODE_RIGHT_BRACKET -> { sim.adjustCameraLook(0.22f); true }
             KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_BUTTON_B -> { sim.triggerDash(); true }
             KeyEvent.KEYCODE_TAB -> { showScoreboardDialog = !showScoreboardDialog; true }
             else -> false
@@ -510,6 +556,7 @@ fun ArenaScreen(
         verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 3.dp else 4.dp),
       ) {
         var showPlacesBar by remember { mutableStateOf(false) }
+        var showMultiCamBar by remember { mutableStateOf(true) }
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -526,7 +573,7 @@ fun ArenaScreen(
               modifier = Modifier.border(1.5.dp, palette.hostile, RoundedCornerShape(8.dp)),
             ) {
               Text(
-                text = "RND ${formatRoundRoman(sim.hudWave)}",
+                text = "Round ${sim.hudWave}",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = palette.hostile,
@@ -545,7 +592,7 @@ fun ArenaScreen(
                 else -> ""
               }
               Text(
-                text = "${activeAreaSpec.name.substringBefore(" (")} • ${mode.shortTag} • PACK ${formatRoundRoman(sim.hudPackTier.toLong())} • COL-${sim.collectionDifficulty.shortTag} • ${sim.ngPlusSpec.shortTag} $densStr",
+                text = "${activeAreaSpec.name.substringBefore(" (")} • ${mode.shortTag} • Pack ${sim.hudPackTier} • COL-${sim.collectionDifficulty.shortTag} • ${sim.ngPlusSpec.shortTag} $densStr",
                 style = MaterialTheme.typography.titleSmall,
                 color = palette.playerAccent,
                 maxLines = 1,
@@ -685,6 +732,45 @@ fun ArenaScreen(
               Icon(AppIcons.TrophyCup, contentDescription = "Scoreboard", tint = Color(0xFFFFD54F), modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
               Text("SCORE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+              onClick = {
+                val modes = ArenaRenderMode.entries
+                val nextMode = modes[(currentRenderMode.ordinal + 1) % modes.size]
+                localRenderModeOverride = nextMode
+                activeArenaRenderMode = nextMode
+                onUpdateSettings?.invoke { it.copy(arenaRenderMode = nextMode) }
+              },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_3d_mode_chip"),
+            ) {
+              Icon(AppIcons.Visibility, contentDescription = "3D Camera Mode", tint = Color(0xFF00E5FF), modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text(currentRenderMode.shortTag, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF00E5FF))
+            }
+            OutlinedButton(
+              onClick = {
+                triggerHaptic()
+                showMultiCamBar = !showMultiCamBar
+              },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_cam_toggle_btn"),
+            ) {
+              Icon(
+                AppIcons.Visibility,
+                contentDescription = "Multi-Camera Perspective Controls",
+                tint = if (showMultiCamBar) Color(0xFFFFD54F) else Color(0xFF38BDF8),
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(Modifier.width(4.dp))
+              Text(
+                "${sim.hudCameraPerspective.shortTag}•${sim.hudMultiCamPreset.shortTag}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (showMultiCamBar) Color(0xFFFFD54F) else Color(0xFF38BDF8),
+              )
             }
             if (onSelectArea != null) {
               OutlinedButton(
@@ -831,6 +917,177 @@ fun ArenaScreen(
                   )
                 }
               }
+            }
+          }
+        }
+
+        // Active Isolated Arena Dynamic Event Banner (Player-Only / Enemy-Only / World Utility)
+        run {
+          val ev = sim.hudActiveEventKind
+          val evColor = ev?.let { Color(it.accentHex) } ?: MaterialTheme.colorScheme.secondary
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = evColor.copy(alpha = if (ev != null) 0.18f else 0.10f),
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(min = 36.dp)
+              .border(1.dp, evColor.copy(alpha = 0.72f), RoundedCornerShape(8.dp))
+              .clip(RoundedCornerShape(8.dp))
+              .clickable {
+                triggerHaptic()
+                sim.cycleDynamicEvent()
+              }
+              .testTag("arena_dynamic_event_badge"),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              if (ev != null) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  modifier = Modifier.weight(1f),
+                ) {
+                  Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = evColor.copy(alpha = 0.28f),
+                  ) {
+                    Text(
+                      text = ev.scope.badgeLabel,
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.ExtraBold,
+                      color = evColor,
+                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                  }
+                  Text(
+                    text = "${ev.title}: ${ev.summary}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f, fill = false),
+                  )
+                }
+                Text(
+                  text = "${sim.hudActiveEventSecLeft}s • TAP CYCLE",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = evColor,
+                )
+              } else {
+                Text(
+                  text = "ARENA EVENTS READY (PLAYER-ONLY • ENEMY-ONLY • WORLD) — AUTO-ROLLING OR TAP TO TRIGGER",
+                  style = MaterialTheme.typography.labelSmall,
+                  fontWeight = FontWeight.SemiBold,
+                  color = evColor,
+                  maxLines = 1,
+                )
+              }
+            }
+          }
+        }
+
+        // Multi-Camera Control Bar (1st-Person / 3rd-Person / Top-Down + CAM Presets + PiP + Orbit/Zoom)
+        if (showMultiCamBar) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState())
+              .testTag("arena_multicam_control_bar"),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            listOf(
+              Triple(CameraPerspective.FIRST_PERSON, "1P", "arena_cam_1st_btn"),
+              Triple(CameraPerspective.THIRD_PERSON, "3P", "arena_cam_3rd_btn"),
+              Triple(CameraPerspective.TOP_DOWN, "TOP", "arena_cam_top_btn"),
+            ).forEach { (persp, label, tag) ->
+              val selected = sim.hudCameraPerspective == persp
+              FilterChip(
+                selected = selected,
+                onClick = {
+                  triggerHaptic()
+                  sim.setCameraPerspective(persp)
+                  onUpdateSettings?.invoke { it.copy(cameraPerspective = persp) }
+                },
+                label = { Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
+                modifier = Modifier.height(48.dp).testTag(tag),
+              )
+            }
+            OutlinedButton(
+              onClick = {
+                triggerHaptic()
+                sim.cycleMultiCameraPreset()
+                onUpdateSettings?.invoke { it.copy(multiCamPreset = sim.hudMultiCamPreset) }
+              },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_multicam_preset_btn"),
+            ) {
+              Text(sim.hudMultiCamPreset.shortTag, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF00E5FF))
+            }
+            FilterChip(
+              selected = sim.hudMultiCamPipEnabled,
+              onClick = {
+                triggerHaptic()
+                sim.toggleMultiCamPip()
+                onUpdateSettings?.invoke { it.copy(multiCamPipEnabled = sim.hudMultiCamPipEnabled) }
+              },
+              label = { Text("PiP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
+              modifier = Modifier.height(48.dp).testTag("arena_multicam_pip_btn"),
+            )
+            OutlinedButton(
+              onClick = { triggerHaptic(); sim.adjustCameraLook(-0.28f) },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_cam_yaw_left_btn"),
+            ) {
+              Text("⟲", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+              onClick = { triggerHaptic(); sim.adjustCameraLook(0.28f) },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_cam_yaw_right_btn"),
+            ) {
+              Text("⟳", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+              onClick = { triggerHaptic(); sim.adjustCameraZoom(0.12f) },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_cam_zoom_in_btn"),
+            ) {
+              Text("＋", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+              onClick = { triggerHaptic(); sim.adjustCameraZoom(-0.12f) },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_cam_zoom_out_btn"),
+            ) {
+              Text("－", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+            FilterChip(
+              selected = sim.hudCameraLockToAim,
+              onClick = {
+                triggerHaptic()
+                sim.toggleCameraLockToAim()
+                onUpdateSettings?.invoke { it.copy(cameraLockToAim = sim.hudCameraLockToAim) }
+              },
+              label = { Text("LOCK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
+              modifier = Modifier.height(48.dp).testTag("arena_cam_lock_btn"),
+            )
+            OutlinedButton(
+              onClick = { triggerHaptic(); sim.resetCameraRig() },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_cam_reset_btn"),
+            ) {
+              Text("⌖", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFFFFD54F))
             }
           }
         }
@@ -1176,8 +1433,9 @@ fun ArenaScreen(
             }
           }
 
-          if (sim.activeVehicleSpec != null) {
-            val vehCol = Color(sim.activeVehicleSpec.accentHex)
+          val curHudVehicle = sim.activeVehicleSpec
+          if (curHudVehicle != null) {
+            val vehCol = Color(curHudVehicle.accentHex)
             Surface(
               onClick = { triggerHaptic(); sim.toggleOrCallVehicle() },
               shape = RoundedCornerShape(8.dp),
@@ -1335,6 +1593,11 @@ fun ArenaScreen(
         val camX = sim.cameraOriginX()
         val camY = sim.cameraOriginY()
         if (!camX.isFinite() || !camY.isFinite()) return@Canvas
+        activeCameraPerspective = sim.hudCameraPerspective
+        activeCameraPreset = sim.hudMultiCamPreset
+        activeCameraYawRad = sim.cameraYawRad
+        activeCameraPitchBias = sim.cameraPitchBias
+        activeCameraZoomMult = sim.hudCameraZoomMult
         val resScale = canvasDensityScale(w, h)
         val worldAxis = worldAxisPx(w, h) * currentWorldViewZoom()
         val glowOn = settings.dynamicGlowEffects &&
@@ -1725,23 +1988,49 @@ fun ArenaScreen(
         val customSecondary = if (settings.colorBlindMode == ColorBlindMode.NONE && !highContrast) {
           Color(activeOutfit.secondaryHex)
         } else palette.playerSecondary
-        drawRigCharacter(
-          skeleton = skel,
-          archetype = activeOutfit.rigArchetype.ifBlank { activeRig?.archetype ?: "operator" },
-          primaryColor = customPrimary,
-          secondaryColor = customSecondary,
-          showBonesOverlay = false,
-          capePathScratch = capePathScratch,
-          torsoPathScratch = torsoPathScratch,
-          packTier = sim.hudPackTier,
-          isDashing = sim.dashInvulnTicks > 0f,
-          dynamicGlow = glowOn,
-          highContrast = highContrast,
-          cloakOverride = activeOutfit.cloakEnabled,
-          visorColorOverride = if (settings.colorBlindMode == ColorBlindMode.NONE && !highContrast) Color(visorHex) else null,
-          auraTrailId = activeOutfit.auraId,
-          outfitId = activeOutfit.id,
-        )
+        if (sim.hudCameraPerspective == CameraPerspective.FIRST_PERSON) {
+          drawFirstPersonViewmodel(
+            sim = sim,
+            primaryColor = customPrimary,
+            secondaryColor = customSecondary,
+            visorColor = Color(visorHex),
+            tracerColor = if (settings.colorBlindMode == ColorBlindMode.NONE && !highContrast) sim.loadout.tracerColor else palette.playerAccent,
+            pulse = pulse,
+            glowOn = glowOn,
+          )
+        } else {
+          drawRigCharacter(
+            skeleton = skel,
+            archetype = activeOutfit.rigArchetype.ifBlank { activeRig?.archetype ?: "operator" },
+            primaryColor = customPrimary,
+            secondaryColor = customSecondary,
+            showBonesOverlay = false,
+            capePathScratch = capePathScratch,
+            torsoPathScratch = torsoPathScratch,
+            packTier = sim.hudPackTier,
+            isDashing = sim.dashInvulnTicks > 0f,
+            dynamicGlow = glowOn,
+            highContrast = highContrast,
+            cloakOverride = activeOutfit.cloakEnabled,
+            visorColorOverride = if (settings.colorBlindMode == ColorBlindMode.NONE && !highContrast) Color(visorHex) else null,
+            auraTrailId = activeOutfit.auraId,
+            outfitId = activeOutfit.id,
+          )
+        }
+
+        // Secondary Live Multi-Camera PiP Viewport (CAM 2 Drone or Chase Angle)
+        if (sim.hudMultiCamPipEnabled && !settings.simplifiedHud) {
+          drawMultiCamPipViewport(
+            sim = sim,
+            primaryCamX = camX,
+            primaryCamY = camY,
+            accentColor = palette.playerAccent,
+            hostileColor = palette.hostile,
+            allyColor = palette.safeExfil,
+            glowOn = glowOn,
+            pulse = pulse,
+          )
+        }
 
         // Player-Centered 24x24 Bordered Multi-Section Mini-Radar
         if (settings.showMiniRadar && !settings.simplifiedHud) {
@@ -1803,11 +2092,24 @@ fun ArenaScreen(
           plotRadar(sim.baseX, sim.baseY)?.let { bPt ->
             drawRect(color = Color(0xFF38BDF8), topLeft = Offset(bPt.x - 4f * rScale, bPt.y - 4f * rScale), size = Size(8f * rScale, 8f * rScale))
           }
-          if (sim.activeVehicleSpec != null && !sim.hudInVehicle) {
+          val curActiveVehSpec = sim.activeVehicleSpec
+          if (curActiveVehSpec != null && !sim.hudInVehicle) {
             plotRadar(sim.vehicleX, sim.vehicleY)?.let { vPt ->
-              val vCol = Color(sim.activeVehicleSpec.accentHex)
+              val vCol = Color(curActiveVehSpec.accentHex)
               drawCircle(vCol, radius = 3.2f * rScale, center = vPt)
               drawCircle(Color.White, radius = 3.2f * rScale, center = vPt, style = Stroke(width = 1.2f * rScale))
+            }
+          }
+          for (pvi in 0 until sim.worldParkedVehicles.size) {
+            val pv = sim.worldParkedVehicles.getOrNull(pvi) ?: continue
+            plotRadar(pv.x, pv.y)?.let { pvPt ->
+              drawRect(Color(pv.spec.accentHex), topLeft = Offset(pvPt.x - 2f * rScale, pvPt.y - 2f * rScale), size = Size(4f * rScale, 4f * rScale))
+            }
+          }
+          for (tui in 0 until sim.transitUnits.size) {
+            val tu = sim.transitUnits.getOrNull(tui) ?: continue
+            plotRadar(tu.currentX(), tu.currentY())?.let { tPt ->
+              drawCircle(tu.accentColor, radius = 3.0f * rScale, center = tPt)
             }
           }
           for (ti in 0 until sim.defenseTurrets.size) {
@@ -2070,11 +2372,11 @@ fun ArenaScreen(
                   sim.maxPackTierReached = com.example.data.model.PowerTier.MAX_TIER
                   sim.manaCurrent = sim.manaMax
                   sim.hudMana = sim.manaMax
-                  sim.postCallout("SANDBOX PACK-A-TIER LX (${com.example.data.model.PowerTier.MAX_TIER}) & FULL MANA!")
+                  sim.postCallout("SANDBOX PACK TIER ${com.example.data.model.PowerTier.MAX_TIER} & FULL MANA!")
                 },
                 modifier = Modifier.height(48.dp),
                 shape = RoundedCornerShape(8.dp),
-              ) { Text("Tier LX (60)", style = MaterialTheme.typography.labelSmall) }
+              ) { Text("Tier 60", style = MaterialTheme.typography.labelSmall) }
               OutlinedButton(
                 onClick = { sim.triggerBaseDefenseRaid() },
                 modifier = Modifier.height(48.dp).testTag("sandbox_base_raid_btn"),
@@ -2205,45 +2507,50 @@ fun ArenaScreen(
           color = Color(0xE6070A12),
           modifier = Modifier.fillMaxSize(),
         ) {
-          Column(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-          ) {
-            Text(
-              text = if (sim.hudExtractedSuccess) "EXFILTRATION COMPLETE" else "DEPLOYMENT ENDED",
-              style = MaterialTheme.typography.displaySmall,
-              color = if (sim.hudExtractedSuccess) palette.safeExfil else palette.playerAccent,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-              text = "Score: ${sim.hudScore} • Round ${sim.hudWave} • ${sim.hudElims} Elims • ${sim.buildingsExploredCount}/${sim.buildings.size} Buildings • +${sim.blastShardsEarned} Shards",
-              style = MaterialTheme.typography.titleMedium,
-              color = Color.White,
-            )
-            Spacer(Modifier.height(10.dp))
-            PostMatchScoreboardSummaryCard(
-              sim = sim,
-              onOpenFullScoreboard = { showScoreboardDialog = true },
-            )
-            Spacer(Modifier.height(14.dp))
-            Button(
-              onClick = {
-                if (sim.markProgressionReported()) {
-                  onRecordProgression(sim.buildProgressionReport())
-                }
-                onSaveMatchAndExit(
-                  sim.hudScore,
-                  sim.hudWave,
-                  sim.hudElims,
-                  sim.hudExtractedSuccess,
-                  sim.elapsedTicks / 60L,
-                )
-              },
-              shape = RoundedCornerShape(14.dp),
-              modifier = Modifier.height(52.dp).testTag("save_match_result_btn"),
+          ScrollbarColumnContainer(
+            scrollState = rememberScrollState(),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+          ) { scrollState ->
+            Column(
+              modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(24.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center,
             ) {
-              Text("Claim Essence & Save Run", style = MaterialTheme.typography.labelLarge)
+              Text(
+                text = if (sim.hudExtractedSuccess) "EXFILTRATION COMPLETE" else "DEPLOYMENT ENDED",
+                style = MaterialTheme.typography.displaySmall,
+                color = if (sim.hudExtractedSuccess) palette.safeExfil else palette.playerAccent,
+              )
+              Spacer(Modifier.height(8.dp))
+              Text(
+                text = "Score: ${sim.hudScore} • Round ${sim.hudWave} • ${sim.hudElims} Elims • ${sim.buildingsExploredCount}/${sim.buildings.size} Buildings • +${sim.blastShardsEarned} Shards",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+              )
+              Spacer(Modifier.height(10.dp))
+              PostMatchScoreboardSummaryCard(
+                sim = sim,
+                onOpenFullScoreboard = { showScoreboardDialog = true },
+              )
+              Spacer(Modifier.height(14.dp))
+              Button(
+                onClick = {
+                  if (sim.markProgressionReported()) {
+                    onRecordProgression(sim.buildProgressionReport())
+                  }
+                  onSaveMatchAndExit(
+                    sim.hudScore,
+                    sim.hudWave,
+                    sim.hudElims,
+                    sim.hudExtractedSuccess,
+                    sim.elapsedTicks / 60L,
+                  )
+                },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.height(52.dp).testTag("save_match_result_btn"),
+              ) {
+                Text("Claim Essence & Save Run", style = MaterialTheme.typography.labelLarge)
+              }
             }
           }
         }
@@ -2580,7 +2887,7 @@ fun ArenaScreen(
             onHold = { sim.triggerSpiritThoughtHeal() },
           )
           ConsoleMultiButton(
-            primary = sim.hudNearbyPrompt?.take(11) ?: "PK ${formatRoundRoman(sim.hudPackTier.toLong())}",
+            primary = sim.hudNearbyPrompt?.take(11) ?: "PK ${sim.hudPackTier}",
             secondary = if (sim.hudNearbyPrompt != null) (if (isConsolePad) "Y:USE" else "TAP USE") else "WPN ${sim.activeWeaponIndex + 1}/${sim.equippedWeaponIds.size}",
             bgColor = if (sim.hudNearbyPrompt != null) Color(0xFFFFD54F) else if (sim.hudPackTier >= com.example.data.model.PowerTier.MAX_TIER) Color(0xFF00E5FF) else Color(0xFFE040FB),
             fgColor = Color.Black,
@@ -2737,10 +3044,14 @@ fun ArenaScreen(
         text = {
           BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val dialogMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(140.dp, 460.dp) else 440.dp
-            Column(
-              modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH).verticalScroll(rememberScrollState()),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            ScrollbarColumnContainer(
+              scrollState = rememberScrollState(),
+              modifier = Modifier.fillMaxWidth().heightIn(max = dialogMaxH),
+            ) { scrollState ->
+              Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(end = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
             Text("CONTROLLER LAYOUT STYLE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
               styleChoices.forEach { (id, label) ->
@@ -2786,6 +3097,7 @@ fun ArenaScreen(
               OutlinedButton(onClick = { onUpdateSettings { s -> s.copy(controllerActionL1 = cycle(s.controllerActionL1)) } }, modifier = Modifier.height(48.dp)) { Text("L1:${settings.controllerActionL1.take(5)}") }
               OutlinedButton(onClick = { onUpdateSettings { s -> s.copy(controllerActionR1 = cycle(s.controllerActionR1)) } }, modifier = Modifier.height(48.dp)) { Text("R1:${settings.controllerActionR1.take(5)}") }
             }
+              }
             }
           }
         },
@@ -2852,7 +3164,7 @@ fun ArenaScreen(
               }
             }
 
-            LazyColumn(
+            MenuLazyColumn(
               modifier = Modifier.weight(1f).fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)).padding(8.dp),
               verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -2977,7 +3289,7 @@ fun ArenaScreen(
                 )
               }
             }
-            LazyColumn(
+            MenuLazyColumn(
               modifier = Modifier.weight(1f).fillMaxWidth(),
               contentPadding = PaddingValues(bottom = 12.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -3057,13 +3369,17 @@ fun ArenaScreen(
         text = {
           BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val xpMaxH = if (maxHeight.value.isFinite()) (maxHeight * 0.90f).coerceIn(160.dp, 540.dp) else 500.dp
-            Column(
-              modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 120.dp, max = xpMaxH)
-                .verticalScroll(rememberScrollState()),
-              verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            ScrollbarColumnContainer(
+              scrollState = rememberScrollState(),
+              modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = xpMaxH),
+            ) { scrollState ->
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .verticalScroll(scrollState)
+                  .padding(end = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
             // Auto-open modal toggle
             Surface(
               shape = RoundedCornerShape(8.dp),
@@ -3331,6 +3647,7 @@ fun ArenaScreen(
                 ) { Text("-> ${nextEpoch.shortTag} ($epochCost Sc)", style = MaterialTheme.typography.labelSmall) }
               }
             }
+              }
             }
           }
         },

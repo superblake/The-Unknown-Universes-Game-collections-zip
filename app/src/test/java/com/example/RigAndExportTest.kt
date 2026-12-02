@@ -309,7 +309,7 @@ class RigAndExportTest {
     }
     composeRule.mainClock.advanceTimeByFrame()
 
-    composeRule.onNodeWithText("RND I").assertIsDisplayed()
+    composeRule.onNodeWithText("Round 1").assertIsDisplayed()
     composeRule.onNodeWithTag("arena_fire_btn").assertIsDisplayed().performClick()
     composeRule.mainClock.advanceTimeByFrame()
     composeRule.onNodeWithTag("arena_power_btn").assertIsDisplayed().performClick()
