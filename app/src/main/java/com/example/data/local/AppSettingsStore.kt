@@ -450,7 +450,7 @@ data class AppSettings(
   val multiCamPreset: MultiCameraPreset = MultiCameraPreset.PRIMARY,
   val multiCamPipEnabled: Boolean = false,
   val cameraLookSensitivity: Float = 1.0f,
-  val cameraLockToAim: Boolean = true,
+  val cameraLockToAim: Boolean = false,
   val graphicsQuality: GraphicsQuality = GraphicsQuality.ULTRA,
   val ramGraphicsMode: RamGraphicsMode = RamGraphicsMode.BALANCED,
   val ramGraphicsBudgetMb: Int = 256,

@@ -829,6 +829,28 @@ object SocialCatalog {
 
   val defaultFriends = listOf(
     FriendEntry(
+      id = "friend_sammy",
+      callsign = "Sammy_Musick",
+      level = 45,
+      stars = 9,
+      tier = 8,
+      status = FriendOnlineStatus.ONLINE_LOBBY,
+      statusDetail = "Composing Vault Anthems & Melody Beats",
+      clanTag = "VAULT",
+      isFavorite = true,
+    ),
+    FriendEntry(
+      id = "friend_nana",
+      callsign = "Nana_Ross",
+      level = 48,
+      stars = 9,
+      tier = 8,
+      status = FriendOnlineStatus.ONLINE_LOBBY,
+      statusDetail = "Curating Heirloom Art & Vault Gallery",
+      clanTag = "VAULT",
+      isFavorite = true,
+    ),
+    FriendEntry(
       id = "friend_nightwing",
       callsign = "Nightwing_Bludhaven",
       level = 42,

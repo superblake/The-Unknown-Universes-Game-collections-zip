@@ -270,6 +270,8 @@ fun DrawScope.drawRigCharacter(
     val isDeadSpaceRig = outfitId.startsWith("ds_")
     val isGammaHulk = outfitId == "marvel_hulk_v1"
     val isDoomsday = outfitId.startsWith("doomsday")
+    val isSammyMusick = outfitId.startsWith("sammy")
+    val isNanaRoss = outfitId.startsWith("nana")
     val isRealLifeMe = outfitId.startsWith("mrcrossover") ||
       outfitId.startsWith("origin_sentinel") ||
       outfitId.startsWith("cole") ||
@@ -689,6 +691,14 @@ fun DrawScope.drawRigCharacter(
     drawLine(gCol, Offset(skeleton.head.x + 8f * u, skeleton.head.y - 10f * u), Offset(skeleton.head.x + 11f * u, skeleton.head.y - 19f * u), strokeWidth = 3.2f * u, cap = StrokeCap.Round)
     drawCircle(Color(0xFFFFEA00), radius = 2.3f * u, center = Offset(skeleton.head.x - 4.2f * u, skeleton.head.y - 1.5f * u))
     drawCircle(Color(0xFFFFEA00), radius = 2.3f * u, center = Offset(skeleton.head.x + 4.2f * u, skeleton.head.y - 1.5f * u))
+  } else if (isSammyMusick) {
+    val micCol = secondaryColor
+    drawCircle(color = micCol, radius = 7.5f * u, center = skeleton.head, style = Stroke(width = 2.4f * u))
+    drawLine(micCol, Offset(skeleton.head.x - 7f * u, skeleton.head.y + 4f * u), Offset(skeleton.head.x - 11f * u, skeleton.head.y + 12f * u), strokeWidth = 2.4f * u, cap = StrokeCap.Round)
+  } else if (isNanaRoss) {
+    val artCol = secondaryColor
+    drawRect(color = artCol, topLeft = Offset(skeleton.head.x - 8f * u, skeleton.head.y - 12f * u), size = androidx.compose.ui.geometry.Size(16f * u, 5f * u), style = Stroke(width = 2.4f * u))
+    drawCircle(Color(0xFFFFD54F), radius = 3f * u, center = Offset(skeleton.head.x, skeleton.head.y - 2f * u))
   } else if (isDoomsday) {
     val crestBone = secondaryColor
     val eyeGlow = visorColorOverride ?: Color(0xFFFF1744)
