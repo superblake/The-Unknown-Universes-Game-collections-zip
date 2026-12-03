@@ -41,6 +41,8 @@ import com.example.data.model.StarRankMeta
 import com.example.data.model.TradeCurrencyKind
 import com.example.data.model.VacuumBotState
 import com.example.data.model.WeaponCustomization
+import com.example.data.model.MeleeCustomization
+import com.example.data.model.SpecialAbilityCustomization
 import com.example.data.model.UserCustomWeaponSpec
 import com.example.data.model.WorldRegion
 import com.example.data.model.ChatChannel
@@ -133,6 +135,103 @@ class ProgressionStore(
     val updated = transform(current.wonderCustom)
     val next = current.copy(wonderCustom = updated)
     save(next)
+  }
+
+  fun updateMeleeCustomization(transform: (MeleeCustomization) -> MeleeCustomization) {
+    val updated = transform(current.meleeCustom)
+    val ensuredList = if (updated.equippedMeleeIds.contains(updated.equippedMeleeId)) {
+      updated.equippedMeleeIds
+    } else {
+      (listOf(updated.equippedMeleeId) + updated.equippedMeleeIds).distinct().take(2)
+    }
+    val next = current.copy(
+      meleeCustom = updated.copy(equippedMeleeIds = ensuredList),
+      challengeProgress = incrementChallenge(current.challengeProgress, "ch_armory_custom", 1L),
+    )
+    save(next)
+  }
+
+  fun toggleMultiMeleeEquip(meleeId: String): List<String> {
+    val cur = current
+    val curList = cur.effectiveMeleeList().toMutableList()
+    if (curList.contains(meleeId)) {
+      if (curList.size > 1) {
+        curList.remove(meleeId)
+      }
+    } else {
+      if (curList.size >= 2) {
+        curList.removeAt(0)
+      }
+      curList.add(meleeId)
+    }
+    val nextPrimary = if (curList.contains(cur.meleeCustom.equippedMeleeId)) {
+      cur.meleeCustom.equippedMeleeId
+    } else {
+      curList.first()
+    }
+    val spec = ProgressionCatalog.meleeById(nextPrimary)
+    save(
+      cur.copy(
+        meleeCustom = cur.meleeCustom.copy(
+          equippedMeleeId = nextPrimary,
+          equippedMeleeIds = curList,
+          slashColorHex = spec.defaultColorHex,
+        ),
+        challengeProgress = incrementChallenge(cur.challengeProgress, "ch_armory_custom", 1L),
+      )
+    )
+    return curList
+  }
+
+  fun updateSpecialAbilityCustomization(transform: (SpecialAbilityCustomization) -> SpecialAbilityCustomization) {
+    val updated = transform(current.abilityCustom)
+    save(
+      current.copy(
+        abilityCustom = updated,
+        challengeProgress = incrementChallenge(current.challengeProgress, "ch_armory_custom", 1L),
+      )
+    )
+  }
+
+  fun setSpecialEdition(itemKey: String, editionId: String) {
+    val validId = ProgressionCatalog.specialEditionById(editionId).id
+    save(
+      current.copy(
+        specialEditionMap = current.specialEditionMap + (itemKey to validId),
+        challengeProgress = incrementChallenge(current.challengeProgress, "ch_armory_custom", 1L),
+      )
+    )
+  }
+
+  fun setAllEquippedSpecialEdition(
+    editionId: String,
+    equippedArmoryIds: Collection<String> = emptyList(),
+  ) {
+    val cur = current
+    val validId = ProgressionCatalog.specialEditionById(editionId).id
+    val nextMap = cur.specialEditionMap.toMutableMap()
+    cur.effectiveWeaponList().forEach { nextMap["weapon:$it"] = validId }
+    cur.effectiveMeleeList().forEach { nextMap["melee:$it"] = validId }
+    cur.effectiveWonderList().forEach { nextMap["wonder:$it"] = validId }
+    GearSlot.entries.forEach { nextMap["gear:${it.id}"] = validId }
+    EquipmentSlotType.entries.forEach { nextMap["equipment:${it.id}"] = validId }
+    nextMap["outfit:${cur.equippedOutfitId}"] = validId
+    nextMap["ability:${cur.abilityCustom.equippedPowerId}"] = validId
+    nextMap["magic:${cur.magicState.activeSpellId}"] = validId
+    equippedArmoryIds.forEach {
+      nextMap["armory:$it"] = validId
+      nextMap["vehicle:$it"] = validId
+      nextMap["ability:$it"] = validId
+    }
+    nextMap["companion:vacuum_bot"] = validId
+    nextMap["companion:robot_ghost"] = validId
+    nextMap["companion:cats_dogs"] = validId
+    save(
+      cur.copy(
+        specialEditionMap = nextMap,
+        challengeProgress = incrementChallenge(cur.challengeProgress, "ch_armory_custom", 1L),
+      )
+    )
   }
 
   fun toggleMultiWeaponEquip(weaponId: String): List<String> {
@@ -1860,6 +1959,44 @@ class ProgressionStore(
     return Result.success(cost)
   }
 
+  fun upgradeMeleeTier(meleeId: String, currentBlueEssence: Long): Result<Long> {
+    val cur = current
+    val curTier = cur.meleeTier(meleeId)
+    if (curTier >= PowerTier.MAX_TIER) {
+      return Result.failure(IllegalStateException("Melee Weapon already at max Tier ${PowerTier.MAX_TIER}"))
+    }
+    val cost = UpgradeCosts.meleeTier(curTier)
+    if (currentBlueEssence < cost) {
+      return Result.failure(IllegalStateException("Need $cost Blue Essence"))
+    }
+    save(
+      cur.copy(
+        meleeTierMap = cur.meleeTierMap + (meleeId to (curTier + 1)),
+        totalBlueEssenceSpent = cur.totalBlueEssenceSpent + cost,
+      )
+    )
+    return Result.success(cost)
+  }
+
+  fun upgradeMeleeStar(meleeId: String, currentBlueEssence: Long): Result<Long> {
+    val cur = current
+    val curStar = cur.meleeStar(meleeId)
+    if (curStar >= StarRankMeta.MAX_STARS) {
+      return Result.failure(IllegalStateException("Melee Weapon already at max ${StarRankMeta.MAX_STARS}★"))
+    }
+    val cost = UpgradeCosts.meleeStar(curStar)
+    if (currentBlueEssence < cost) {
+      return Result.failure(IllegalStateException("Need $cost Blue Essence"))
+    }
+    save(
+      cur.copy(
+        meleeStarMap = cur.meleeStarMap + (meleeId to (curStar + 1)),
+        totalBlueEssenceSpent = cur.totalBlueEssenceSpent + cost,
+      )
+    )
+    return Result.success(cost)
+  }
+
   fun prestigePlayer(): Result<Long> {
     val cur = current
     if (cur.playerLevel < ProgressionCatalog.MAX_PLAYER_LEVEL || cur.playerPrestige >= ProgressionCatalog.MAX_PRESTIGE) {
@@ -1907,6 +2044,9 @@ class ProgressionStore(
     val targetCharTier = (cur.characterTier + delta).coerceIn(1, PowerTier.MAX_TIER)
     val nextWeapons = ProgressionCatalog.allWeapons(cur.customWeapons).associate { w ->
       w.id to (cur.weaponTier(w.id) + delta).coerceIn(1, PowerTier.MAX_TIER)
+    }
+    val nextMelees = ProgressionCatalog.meleeWeapons.associate { m ->
+      m.id to (cur.meleeTier(m.id) + delta).coerceIn(1, PowerTier.MAX_TIER)
     }
     val nextWonders = WonderWeaponKind.entries.associate { w ->
       w.id to (cur.wonderTier(w.id) + delta).coerceIn(1, PowerTier.MAX_TIER)
@@ -1967,6 +2107,7 @@ class ProgressionStore(
       cur.copy(
         characterTier = targetCharTier,
         weaponTierMap = nextWeapons,
+        meleeTierMap = nextMelees,
         wonderTierMap = nextWonders,
         gearMap = nextGear,
         equipmentMap = nextEq,
@@ -1995,6 +2136,7 @@ class ProgressionStore(
     val clamped = targetTier.coerceIn(1, PowerTier.MAX_TIER)
     val cur = current
     val nextWeapons = ProgressionCatalog.allWeapons(cur.customWeapons).associate { it.id to clamped }
+    val nextMelees = ProgressionCatalog.meleeWeapons.associate { it.id to clamped }
     val nextWonders = WonderWeaponKind.entries.associate { it.id to clamped }
     val nextGear = cur.gearMap.mapValues { (_, g) -> g.copy(tier = clamped) }
     val nextEq = cur.equipmentMap.mapValues { (_, e) -> e.copy(tier = clamped) }
@@ -2038,6 +2180,7 @@ class ProgressionStore(
       cur.copy(
         characterTier = clamped,
         weaponTierMap = nextWeapons,
+        meleeTierMap = nextMelees,
         wonderTierMap = nextWonders,
         gearMap = nextGear,
         equipmentMap = nextEq,
@@ -2066,6 +2209,9 @@ class ProgressionStore(
     val cur = current
     val nextWeapons = ProgressionCatalog.allWeapons(cur.customWeapons).associate { w ->
       w.id to (cur.weaponStar(w.id) + delta).coerceIn(1, StarRankMeta.MAX_STARS)
+    }
+    val nextMelees = ProgressionCatalog.meleeWeapons.associate { m ->
+      m.id to (cur.meleeStar(m.id) + delta).coerceIn(1, StarRankMeta.MAX_STARS)
     }
     val nextWonders = WonderWeaponKind.entries.associate { w ->
       w.id to (cur.wonderStar(w.id) + delta).coerceIn(1, StarRankMeta.MAX_STARS)
@@ -2098,6 +2244,7 @@ class ProgressionStore(
       cur.copy(
         characterStarLevel = (cur.characterStarLevel + delta).coerceIn(1, StarRankMeta.MAX_STARS),
         weaponStarMap = nextWeapons,
+        meleeStarMap = nextMelees,
         wonderStarMap = nextWonders,
         armoryItemStarMap = nextArmoryStars,
         gearMap = nextGear,
@@ -2171,6 +2318,7 @@ class ProgressionStore(
     val clamped = targetStars.coerceIn(1, StarRankMeta.MAX_STARS)
     val cur = current
     val nextWeapons = ProgressionCatalog.allWeapons(cur.customWeapons).associate { it.id to clamped }
+    val nextMelees = ProgressionCatalog.meleeWeapons.associate { it.id to clamped }
     val nextWonders = WonderWeaponKind.entries.associate { it.id to clamped }
     val nextArmoryStars = allKnownArmoryStarKeys(cur, armoryItemIds).associateWith { clamped }
     val nextGear = cur.gearMap.mapValues { (_, g) -> g.copy(starLevel = clamped) }
@@ -2194,6 +2342,7 @@ class ProgressionStore(
       cur.copy(
         characterStarLevel = clamped,
         weaponStarMap = nextWeapons,
+        meleeStarMap = nextMelees,
         wonderStarMap = nextWonders,
         armoryItemStarMap = nextArmoryStars,
         gearMap = nextGear,
@@ -3793,6 +3942,12 @@ class ProgressionStore(
       put("weaponStarMap", JSONObject().apply {
         next.weaponStarMap.forEach { (k, v) -> put(k, v) }
       })
+      put("meleeTierMap", JSONObject().apply {
+        next.meleeTierMap.forEach { (k, v) -> put(k, v) }
+      })
+      put("meleeStarMap", JSONObject().apply {
+        next.meleeStarMap.forEach { (k, v) -> put(k, v) }
+      })
       put("wonderTierMap", JSONObject().apply {
         next.wonderTierMap.forEach { (k, v) -> put(k, v) }
       })
@@ -3866,6 +4021,27 @@ class ProgressionStore(
         put("laserId", next.weaponCustom.laserId)
         put("ammoModId", next.weaponCustom.ammoModId)
         put("tracerColorHex", next.weaponCustom.tracerColorHex)
+      })
+      put("meleeCustom", JSONObject().apply {
+        put("equippedMeleeId", next.meleeCustom.equippedMeleeId)
+        put("equippedMeleeIds", JSONArray(next.meleeCustom.equippedMeleeIds))
+        put("bladeEdgeId", next.meleeCustom.bladeEdgeId)
+        put("hiltGripId", next.meleeCustom.hiltGripId)
+        put("pommelCoreId", next.meleeCustom.pommelCoreId)
+        put("elementModId", next.meleeCustom.elementModId)
+        put("finishId", next.meleeCustom.finishId)
+        put("slashColorHex", next.meleeCustom.slashColorHex)
+      })
+      put("abilityCustom", JSONObject().apply {
+        put("equippedPowerId", next.abilityCustom.equippedPowerId)
+        put("amplifierModId", next.abilityCustom.amplifierModId)
+        put("elementInfusionId", next.abilityCustom.elementInfusionId)
+        put("cooldownCoreId", next.abilityCustom.cooldownCoreId)
+        put("auraShapeId", next.abilityCustom.auraShapeId)
+        put("abilityColorHex", next.abilityCustom.abilityColorHex)
+      })
+      put("specialEditionMap", JSONObject().apply {
+        next.specialEditionMap.forEach { (k, v) -> put(k, v) }
       })
       put("wonderCustom", JSONObject().apply {
         put("equippedWonderId", next.wonderCustom.equippedWonderId)
@@ -4336,6 +4512,20 @@ class ProgressionStore(
       }
       map
     }
+    val meleeTierMap = safeParse(fallback.meleeTierMap) {
+      val map = ProgressionCatalog.meleeWeapons.associate { it.id to 1 }.toMutableMap()
+      root.optJSONObject("meleeTierMap")?.let { obj ->
+        obj.keys().forEach { k -> map[k] = obj.optInt(k, 1).coerceIn(1, PowerTier.MAX_TIER) }
+      }
+      map
+    }
+    val meleeStarMap = safeParse(fallback.meleeStarMap) {
+      val map = ProgressionCatalog.meleeWeapons.associate { it.id to 1 }.toMutableMap()
+      root.optJSONObject("meleeStarMap")?.let { obj ->
+        obj.keys().forEach { k -> map[k] = obj.optInt(k, 1).coerceIn(1, StarRankMeta.MAX_STARS) }
+      }
+      map
+    }
     val wonderTierMap = safeParse(fallback.wonderTierMap) {
       val map = WonderWeaponKind.entries.associate { it.id to 1 }.toMutableMap()
       root.optJSONObject("wonderTierMap")?.let { obj ->
@@ -4479,6 +4669,56 @@ class ProgressionStore(
           tracerColorHex = wcObj.optLong("tracerColorHex", 0xFF00E5FF),
         )
       } else fallback.weaponCustom
+    }
+
+    val mc = safeParse(fallback.meleeCustom) {
+      val mcObj = root.optJSONObject("meleeCustom")
+      if (mcObj != null) {
+        val mainId = mcObj.optString("equippedMeleeId", fallback.meleeCustom.equippedMeleeId)
+        val eqList = mutableListOf<String>()
+        mcObj.optJSONArray("equippedMeleeIds")?.let { arr ->
+          for (i in 0 until arr.length()) {
+            val s = arr.optString(i)
+            if (s.isNotBlank()) eqList.add(s)
+          }
+        }
+        if (eqList.isEmpty()) eqList.add(mainId)
+        MeleeCustomization(
+          equippedMeleeId = mainId,
+          equippedMeleeIds = eqList.distinct(),
+          bladeEdgeId = mcObj.optString("bladeEdgeId", fallback.meleeCustom.bladeEdgeId),
+          hiltGripId = mcObj.optString("hiltGripId", fallback.meleeCustom.hiltGripId),
+          pommelCoreId = mcObj.optString("pommelCoreId", fallback.meleeCustom.pommelCoreId),
+          elementModId = mcObj.optString("elementModId", fallback.meleeCustom.elementModId),
+          finishId = mcObj.optString("finishId", fallback.meleeCustom.finishId),
+          slashColorHex = mcObj.optLong("slashColorHex", fallback.meleeCustom.slashColorHex),
+        )
+      } else fallback.meleeCustom
+    }
+
+    val ac = safeParse(fallback.abilityCustom) {
+      val acObj = root.optJSONObject("abilityCustom")
+      if (acObj != null) {
+        SpecialAbilityCustomization(
+          equippedPowerId = acObj.optString("equippedPowerId", fallback.abilityCustom.equippedPowerId),
+          amplifierModId = acObj.optString("amplifierModId", fallback.abilityCustom.amplifierModId),
+          elementInfusionId = acObj.optString("elementInfusionId", fallback.abilityCustom.elementInfusionId),
+          cooldownCoreId = acObj.optString("cooldownCoreId", fallback.abilityCustom.cooldownCoreId),
+          auraShapeId = acObj.optString("auraShapeId", fallback.abilityCustom.auraShapeId),
+          abilityColorHex = acObj.optLong("abilityColorHex", fallback.abilityCustom.abilityColorHex),
+        )
+      } else fallback.abilityCustom
+    }
+
+    val specialEditionMap = safeParse(fallback.specialEditionMap) {
+      val map = mutableMapOf<String, String>()
+      root.optJSONObject("specialEditionMap")?.let { obj ->
+        obj.keys().forEach { k ->
+          val v = obj.optString(k)
+          if (v.isNotBlank()) map[k] = v
+        }
+        map
+      } ?: fallback.specialEditionMap
     }
 
     val wonC = safeParse(fallback.wonderCustom) {
@@ -5380,6 +5620,11 @@ class ProgressionStore(
       dogCompanionLevels = parsedDogLevels,
       stuffedAnimalsCollected = parsedStuffed,
       voiceActingBindings = parsedVoiceBindings,
+      meleeTierMap = meleeTierMap,
+      meleeStarMap = meleeStarMap,
+      meleeCustom = mc,
+      abilityCustom = ac,
+      specialEditionMap = specialEditionMap,
     )
   }
 
@@ -5488,6 +5733,9 @@ class ProgressionStore(
       weaponPrestigeMap = mergeIntMap(base.weaponPrestigeMap, incoming.weaponPrestigeMap, 0),
       weaponTierMap = mergeIntMap(base.weaponTierMap, incoming.weaponTierMap, 1),
       weaponStarMap = mergeIntMap(base.weaponStarMap, incoming.weaponStarMap, 1),
+      meleeTierMap = mergeIntMap(base.meleeTierMap, incoming.meleeTierMap, 1),
+      meleeStarMap = mergeIntMap(base.meleeStarMap, incoming.meleeStarMap, 1),
+      specialEditionMap = incoming.specialEditionMap + base.specialEditionMap,
       wonderTierMap = mergeIntMap(base.wonderTierMap, incoming.wonderTierMap, 1),
       wonderStarMap = mergeIntMap(base.wonderStarMap, incoming.wonderStarMap, 1),
       armoryItemStarMap = mergeIntMap(base.armoryItemStarMap, incoming.armoryItemStarMap, 1),

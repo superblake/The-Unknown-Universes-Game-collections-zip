@@ -100,6 +100,8 @@ import com.example.data.model.UserCustomPerkSpec
 import com.example.data.model.UserCustomWeaponSpec
 import com.example.data.model.VehicleCollectionSpec
 import com.example.data.model.WeaponCustomization
+import com.example.data.model.MeleeCustomization
+import com.example.data.model.SpecialAbilityCustomization
 import androidx.compose.foundation.verticalScroll
 
 enum class ArmorySection(
@@ -113,8 +115,10 @@ enum class ArmorySection(
   VEHICLES("Vehicles", "vehicles", AppIcons.VehicleFleet, 0xFF00E5FF, "Wayne & Stark Fleet"),
   OUTFITS("Characters", "outfits", AppIcons.Group, 0xFFE040FB, "Gotham & Spider"),
   WEAPONS("Weapons", "weapons", AppIcons.MyLocation, 0xFFFF3D71, "Halo & BO3 Arms"),
+  MELEE("Melee", "melee", AppIcons.BuildForge, 0xFFFF5252, "Claws, Sabers & Axes"),
   GEAR("Gear", "gear", AppIcons.Shield, 0xFF38BDF8, "SHD Division Rig"),
   EQUIPMENT("Equipment", "equipment", AppIcons.FlashOn, 0xFFFFAB40, "Bat & Conduit"),
+  ABILITIES("Abilities", "abilities", AppIcons.AutoAwesome, 0xFFB388FF, "Powers & Specials"),
   SHARDS_CORES("Companions & Shards", "shards_cores", AppIcons.DiamondShard, 0xFF40C4FF, "Destiny Ghost & Vacuum Bot"),
   AREAS("Areas & Aging", "areas", AppIcons.BankVault, 0xFFFFD54F, "Vault & Planets"),
   SKILLS("Skill Tree", "skills", AppIcons.AutoAwesome, 0xFFB388FF, "InFAMOUS Magic"),
@@ -131,8 +135,10 @@ enum class ArmorySection(
     VEHICLES -> "Vehicles"
     OUTFITS -> s.armoryCharacters
     WEAPONS -> s.armoryWeapons
+    MELEE -> "Melee"
     GEAR -> s.armoryGear
     EQUIPMENT -> s.armoryEquipment
+    ABILITIES -> "Abilities"
     SHARDS_CORES -> s.armoryShardsCores
     AREAS -> s.armoryAreas
     SKILLS -> s.armorySkills
@@ -272,6 +278,17 @@ fun ArmoryScreen(
   onForgeCustomPerk: (UserCustomPerkSpec) -> Unit = {},
   onForgeCustomGear: (UserCustomGearSpec) -> Unit = {},
   onForgeCustomEquipment: (UserCustomEquipmentSpec) -> Unit = {},
+  onUpdateMeleeCustom: ((MeleeCustomization) -> MeleeCustomization) -> Unit = {},
+  onToggleMultiMeleeEquip: (String) -> Unit = {},
+  onUpgradeMeleeTier: (String) -> Unit = {},
+  onUpgradeMeleeStar: (String) -> Unit = {},
+  onUpdateAbilityCustom: ((SpecialAbilityCustomization) -> SpecialAbilityCustomization) -> Unit = {},
+  onSelectMagicSpell: (String) -> Unit = {},
+  onUnlockOrUpgradeMagicSpell: (String, String) -> Unit = { _, _ -> },
+  onSetSpecialEdition: (itemKey: String, editionId: String) -> Unit = { _, _ -> },
+  onSetAllEquippedSpecialEdition: (editionId: String) -> Unit = {},
+  onSetEquipmentVariant: (slotId: String, variantId: String) -> Unit = { _, _ -> },
+  onCustomizeGearSlot: (GearSlot, com.example.data.model.GearSlotCustomization) -> Unit = { _, _ -> },
   settings: AppSettings = AppSettings(),
   persistedSectionTag: String? = null,
   onPersistSectionTag: ((String) -> Unit)? = null,
@@ -435,6 +452,8 @@ fun ArmoryScreen(
             ArmorySection.VEHICLES,
             ArmorySection.OUTFITS,
             ArmorySection.WEAPONS,
+            ArmorySection.MELEE,
+            ArmorySection.ABILITIES,
             ArmorySection.CHARACTER,
             ArmorySection.LEVELS,
             ArmorySection.MISSIONS,
@@ -615,6 +634,7 @@ fun ArmoryScreen(
           onUpgradeArmoryItemStar = onUpgradeArmoryItemStar,
           onOpenForgeVehicle = { showCreateDialog = true },
           onDeleteItem = onDeleteItem,
+          onSetSpecialEdition = onSetSpecialEdition,
         )
 
         ArmorySection.OUTFITS -> OutfitsMenuTab(
@@ -627,6 +647,7 @@ fun ArmoryScreen(
           onUpgradeOutfitRarity = onUpgradeOutfitRarity,
           onRecruitCharacterShard = onRecruitCharacterShard,
           onHuntHeroFrontier = onHuntHeroFrontier,
+          onSetSpecialEdition = onSetSpecialEdition,
         )
 
         ArmorySection.WEAPONS -> WeaponCustomizationTab(
@@ -646,6 +667,31 @@ fun ArmoryScreen(
             showForgeCustomWeaponDialog = true
           },
           onDeleteCustomWeapon = onDeleteCustomWeapon,
+          onSetSpecialEdition = onSetSpecialEdition,
+        )
+
+        ArmorySection.MELEE -> MeleeWeaponsTab(
+          progression = progression,
+          totalBlueEssence = totalEssence,
+          onUpdateMeleeCustom = onUpdateMeleeCustom,
+          onToggleMultiMeleeEquip = onToggleMultiMeleeEquip,
+          onUpgradeMeleeTier = onUpgradeMeleeTier,
+          onUpgradeMeleeStar = onUpgradeMeleeStar,
+          onSetSpecialEdition = onSetSpecialEdition,
+        )
+
+        ArmorySection.ABILITIES -> SpecialAbilitiesTab(
+          armory = armory,
+          progression = progression,
+          totalBlueEssence = totalEssence,
+          onToggleEquipArmoryItem = onToggleEquip,
+          onUpgradeArmoryItem = onUpgradeItem,
+          onUpgradeArmoryItemStar = onUpgradeArmoryItemStar,
+          onUpdateAbilityCustom = onUpdateAbilityCustom,
+          onSelectMagicSpell = onSelectMagicSpell,
+          onUnlockOrUpgradeMagicSpell = onUnlockOrUpgradeMagicSpell,
+          onSetSpecialEdition = onSetSpecialEdition,
+          onSetAllEquippedSpecialEdition = onSetAllEquippedSpecialEdition,
         )
 
         ArmorySection.SHARDS_CORES -> ShardsPerksAndCoresTab(
@@ -666,6 +712,7 @@ fun ArmoryScreen(
           region = settings.activeRegion,
           server = settings.activeServer,
           onOpenForgePerk = { showForgeCustomPerkDialog = true },
+          onSetSpecialEdition = onSetSpecialEdition,
         )
 
         ArmorySection.AREAS -> AreasAndAgingTab(
@@ -735,6 +782,8 @@ fun ArmoryScreen(
           onUpgradeCustomGearStar = onUpgradeCustomGearStar,
           onEquipCustomGear = onEquipCustomGear,
           onOpenForgeGear = { showForgeCustomGearDialog = true },
+          onCustomizeGearSlot = onCustomizeGearSlot,
+          onSetSpecialEdition = onSetSpecialEdition,
         )
 
         ArmorySection.EQUIPMENT -> EquipmentCustomizationTab(
@@ -749,6 +798,8 @@ fun ArmoryScreen(
           onUpgradeCustomEquipmentTier = onUpgradeCustomEquipmentTier,
           onUpgradeCustomEquipmentStar = onUpgradeCustomEquipmentStar,
           onOpenForgeEquipment = { showForgeCustomEquipmentDialog = true },
+          onSetEquipmentVariant = onSetEquipmentVariant,
+          onSetSpecialEdition = onSetSpecialEdition,
         )
 
         ArmorySection.SKILLS -> SkillTreeTab(
@@ -1675,6 +1726,7 @@ private fun VehiclesCollectionTab(
   onUpgradeArmoryItemStar: (String) -> Unit,
   onOpenForgeVehicle: () -> Unit,
   onDeleteItem: (String) -> Unit,
+  onSetSpecialEdition: (itemKey: String, editionId: String) -> Unit = { _, _ -> },
 ) {
   val vehicleItems = remember(armory) { armory.filter { it.category == "vehicle" } }
   val activeVehicleItem = vehicleItems.firstOrNull { it.equipped } ?: vehicleItems.firstOrNull()
@@ -1729,9 +1781,19 @@ private fun VehiclesCollectionTab(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = vColor,
+            modifier = Modifier.testTag("active_vehicle_stats_summary"),
           )
         }
       }
+    }
+
+    item {
+      SpecialEditionSelectorCard(
+        title = "VEHICLE SPECIAL EDITION (${activeSpec.name})",
+        itemKey = "vehicle:${activeSpec.id}",
+        progression = progression,
+        onSelectEdition = onSetSpecialEdition,
+      )
     }
 
     items(MultiverseVehicleCatalog.vehicles, key = { it.id }) { spec: VehicleCollectionSpec ->

@@ -59,6 +59,8 @@ import com.example.data.model.DogCompanionCatalog
 import com.example.data.model.HealingCatCatalog
 import com.example.data.model.StuffedAnimalCatalog
 import com.example.data.model.VoiceBindingSpec
+import com.example.data.model.MeleeCustomization
+import com.example.data.model.SpecialAbilityCustomization
 import com.example.data.remote.extractFirestoreRootError
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -701,6 +703,32 @@ class UniverseViewModel(
 
   fun updateWonderWeaponCustomization(transform: (com.example.data.model.WonderWeaponCustomization) -> com.example.data.model.WonderWeaponCustomization) {
     progressionStore?.updateWonderWeaponCustomization(transform)
+  }
+
+  fun updateMeleeCustomization(transform: (MeleeCustomization) -> MeleeCustomization) {
+    progressionStore?.updateMeleeCustomization(transform)
+  }
+
+  fun updateSpecialAbilityCustomization(transform: (SpecialAbilityCustomization) -> SpecialAbilityCustomization) {
+    progressionStore?.updateSpecialAbilityCustomization(transform)
+  }
+
+  fun setSpecialEdition(itemKey: String, editionId: String) {
+    val store = progressionStore ?: return
+    store.setSpecialEdition(itemKey, editionId)
+    val ed = ProgressionCatalog.specialEditionById(editionId)
+    _statusBanner.value = "${ed.name} equipped (${ed.shortTag})!"
+  }
+
+  fun setAllEquippedSpecialEdition(editionId: String) {
+    val store = progressionStore ?: return
+    val equippedIds = (uiState.value as? UniverseUiState.Ready)?.armory
+      ?.filter { it.equipped }
+      ?.map { it.id }
+      ?: emptyList()
+    store.setAllEquippedSpecialEdition(editionId, equippedIds)
+    val ed = ProgressionCatalog.specialEditionById(editionId)
+    _statusBanner.value = "Applied ${ed.name} to ALL equipped Weapons, Melee, Gear, Outfit, Abilities & Companions!"
   }
 
   fun updateCharacterCustomization(transform: (CharacterCustomization) -> CharacterCustomization) {
@@ -1374,6 +1402,27 @@ class UniverseViewModel(
     val list = progressionStore?.toggleMultiEquipmentEquip(slotType, itemId) ?: return
     val name = ProgressionCatalog.resolveEquipmentItem(itemId, progressionState.value.customEquipment).name
     _statusBanner.value = "${slotType.displayName} Loadout (${list.size}/2) updated: $name"
+  }
+
+  fun toggleMultiMeleeEquip(meleeId: String) {
+    val list = progressionStore?.toggleMultiMeleeEquip(meleeId) ?: return
+    _statusBanner.value = "Equipped Melee Loadout (${list.size}/2): ${list.joinToString { ProgressionCatalog.meleeById(it).name }}"
+  }
+
+  fun upgradeMeleeTier(meleeId: String, currentBlueEssence: Long) {
+    val store = progressionStore ?: return
+    runEssenceUpgrade(store.upgradeMeleeTier(meleeId, currentBlueEssence), "Cannot upgrade Melee Tier") {
+      val nextTier = progressionState.value.meleeTier(meleeId)
+      "${ProgressionCatalog.meleeById(meleeId).name} Tier $nextTier/${PowerTier.MAX_TIER} (${ProgressionCatalog.tierMeta(nextTier).label})!"
+    }
+  }
+
+  fun upgradeMeleeStar(meleeId: String, currentBlueEssence: Long) {
+    val store = progressionStore ?: return
+    runEssenceUpgrade(store.upgradeMeleeStar(meleeId, currentBlueEssence), "Cannot upgrade Melee Star") {
+      val stars = progressionState.value.meleeStar(meleeId)
+      "${ProgressionCatalog.meleeById(meleeId).name} elevated to $stars★/${StarRankMeta.MAX_STARS}★!"
+    }
   }
 
   fun equipOutfit(outfitId: String) {

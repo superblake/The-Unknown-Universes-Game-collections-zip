@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.example.data.model.WonderWeaponKind
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -247,6 +248,12 @@ fun DrawScope.drawRigCharacter(
   visorColorOverride: Color? = null,
   auraTrailId: String = "none",
   outfitId: String = "",
+  weaponId: String = "",
+  wonderKind: WonderWeaponKind? = null,
+  specialEditionAccent: Color? = null,
+  meleeArchetypeTag: String = "",
+  meleeSlashColor: Color? = null,
+  meleeSwingActive: Boolean = false,
 ) {
   try {
     if (!skeleton.pelvis.x.isFinite() || !skeleton.pelvis.y.isFinite() ||
@@ -322,6 +329,19 @@ fun DrawScope.drawRigCharacter(
         topLeft = Offset(skeleton.pelvis.x - 28f * u, footY - 3.5f * u),
         size = androidx.compose.ui.geometry.Size(56f * u, 10f * u),
         style = Stroke(width = (if (isDashing || highContrast) 3f else 1.8f) * u),
+      )
+    }
+    if (specialEditionAccent != null && !highContrast) {
+      drawOval(
+        color = specialEditionAccent.copy(alpha = 0.24f),
+        topLeft = Offset(skeleton.pelvis.x - 42f * u, footY - 8f * u),
+        size = androidx.compose.ui.geometry.Size(84f * u, 18f * u),
+      )
+      drawOval(
+        color = specialEditionAccent.copy(alpha = 0.90f),
+        topLeft = Offset(skeleton.pelvis.x - 42f * u, footY - 8f * u),
+        size = androidx.compose.ui.geometry.Size(84f * u, 18f * u),
+        style = Stroke(width = 2.4f * u),
       )
     }
 
@@ -565,9 +585,108 @@ fun DrawScope.drawRigCharacter(
     drawLine(tierCol.copy(alpha = 0.38f), skeleton.rHand, skeleton.weaponTip, strokeWidth = 14f * u, cap = StrokeCap.Round)
   }
 
-  // Archetype Signature Weapons
-  when (archetype) {
-    "biomorph" -> {
+  // Character Hands (Skin / Glove Base + Knuckles)
+  val handBaseColor = when {
+    outfitId.contains("doom") || outfitId.contains("doomsday") -> Color(0xFF90A4AE)
+    outfitId.contains("sammy") || isRealLifeMe -> Color(0xFFD7CCC8)
+    outfitId.contains("nana") -> Color(0xFFF5EBE0)
+    else -> secondaryColor
+  }
+  // Left Hand Grip
+  drawCircle(handBaseColor, radius = 4.2f * u, center = skeleton.lHand)
+  drawCircle(primaryColor, radius = 2.4f * u, center = skeleton.lHand)
+  // Right Hand Grip
+  drawCircle(handBaseColor, radius = 4.2f * u, center = skeleton.rHand)
+  drawCircle(primaryColor, radius = 2.4f * u, center = skeleton.rHand)
+
+  // Character Weapon Rendering (Outfits, Wonder Weapons & Custom Loadouts)
+  val isDoomRig = outfitId.contains("doom") || outfitId.contains("doomsday")
+  val isSammyRig = outfitId.contains("sammy") || weaponId.contains("guitar")
+  val isNanaRig = outfitId.contains("nana") || weaponId.contains("palette")
+  val isRayGunRig = wonderKind == WonderWeaponKind.RAY_GUN_MK1 ||
+    wonderKind == WonderWeaponKind.RAY_GUN_MK2 ||
+    wonderKind == WonderWeaponKind.RAY_NOVA_MK3 ||
+    wonderKind == WonderWeaponKind.RAY_SPHERE_OVERDRIVE ||
+    weaponId.contains("ray")
+  val isThunderRig = wonderKind == WonderWeaponKind.THUNDERGUN ||
+    wonderKind == WonderWeaponKind.LIBERTY_WUNDERWAFFE ||
+    wonderKind == WonderWeaponKind.GATE_HORIZON_CANNON
+  val isSwordRig = wonderKind == WonderWeaponKind.SWORD_CRUCIBLE_BLADE ||
+    wonderKind == WonderWeaponKind.SWORD_APOTHICON ||
+    wonderKind == WonderWeaponKind.SWORD_KEEPER ||
+    wonderKind == WonderWeaponKind.SWORD_FULGOR_RUNIC ||
+    wonderKind == WonderWeaponKind.SWORD_KYBER_DUAL ||
+    archetype == "starblade" ||
+    weaponId.contains("blade") ||
+    weaponId.contains("sword")
+
+  when {
+    isDoomRig -> {
+      // Rotating Emerald Arcane Sigil Disc at Left Hand
+      drawCircle(Color(0xFF00E676).copy(alpha = 0.35f), radius = 12f * u, center = skeleton.lHand)
+      drawCircle(Color(0xFF00E676), radius = 12f * u, center = skeleton.lHand, style = Stroke(width = 1.8f * u))
+      drawCircle(Color.White, radius = 3.2f * u, center = skeleton.lHand)
+      // Latverian Titanium Scepter from Right Hand to Weapon Tip
+      drawLine(Color(0xFF263238), skeleton.rHand, skeleton.weaponTip, strokeWidth = 5.2f * u, cap = StrokeCap.Round)
+      drawLine(Color(0xFFB0BEC5), skeleton.rHand, skeleton.weaponTip, strokeWidth = 3.2f * u, cap = StrokeCap.Round)
+      drawLine(Color(0xFF00E676), skeleton.rHand, skeleton.weaponTip, strokeWidth = 1.6f * u, cap = StrokeCap.Round)
+      // Swirling Emerald Energy Sphere & Sparks
+      drawCircle(Color(0xFFFFD54F), radius = 6.5f * u, center = skeleton.weaponTip, style = Stroke(width = 1.8f * u))
+      drawCircle(Color(0xFF00E676), radius = 5.5f * u, center = skeleton.weaponTip)
+      drawCircle(Color(0xFFB9F6CA), radius = 2.4f * u, center = skeleton.weaponTip)
+    }
+    isSammyRig -> {
+      // Sonic Rhythm Guitar Slung Between Hands
+      val gBody = Offset((skeleton.lHand.x + skeleton.rHand.x) * 0.5f, (skeleton.lHand.y + skeleton.rHand.y) * 0.5f + 4f * u)
+      drawCircle(Color(0xFF4E342E), radius = 9f * u, center = gBody)
+      drawCircle(Color(0xFFFF5722), radius = 9f * u, center = gBody, style = Stroke(width = 1.8f * u))
+      drawCircle(Color(0xFF212121), radius = 3.8f * u, center = gBody)
+      // Neck & Fretboard to Left Hand
+      drawLine(Color(0xFF5D4037), gBody, skeleton.lHand, strokeWidth = 4.2f * u, cap = StrokeCap.Round)
+      // Glowing Neon Strings to Right Hand
+      drawLine(Color(0xFF00E5FF), skeleton.lHand, skeleton.rHand, strokeWidth = 1.6f * u)
+      drawLine(Color(0xFFFFD54F), skeleton.lHand, skeleton.weaponTip, strokeWidth = 2.2f * u)
+    }
+    isNanaRig -> {
+      // Birch Painter's Palette in Left Hand
+      val palPos = Offset(skeleton.lHand.x - 4f * u, skeleton.lHand.y + 3f * u)
+      drawCircle(Color(0xFFD7CCC8), radius = 8.5f * u, center = palPos)
+      drawCircle(Color(0xFF8D6E63), radius = 8.5f * u, center = palPos, style = Stroke(width = 1.4f * u))
+      // Colorful Pigment Dots
+      drawCircle(Color(0xFFE040FB), radius = 1.8f * u, center = Offset(palPos.x - 3f * u, palPos.y - 3f * u))
+      drawCircle(Color(0xFFFFD54F), radius = 1.8f * u, center = Offset(palPos.x + 3f * u, palPos.y - 3f * u))
+      drawCircle(Color(0xFF00E5FF), radius = 1.8f * u, center = Offset(palPos.x, palPos.y + 3f * u))
+      // Golden Quill Brush in Right Hand extending to Weapon Tip
+      drawLine(Color(0xFFFFD54F), skeleton.rHand, skeleton.weaponTip, strokeWidth = 3.4f * u, cap = StrokeCap.Round)
+      drawCircle(Color.White, radius = 2.6f * u, center = skeleton.weaponTip)
+    }
+    isRayGunRig -> {
+      // Retro Ray Gun with Dish Fins & Green Plasma Core
+      drawLine(Color(0xFFC62828), skeleton.rHand, skeleton.weaponTip, strokeWidth = 5.2f * u, cap = StrokeCap.Round)
+      drawCircle(Color(0xFFFFD54F), radius = 6.2f * u, center = skeleton.weaponTip, style = Stroke(width = 1.6f * u))
+      drawCircle(Color(0xFF00E676), radius = 3.8f * u, center = skeleton.weaponTip)
+      // Zap Prongs
+      drawLine(Color(0xFFFFD54F), skeleton.weaponTip, Offset(skeleton.weaponTip.x + 4f * u, skeleton.weaponTip.y - 3f * u), strokeWidth = 1.8f * u)
+      drawLine(Color(0xFFFFD54F), skeleton.weaponTip, Offset(skeleton.weaponTip.x + 4f * u, skeleton.weaponTip.y + 3f * u), strokeWidth = 1.8f * u)
+    }
+    isThunderRig -> {
+      // Flared Horn Blast Nozzle & Dual Pressure Tubes
+      drawLine(Color(0xFF37474F), skeleton.rHand, skeleton.weaponTip, strokeWidth = 6.8f * u, cap = StrokeCap.Round)
+      drawLine(Color(0xFF00E5FF), skeleton.rHand, skeleton.weaponTip, strokeWidth = 2.4f * u, cap = StrokeCap.Round)
+      drawCircle(Color(0xFF78909C), radius = 6.8f * u, center = skeleton.weaponTip)
+      drawCircle(Color(0xFF00E5FF), radius = 3.8f * u, center = skeleton.weaponTip)
+    }
+    isSwordRig -> {
+      val bladeCol = if (wonderKind == WonderWeaponKind.SWORD_CRUCIBLE_BLADE) Color(0xFFFF1744) else primaryColor
+      if (dynamicGlow) {
+        drawLine(bladeCol.copy(alpha = 0.35f), skeleton.rHand, skeleton.weaponTip, strokeWidth = 12f * u, cap = StrokeCap.Round)
+      }
+      drawLine(bladeCol, skeleton.rHand, skeleton.weaponTip, strokeWidth = 6.8f * u, cap = StrokeCap.Round)
+      drawLine(Color.White, skeleton.rHand, skeleton.weaponTip, strokeWidth = 2.8f * u, cap = StrokeCap.Round)
+      // Crossguard
+      drawLine(secondaryColor, Offset(skeleton.rHand.x - 5f * u, skeleton.rHand.y + 4f * u), Offset(skeleton.rHand.x + 5f * u, skeleton.rHand.y - 4f * u), strokeWidth = 4.2f * u, cap = StrokeCap.Round)
+    }
+    archetype == "biomorph" -> {
       if (dynamicGlow) {
         drawLine(Color(0xFFFF1744).copy(alpha = 0.35f), skeleton.rHand, skeleton.weaponTip, strokeWidth = 13f * u, cap = StrokeCap.Round)
       }
@@ -575,7 +694,7 @@ fun DrawScope.drawRigCharacter(
       drawCircle(Color(0xFF00E5FF).copy(alpha = 0.45f), radius = 10f * u, center = skeleton.lHand, style = Stroke(width = 2.5f * u))
       drawLine(Color(0xFF00E5FF), skeleton.lHand, Offset(skeleton.lHand.x - 13f * u, skeleton.lHand.y + 11f * u), strokeWidth = 3.8f * u, cap = StrokeCap.Round)
     }
-    "infernal" -> {
+    archetype == "infernal" -> {
       for (c in -1..1) {
         val ox = c * 4.2f * u
         val oy = c * 3.0f * u
@@ -583,14 +702,7 @@ fun DrawScope.drawRigCharacter(
         drawLine(Color(0xFFFFD54F), Offset(skeleton.lHand.x + ox * 0.7f, skeleton.lHand.y + oy * 0.7f), Offset(skeleton.lHand.x - 15f * u + ox, skeleton.lHand.y + 12f * u + oy), strokeWidth = 2.4f * u, cap = StrokeCap.Round)
       }
     }
-    "starblade" -> {
-      if (dynamicGlow) {
-        drawLine(Color(0xFF00E5FF).copy(alpha = 0.32f), skeleton.rHand, skeleton.weaponTip, strokeWidth = 14f * u, cap = StrokeCap.Round)
-      }
-      drawLine(Color(0xFFE040FB).copy(alpha = 0.55f), skeleton.rHand, skeleton.weaponTip, strokeWidth = 7.5f * u, cap = StrokeCap.Round)
-      drawLine(Color.White, skeleton.rHand, skeleton.weaponTip, strokeWidth = 3.4f * u, cap = StrokeCap.Round)
-    }
-    "chrono" -> {
+    archetype == "chrono" -> {
       drawLine(Color(0xFFB0BEC5), skeleton.rHand, skeleton.weaponTip, strokeWidth = 4.2f * u, cap = StrokeCap.Round)
       if (dynamicGlow) {
         drawCircle(Color(0xFF448AFF).copy(alpha = 0.4f), radius = 9.5f * u, center = skeleton.weaponTip)
@@ -598,9 +710,55 @@ fun DrawScope.drawRigCharacter(
       drawCircle(Color(0xFFFFD54F), radius = 5f * u, center = skeleton.weaponTip)
     }
     else -> {
-      drawLine(Color(0xFF607D8B), skeleton.rElbow, skeleton.weaponTip, strokeWidth = 5.4f * u, cap = StrokeCap.Round)
-      drawLine(Color(0xFFCFD8DC), skeleton.rHand, skeleton.weaponTip, strokeWidth = 3.8f * u, cap = StrokeCap.Round)
+      // Tactical Assault Rifle Model (Receiver, Mag, Optic, Barrel & Muzzle)
+      drawLine(Color(0xFF37474F), skeleton.rElbow, skeleton.rHand, strokeWidth = 5.2f * u, cap = StrokeCap.Round)
+      drawLine(Color(0xFF263238), skeleton.rHand, skeleton.weaponTip, strokeWidth = 5.2f * u, cap = StrokeCap.Round)
+      drawLine(primaryColor, skeleton.rHand, skeleton.weaponTip, strokeWidth = 3.2f * u, cap = StrokeCap.Round)
+      // Top Optic Holo Sight
+      val midGun = Offset((skeleton.rHand.x + skeleton.weaponTip.x) * 0.5f, (skeleton.rHand.y + skeleton.weaponTip.y) * 0.5f - 2f * u)
+      drawCircle(Color(0xFF00E5FF), radius = 2.4f * u, center = midGun)
+      // Muzzle Brake Tip
       drawCircle(secondaryColor, radius = 3.4f * u, center = skeleton.weaponTip)
+    }
+  }
+  if (specialEditionAccent != null && !highContrast) {
+    drawLine(specialEditionAccent.copy(alpha = 0.65f), skeleton.rHand, skeleton.weaponTip, strokeWidth = 8.4f * u, cap = StrokeCap.Round)
+    drawCircle(specialEditionAccent, radius = 5.5f * u, center = skeleton.weaponTip, style = Stroke(width = 1.8f * u))
+    drawCircle(specialEditionAccent.copy(alpha = 0.72f), radius = 3.2f * u, center = skeleton.chest)
+  }
+  if (meleeSwingActive) {
+    val slashCol = meleeSlashColor ?: specialEditionAccent ?: primaryColor
+    val swingTip = Offset(skeleton.lHand.x + 28f * u, skeleton.lHand.y - 18f * u)
+    val arcStart = Offset(skeleton.lHand.x - 16f * u, skeleton.lHand.y + 18f * u)
+    val arcEnd = Offset(skeleton.rHand.x + 26f * u, skeleton.rHand.y - 24f * u)
+    val cleaveArc = Path().apply {
+      moveTo(arcStart.x, arcStart.y)
+      quadraticTo(skeleton.chest.x + 14f * u, skeleton.chest.y - 36f * u, arcEnd.x, arcEnd.y)
+    }
+    drawPath(cleaveArc, color = slashCol.copy(alpha = 0.55f), style = Stroke(width = 9f * u, cap = StrokeCap.Round))
+    drawPath(cleaveArc, color = Color.White.copy(alpha = 0.88f), style = Stroke(width = 3.2f * u, cap = StrokeCap.Round))
+    when (meleeArchetypeTag) {
+      "claws" -> {
+        for (c in -1..1) {
+          drawLine(slashCol, Offset(skeleton.lHand.x, skeleton.lHand.y + c * 3f * u), Offset(swingTip.x, swingTip.y + c * 4f * u), strokeWidth = 2.6f * u, cap = StrokeCap.Round)
+        }
+      }
+      "axe" -> {
+        drawLine(Color(0xFFB0BEC5), skeleton.lHand, swingTip, strokeWidth = 3.6f * u, cap = StrokeCap.Round)
+        drawCircle(slashCol, radius = 6.5f * u, center = swingTip)
+      }
+      "chains" -> {
+        drawLine(Color(0xFFFF6D00), skeleton.lHand, swingTip, strokeWidth = 3.0f * u, cap = StrokeCap.Round)
+        drawLine(slashCol, swingTip, arcEnd, strokeWidth = 4.2f * u, cap = StrokeCap.Round)
+      }
+      "knuckles" -> {
+        drawCircle(slashCol.copy(alpha = 0.65f), radius = 9.5f * u, center = skeleton.lHand)
+        drawCircle(Color.White, radius = 5.5f * u, center = skeleton.lHand, style = Stroke(width = 1.8f * u))
+      }
+      else -> {
+        drawLine(slashCol, skeleton.lHand, swingTip, strokeWidth = 5.2f * u, cap = StrokeCap.Round)
+        drawLine(Color.White, skeleton.lHand, swingTip, strokeWidth = 2.0f * u, cap = StrokeCap.Round)
+      }
     }
   }
 

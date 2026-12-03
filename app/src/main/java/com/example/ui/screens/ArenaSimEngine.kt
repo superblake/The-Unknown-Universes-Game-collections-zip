@@ -35,6 +35,10 @@ import com.example.data.model.StuffedAnimalCatalog
 import com.example.data.model.UniverseWorld
 import com.example.data.model.WeaponSpec
 import com.example.data.model.WonderWeaponKind
+import com.example.data.model.MeleeCustomization
+import com.example.data.model.MeleeWeaponSpec
+import com.example.data.model.SpecialAbilityCustomization
+import com.example.data.model.SpecialEditionSpec
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -759,6 +763,15 @@ data class ArenaLoadoutStats(
   val magicDamageMult: Float = 1.0f,
   val magicCooldownMult: Float = 1.0f,
   val crystalLuckPct: Int = 0,
+  val meleeSpec: MeleeWeaponSpec = ProgressionCatalog.meleeWeapons.first(),
+  val meleeCustom: MeleeCustomization = MeleeCustomization(),
+  val meleeTier: Int = 1,
+  val meleeStar: Int = 1,
+  val meleeSpecialEdition: SpecialEditionSpec = ProgressionCatalog.specialEditions.first(),
+  val abilityCustom: SpecialAbilityCustomization = SpecialAbilityCustomization(),
+  val abilitySpecialEdition: SpecialEditionSpec = ProgressionCatalog.specialEditions.first(),
+  val weaponSpecialEdition: SpecialEditionSpec = ProgressionCatalog.specialEditions.first(),
+  val outfitSpecialEdition: SpecialEditionSpec = ProgressionCatalog.specialEditions.first(),
 ) {
   companion object {
     fun fromArmory(
@@ -1145,51 +1158,146 @@ data class ArenaLoadoutStats(
       val computedBonusHealthScale = (1.0f + bonusDamageFactor + bonusPackFactor + bonusMultiShotFactor + bonusShieldFactor + bonusResonanceFactor + bonusPowerLightFactor + bonusRarityMilestoneFactor)
         .coerceIn(1.0f, 32.0f)
 
+      val weaponEd = progression.specialEdition("weapon:${weapon.id}")
+      val outfitEd = progression.specialEdition("outfit:${outfitSpec.id}")
+      val mc = progression.meleeCustom
+      val activeMeleeSpec = ProgressionCatalog.meleeById(mc.equippedMeleeId)
+      val meleeTierVal = progression.meleeTier(activeMeleeSpec.id)
+      val meleeStarVal = progression.meleeStar(activeMeleeSpec.id)
+      val meleeEd = progression.specialEdition("melee:${activeMeleeSpec.id}")
+      val ac = progression.abilityCustom
+      val activePowerKeyId = primaryPower?.id ?: ac.equippedPowerId
+      val abilityEd = progression.specialEdition("ability:$activePowerKeyId")
+
+      var gearEdDmgBonus = 0f
+      var gearEdShieldBonus = 0f
+      var gearEdHasteBonus = 0f
+      var gearCustomFlatShield = 0
+      var gearCustomFlatDmg = 0
+      var gearCustomHaste = 0f
+      var gearCustomMove = 0f
+      var gearCustomSiphon = 0
+      var gearCustomDr = 0f
+      GearSlot.entries.forEach { slot ->
+        val slotEd = progression.specialEdition("gear:${slot.id}")
+        gearEdDmgBonus += (slotEd.damageMult - 1f) * 0.25f
+        gearEdShieldBonus += (slotEd.shieldMult - 1f) * 0.35f
+        gearEdHasteBonus += (slotEd.speedOrHasteMult - 1f) * 0.20f
+        val gc = progression.gearCustomization(slot)
+        when (gc.alloyId) {
+          "titanium" -> gearCustomFlatShield += 18
+          "promethium" -> gearCustomFlatDmg += 2
+          "blacklight" -> gearCustomSiphon += 1
+          "chronosteel" -> gearCustomHaste += 0.04f
+          "tectonic" -> { gearCustomFlatShield += 12; gearCustomFlatDmg += 1 }
+        }
+        when (gc.focusId) {
+          "haste" -> gearCustomHaste += 0.05f
+          "fortress" -> gearCustomDr += 0.03f
+          "lethality" -> gearCustomFlatDmg += 2
+          "velocity" -> gearCustomMove += 0.03f
+        }
+      }
+      val activeVehicle = equipped.firstOrNull { it.category == "vehicle" }
+      val vehicleEd = activeVehicle?.let { progression.specialEdition("vehicle:${it.id}") }
+      val vacBotEd = progression.specialEdition("companion:vacuum_bot")
+      val ghostEd = progression.specialEdition("companion:robot_ghost")
+      val petsEd = progression.specialEdition("companion:cats_dogs")
+
+      val totalSpecialDmgMult = weaponEd.damageMult *
+        (1f + (outfitEd.damageMult - 1f) * 0.5f) *
+        (1f + gearEdDmgBonus) *
+        (vehicleEd?.let { 1f + (it.damageMult - 1f) * 0.4f } ?: 1f)
+      val totalSpecialShieldMult = outfitEd.shieldMult *
+        (1f + gearEdShieldBonus) *
+        (1f + (ghostEd.shieldMult - 1f) * 0.4f + (petsEd.shieldMult - 1f) * 0.4f) *
+        (vehicleEd?.let { 1f + (it.shieldMult - 1f) * 0.35f } ?: 1f)
+      val totalSpecialRateMult = weaponEd.speedOrHasteMult *
+        (1f + (outfitEd.speedOrHasteMult - 1f) * 0.35f) *
+        (1f + gearEdHasteBonus)
+
+      val abilityAmpDmgMult = when (ac.amplifierModId) {
+        "ability_amp_supernova" -> 1.45f
+        "ability_amp_twin_pulse" -> 1.25f
+        "ability_amp_vampiric" -> 1.15f
+        "ability_amp_cataclysm" -> 1.60f
+        else -> 1.0f
+      }
+      val abilityAmpRadiusMult = if (ac.amplifierModId == "ability_amp_supernova") 1.35f else 1.0f
+      val abilityCoreCdMult = when (ac.cooldownCoreId) {
+        "ability_cd_chronos" -> 0.72f
+        "ability_cd_kinetic_feed" -> 0.82f
+        else -> 1.0f
+      }
+      val abilityCoreDmgMult = if (ac.cooldownCoreId == "ability_cd_aether_battery") 1.25f else 1.0f
+      val abilityMoveBonus = if (ac.cooldownCoreId == "ability_cd_kinetic_feed") 0.10f else 0f
+
+      val resolvedPowerColor = if (ac.abilityColorHex != 0L && ac.abilityColorHex != 0xFFB388FFL) {
+        Color(ac.abilityColorHex)
+      } else if (abilityEd.id != "standard") {
+        Color(abilityEd.accentHex)
+      } else {
+        powerColor
+      }
+
+      val resolvedWeaponColor = if (weaponEd.id != "standard" && wc.tracerColorHex == weapon.defaultTracerHex) {
+        Color(weaponEd.accentHex)
+      } else {
+        weaponBulletColor
+      }
+
+      val effectiveMaxShield = (maxShield * totalSpecialShieldMult + gearCustomFlatShield).roundToInt().coerceAtLeast(100)
+      val effectiveMoveBoost = (moveBoost + gearCustomMove + abilityMoveBonus).coerceIn(0.85f, 1.95f)
+      val effectiveWpnBonusDmg = ((weaponBonusDmg + gearCustomFlatDmg) * totalSpecialDmgMult).roundToInt().coerceAtLeast(1)
+      val effectiveFireCadence = (fireCadence / totalSpecialRateMult.coerceAtLeast(0.75f)).coerceIn(1.5f, 15.0f)
+      val effectivePowerCdSec = ((powerCdSec * abilityCoreCdMult / abilityEd.speedOrHasteMult.coerceAtLeast(0.75f)) * (1f - (gearCustomHaste + gearEdHasteBonus).coerceAtMost(0.40f))).coerceIn(0.6f, 32f)
+      val effectiveVacRadius = (vacRadius * vacBotEd.speedOrHasteMult).coerceAtMost(1.25f)
+
       val perkRegenStarBonus = perks.sumOf { (progression.armoryItemStar(it.id) - 1) * 0.5 }.toFloat()
       val skillRegenBonus = (skShield2 * 1.0f) + (skSiphon1 * 1.2f) + (skDivisionIsac * 0.8f) + (skGowValkyrie * 1.0f) + (skAbyssDungeon * 1.5f)
       val protRegenBonus = (protSiphonRank * 0.8f) + (protEmergencyRank * 1.5f) + (protHadesRank * 1.2f)
       return ArenaLoadoutStats(
-        maxShield = maxShield,
-        moveBoost = moveBoost,
+        maxShield = effectiveMaxShield,
+        moveBoost = effectiveMoveBoost,
         multiShot = multiShot,
         initialPackTier = initialPackTier,
-        hasClawEdge = clawItem != null || outfitSpec.id.startsWith("prototype"),
+        hasClawEdge = clawItem != null || outfitSpec.id.startsWith("prototype") || activeMeleeSpec.archetypeTag == "claws",
         clawTier = (clawItem?.tier?.toInt() ?: 1) + ((gloves?.level ?: 1) / 10) + (clawItem?.let { progression.armoryItemStar(it.id) - 1 } ?: 0),
-        powerCooldownTicks = powerCdSec * 60f,
-        activePowerId = primaryPower?.id ?: "surge",
+        powerCooldownTicks = effectivePowerCdSec * 60f,
+        activePowerId = primaryPower?.id ?: ac.equippedPowerId,
         activePowerName = primaryPower?.name?.uppercase() ?: "MULTIVERSE SURGE",
-        activePowerColor = powerColor,
-        activePowerRadius = (0.28f + powerTierBonus * 0.03f).coerceAtMost(0.55f),
-        activePowerDamage = ((customBonusDmg + powerTierBonus + powerStarBonus + outfitDmgBonus + charTierDmg) * charStarMult * resonance.damageMult * levelMilestoneMult * customModeDmgMult).roundToInt().coerceAtLeast(2),
-        hasTendrilPower = powers.any { it.id == "power_tendril" || it.name.contains("Tendril", ignoreCase = true) || it.name.contains("Bio", ignoreCase = true) },
-        hasRepulsePower = powers.any { it.id == "power_repulse" || it.name.contains("Repulse", ignoreCase = true) || it.name.contains("Force", ignoreCase = true) },
-        hasChevronPower = powers.any { it.id == "power_chevron" || it.name.contains("Chevron", ignoreCase = true) || it.name.contains("Chrono", ignoreCase = true) || it.name.contains("Stasis", ignoreCase = true) },
-        passiveRegenPerSec = 1.5f + perks.size * 1.0f + perkRegenStarBonus + skillRegenBonus + protRegenBonus + ((chest?.tier ?: 1) - 1) * 0.4f +
-          (quickReviveRank * 2.0f * perkAmpMult) + (greenCoreAbove * 1.2f) + resonance.regenBonusPerSec + storyAreaRegen,
+        activePowerColor = resolvedPowerColor,
+        activePowerRadius = ((0.28f + powerTierBonus * 0.03f) * abilityAmpRadiusMult).coerceAtMost(0.75f),
+        activePowerDamage = ((customBonusDmg + powerTierBonus + powerStarBonus + outfitDmgBonus + charTierDmg) * charStarMult * resonance.damageMult * levelMilestoneMult * customModeDmgMult * abilityAmpDmgMult * abilityCoreDmgMult * abilityEd.damageMult).roundToInt().coerceAtLeast(2),
+        hasTendrilPower = powers.any { it.id == "power_tendril" || it.name.contains("Tendril", ignoreCase = true) || it.name.contains("Bio", ignoreCase = true) } || ac.equippedPowerId == "power_tendril" || ac.auraShapeId == "aura_tendril_web",
+        hasRepulsePower = powers.any { it.id == "power_repulse" || it.name.contains("Repulse", ignoreCase = true) || it.name.contains("Force", ignoreCase = true) } || ac.equippedPowerId == "power_repulse" || ac.auraShapeId == "aura_nova_bolts",
+        hasChevronPower = powers.any { it.id == "power_chevron" || it.name.contains("Chevron", ignoreCase = true) || it.name.contains("Chrono", ignoreCase = true) || it.name.contains("Stasis", ignoreCase = true) } || ac.equippedPowerId == "power_chevron",
+        passiveRegenPerSec = (1.5f + perks.size * 1.0f + perkRegenStarBonus + skillRegenBonus + protRegenBonus + ((chest?.tier ?: 1) - 1) * 0.4f +
+          (quickReviveRank * 2.0f * perkAmpMult) + (greenCoreAbove * 1.2f) + resonance.regenBonusPerSec + storyAreaRegen) * petsEd.shieldMult,
         consumableHeal = cHeal,
         consumableCooldownTicks = cCdSec * 60f,
-        fireCadenceTicks = fireCadence,
+        fireCadenceTicks = effectiveFireCadence,
         activePerksSummary = perks.take(2).joinToString(" • ") { it.name.substringBefore(" ") }
           .ifBlank { outfitSpec.nameWithVersion },
         weaponSpec = weapon,
         weaponLevel = wpnLevel,
         weaponTier = wpnTier,
         weaponTierMultiplier = wpnTierMult,
-        weaponBonusDamage = weaponBonusDmg,
+        weaponBonusDamage = effectiveWpnBonusDmg,
         weaponExtraSpread = attachmentExtraSpread,
         weaponExtraPierce = weapon.basePierce + attachmentExtraPierce + ((wpnLevel - 1) / 6) + (skDmg2 / 2) + (skArkhamPredator / 4) + ((wpnTier - 1) / 3) + (if (matchRules.infiniteAmmo) 1 else 0),
         projectileSpeed = weapon.baseProjectileSpeed * attachmentSpeedMult * (1f + ((wpnLevel - 1) * 0.008f).coerceAtMost(0.35f) + (skSupermanSolar * 0.02f)),
-        tracerColor = weaponBulletColor,
+        tracerColor = resolvedWeaponColor,
         ammoModId = wc.ammoModId,
         playerLevel = playerLvl,
         activePassVersion = pass,
         wonderDropSkillMult = wonderDropSkillMult,
         wonderDurSkillMult = wonderDurSkillMult,
         critDamageGearBonus = critDmgGearBonus,
-        skillDashCdMult = skillCdMult,
+        skillDashCdMult = (skillCdMult * (1f - (gearCustomHaste + gearEdHasteBonus).coerceAtMost(0.40f))).coerceIn(0.18f, 1.0f),
         resonance = resonance,
         trapDamageBonus = trapBonus,
-        vacuumRadius = vacRadius,
+        vacuumRadius = effectiveVacRadius,
         powerLevel = powerLight.powerLevel,
         lightLevel = powerLight.lightLevel,
         powerLightLabel = powerLight.tierLabel,
@@ -1197,15 +1305,24 @@ data class ArenaLoadoutStats(
         characterRarity = outfitRarity,
         levelMilestoneMult = levelMilestoneMult,
         playerBonusHealthScale = computedBonusHealthScale,
-        killSiphonBonus = killSiphonBonus,
+        killSiphonBonus = killSiphonBonus + gearCustomSiphon,
         essenceBonusMult = essenceBonusMult,
-        skillDamageReductionRatio = skillDamageReductionRatio,
+        skillDamageReductionRatio = (skillDamageReductionRatio + gearCustomDr).coerceIn(0f, 0.80f),
         canSpiritHeal = progression.canHealWithThoughtAndSpirit(),
         spiritHealAmount = progression.thoughtSpiritHealAmount(powerLight.powerLevel),
-        magicDamageMult = 1f + ((progression.magicState.magicTier - 1).coerceAtLeast(0) * 0.08f) +
-          (if (progression.magicState.overchargeDifficultyEnabled) (progression.magicState.difficultyScalingFactor - 1f).coerceAtLeast(0f) * 0.5f else 0f),
-        magicCooldownMult = (1f - ((progression.magicState.magicTier - 1).coerceAtLeast(0) * 0.015f)).coerceIn(0.45f, 1.0f),
+        magicDamageMult = (1f + ((progression.magicState.magicTier - 1).coerceAtLeast(0) * 0.08f) +
+          (if (progression.magicState.overchargeDifficultyEnabled) (progression.magicState.difficultyScalingFactor - 1f).coerceAtLeast(0f) * 0.5f else 0f)) * abilityCoreDmgMult,
+        magicCooldownMult = (1f - ((progression.magicState.magicTier - 1).coerceAtLeast(0) * 0.015f)).coerceIn(0.45f, 1.0f) * abilityCoreCdMult,
         crystalLuckPct = progression.crystalTotalLuckPct(),
+        meleeSpec = activeMeleeSpec,
+        meleeCustom = mc,
+        meleeTier = meleeTierVal,
+        meleeStar = meleeStarVal,
+        meleeSpecialEdition = meleeEd,
+        abilityCustom = ac,
+        abilitySpecialEdition = abilityEd,
+        weaponSpecialEdition = weaponEd,
+        outfitSpecialEdition = outfitEd,
       )
     }
   }
@@ -1254,6 +1371,8 @@ class ArenaSimState(
   var aimY = 0f
   var joyDx = 0f
   var joyDy = 0f
+  var rightLookX = 0f
+  var rightLookY = 0f
   var touchAimActive = false
   var touchAimX = ARENA_CENTER
   var touchAimY = ARENA_CENTER
@@ -2831,6 +2950,13 @@ class ArenaSimState(
     postCallout(if (hudCameraLockToAim) "CAMERA YAW LOCKED TO AIM" else "FREE CAMERA ORBIT ENABLED")
   }
 
+  fun effectiveCameraYawRad(): Float =
+    if (hudCameraPerspective == CameraPerspective.TOP_DOWN) {
+      -PI.toFloat() * 0.5f
+    } else {
+      cameraYawRad + hudMultiCamPreset.yawDeltaDeg * (PI.toFloat() / 180f)
+    }
+
   fun adjustCameraLook(deltaYawRad: Float, deltaPitchBias: Float = 0f) {
     if (hudCameraPerspective == CameraPerspective.TOP_DOWN && kotlin.math.abs(deltaYawRad) > 0.0001f) {
       hudCameraPerspective = CameraPerspective.THIRD_PERSON
@@ -2842,9 +2968,10 @@ class ArenaSimState(
     cameraYawRad = nextYaw
     cameraPitchBias = (cameraPitchBias + deltaPitchBias).coerceIn(-0.22f, 0.25f)
     manualCameraHoldTicks = 180f
-    if (hudCameraPerspective == CameraPerspective.FIRST_PERSON) {
-      aimX = cos(cameraYawRad)
-      aimY = sin(cameraYawRad)
+    if (hudCameraPerspective != CameraPerspective.TOP_DOWN && !touchAimActive) {
+      val effYaw = effectiveCameraYawRad()
+      aimX = cos(effYaw)
+      aimY = sin(effYaw)
     }
   }
 
@@ -5011,16 +5138,49 @@ class ArenaSimState(
 
   fun triggerMeleeStrike() {
     if (hudRunEnded || meleeCd > 0f) return
-    meleeCd = 42f
-    hudMeleeCdSec = 1
+    val mSpec = loadout.meleeSpec
+    val mc = loadout.meleeCustom
+    val mEd = loadout.meleeSpecialEdition
+    val mTierMult = ProgressionCatalog.tierMultiplier(loadout.meleeTier)
+    val mStarMult = StarRankMeta.forStars(loadout.meleeStar).multiplier
+    val hiltCdMult = if (mc.hiltGripId == "hilt_overclock_servo") 0.75f else 1.0f
+    meleeCd = (mSpec.swingCadenceTicks * hiltCdMult / mEd.speedOrHasteMult.coerceAtLeast(0.75f)).coerceIn(10f, 52f)
+    hudMeleeCdSec = (meleeCd / 60f).roundToInt().coerceAtLeast(1)
     pulseRingRadius = 0.05f
     val scoreMult = if (doubleEssenceTicks > 0f) 2L else 1L
-    val meleeDmg = (6 + loadout.clawTier * 3 + hudPackTier * 2).coerceAtLeast(6)
-    val strikeType = activeWeaponDamageType()
-    val strikeRadiusSq = 0.42f * 0.42f
-    // Prototype / inFamous / Arkham melee cleave deflects nearby incoming shots & slams foes
+
+    val edgeDmgMult = when (mc.bladeEdgeId) {
+      "edge_serrated_titanium" -> 1.25f
+      "edge_monomolecular" -> 1.15f
+      else -> 1.0f
+    }
+    val meleeDmg = ((mSpec.baseDamage + loadout.clawTier * 2 + hudPackTier * 2) *
+      mTierMult * mStarMult * edgeDmgMult * mEd.damageMult).roundToInt().coerceAtLeast(8)
+
+    val resolvedElementId = if (mc.elementModId == "melee_elem_none") mSpec.elementId else mc.elementModId
+    val strikeType = when (resolvedElementId) {
+      "thermal" -> ArenaDamageType.THERMAL
+      "cryo" -> ArenaDamageType.CRYO
+      "bio" -> ArenaDamageType.BIO
+      "void" -> ArenaDamageType.VOID
+      "rock" -> ArenaDamageType.KINETIC
+      "sand" -> ArenaDamageType.SAND
+      "energy" -> ArenaDamageType.ENERGY
+      else -> activeWeaponDamageType()
+    }
+    val slashColor = Color(mc.slashColorHex)
+
+    val reachMult = (if (mc.bladeEdgeId == "edge_monomolecular") 1.20f else 1.0f) *
+      (if (mc.hiltGripId == "hilt_spartan_chain") 1.18f else 1.0f)
+    val strikeRadius = (mSpec.rangeRadius * reachMult).coerceIn(0.36f, 0.90f)
+    val strikeRadiusSq = strikeRadius * strikeRadius
+    val deflectMult = if (mc.bladeEdgeId == "edge_vibranium_deflector") 1.40f else 1.0f
+    val deflectRadiusSq = (mSpec.cleaveDeflectRadius * deflectMult).let { it * it }
+    val knockPower = if (mc.pommelCoreId == "pommel_stagger_maul") 0.036f else 0.018f
+    val staggerTicks = if (mc.pommelCoreId == "pommel_stagger_maul") 48f else 26f
+
     bolts.removeAll { b ->
-      b.isEnemyShot && ((b.x - playerX) * (b.x - playerX) + (b.y - playerY) * (b.y - playerY)) <= strikeRadiusSq
+      b.isEnemyShot && ((b.x - playerX) * (b.x - playerX) + (b.y - playerY) * (b.y - playerY)) <= deflectRadiusSq
     }
     var hitCount = 0
     val iter = hostiles.iterator()
@@ -5032,11 +5192,11 @@ class ArenaSimState(
       if (dSq <= strikeRadiusSq) {
         applyDamageToHostile(h, meleeDmg, strikeType)
         val d = sqrt(dSq).coerceAtLeast(0.01f)
-        h.knockVelX += (dx / d) * 0.018f
-        h.knockVelY += (dy / d) * 0.018f
-        h.hitStaggerTicks = maxOf(h.hitStaggerTicks, 26f)
-        addArcIfAllowed(playerX, playerY, h.x, h.y, strikeType.color, 18f)
-        addSparkIfAllowed(h.x, h.y, strikeType.color, 18f)
+        h.knockVelX += (dx / d) * knockPower
+        h.knockVelY += (dy / d) * knockPower
+        h.hitStaggerTicks = maxOf(h.hitStaggerTicks, staggerTicks)
+        addArcIfAllowed(playerX, playerY, h.x, h.y, slashColor, 20f)
+        addSparkIfAllowed(h.x, h.y, slashColor, 20f)
         hitCount++
         if (h.hp <= 0) {
           iter.remove()
@@ -5044,10 +5204,19 @@ class ArenaSimState(
         }
       }
     }
-    postCallout(
-      if (loadout.hasClawEdge) "PROTOTYPE BIOCLAW SLASH! ($hitCount hits)"
-      else "INFAMOUS THUNDER CLAP MELEE! ($hitCount hits)"
-    )
+    if (hitCount > 0) {
+      val siphonAmt = ((mSpec.siphonShield +
+        (if (mc.bladeEdgeId == "edge_blacklight_tendril") 5 else 0) +
+        (if (mc.hiltGripId == "hilt_arkham_counter") 3 else 0) +
+        (if (mc.pommelCoreId == "pommel_vampiric_orb") 4 else 0)) * mEd.shieldMult).roundToInt()
+      hudShield = (hudShield + siphonAmt).coerceAtMost(effectiveMaxShield())
+      if (mc.pommelCoreId == "pommel_capacitor_115") {
+        powerCd = (powerCd * 0.75f).coerceAtLeast(0f)
+        manaCurrent = (manaCurrent + 10f).coerceAtMost(progression.magicState.manaMax)
+      }
+    }
+    val edPrefix = if (mEd.id != "standard") "[${mEd.shortTag}] " else ""
+    postCallout("${edPrefix}${mSpec.name.uppercase()} SLASH! ($hitCount hits • $meleeDmg DMG)")
   }
 
   fun setTouchAim(worldNormX: Float, worldNormY: Float, active: Boolean) {
@@ -5525,29 +5694,37 @@ class ArenaSimState(
     powerCd = loadout.powerCooldownTicks
     pulseRingRadius = 0.04f
 
+    val ac = loadout.abilityCustom
+    val aEd = loadout.abilitySpecialEdition
     val scoreMult = if (doubleEssenceTicks > 0f) 2L else 1L
     val killRadiusSq = loadout.activePowerRadius * loadout.activePowerRadius
     val baseDmg = loadout.activePowerDamage
 
-    if (loadout.hasChevronPower || world.id == "chrono_vault") {
-      stasisTicks = 210f
+    if (ac.amplifierModId == "ability_amp_vampiric") {
+      val vampHeal = (35 * aEd.shieldMult).roundToInt()
+      hudShield = (hudShield + vampHeal).coerceAtMost(effectiveMaxShield())
     }
 
-    if (loadout.hasRepulsePower || world.id == "aegis_starblade") {
+    if (loadout.hasChevronPower || world.id == "chrono_vault" || ac.elementInfusionId == "cryo") {
+      stasisTicks = maxOf(stasisTicks, 210f)
+    }
+
+    if (loadout.hasRepulsePower || world.id == "aegis_starblade" || ac.auraShapeId == "aura_nova_bolts" || ac.amplifierModId == "ability_amp_twin_pulse") {
       bolts.removeAll { it.isEnemyShot }
-      for (i in 0 until 8) {
-        val a = i * (2f * PI.toFloat() / 8f)
+      val boltCount = if (ac.auraShapeId == "aura_nova_bolts" || ac.amplifierModId == "ability_amp_twin_pulse") 12 else 8
+      for (i in 0 until boltCount) {
+        val a = i * (2f * PI.toFloat() / boltCount)
         addBoltIfAllowed(
           ArenaBolt(
             x = playerX,
             y = playerY,
-            vx = cos(a) * 0.022f,
-            vy = sin(a) * 0.022f,
-            life = 48f,
+            vx = cos(a) * 0.024f,
+            vy = sin(a) * 0.024f,
+            life = 52f,
             isSupercharged = true,
-            pierceLeft = 1,
-            damage = 2,
-            color = Color(0xFF00E5FF),
+            pierceLeft = 2,
+            damage = (baseDmg / 3).coerceAtLeast(3),
+            color = loadout.activePowerColor,
           )
         )
       }
@@ -5556,32 +5733,41 @@ class ArenaSimState(
         val dx = h.x - playerX
         val dy = h.y - playerY
         val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.01f)
-        if (d < 0.42f) {
-          h.x += (dx / d) * 0.16f
-          h.y += (dy / d) * 0.16f
+        if (d < 0.45f) {
+          val push = if (ac.elementInfusionId == "rock" || ac.amplifierModId == "ability_amp_cataclysm") 0.24f else 0.16f
+          h.x += (dx / d) * push
+          h.y += (dy / d) * push
         }
       }
     }
 
-    if (loadout.hasTendrilPower || world.id == "blacklight_conduit") {
+    if (loadout.hasTendrilPower || world.id == "blacklight_conduit" || ac.auraShapeId == "aura_tendril_web" || ac.auraShapeId == "aura_mandala") {
       var chained = 0
+      val maxChain = if (ac.amplifierModId == "ability_amp_twin_pulse") 12 else 8
       for (i in 0 until hostiles.size) {
-        if (chained >= 8) break
+        if (chained >= maxChain) break
         val h = hostiles.getOrNull(i) ?: continue
         val dx = h.x - playerX
         val dy = h.y - playerY
-        if (dx * dx + dy * dy <= 0.46f * 0.46f) {
-          addArcIfAllowed(playerX, playerY, h.x, h.y, loadout.activePowerColor, 18f)
+        if (dx * dx + dy * dy <= 0.52f * 0.52f) {
+          addArcIfAllowed(playerX, playerY, h.x, h.y, loadout.activePowerColor, 20f)
           chained++
         }
       }
     }
 
-    val powerDmgType = when {
-      loadout.hasChevronPower || world.id == "chrono_vault" -> ArenaDamageType.CRYO
-      loadout.hasTendrilPower || world.id == "blacklight_conduit" -> ArenaDamageType.BIO
-      loadout.hasRepulsePower || world.id == "aegis_starblade" -> ArenaDamageType.ENERGY
-      else -> ArenaDamageType.ENERGY
+    val powerDmgType = when (ac.elementInfusionId) {
+      "cryo" -> ArenaDamageType.CRYO
+      "bio" -> ArenaDamageType.BIO
+      "thermal" -> ArenaDamageType.THERMAL
+      "void" -> ArenaDamageType.VOID
+      "rock" -> ArenaDamageType.KINETIC
+      "energy" -> ArenaDamageType.ENERGY
+      else -> when {
+        loadout.hasChevronPower || world.id == "chrono_vault" -> ArenaDamageType.CRYO
+        loadout.hasTendrilPower || world.id == "blacklight_conduit" -> ArenaDamageType.BIO
+        else -> ArenaDamageType.ENERGY
+      }
     }
     val iter = hostiles.iterator()
     while (iter.hasNext()) {
@@ -5597,7 +5783,8 @@ class ArenaSimState(
         }
       }
     }
-    postCallout("${loadout.activePowerName}!")
+    val edPrefix = if (aEd.id != "standard") "[${aEd.shortTag}] " else ""
+    postCallout("${edPrefix}${loadout.activePowerName}!")
   }
 
   fun triggerWorldInteract() {
@@ -5947,15 +6134,16 @@ class ArenaSimState(
     manaCurrent = (manaCurrent - spec.manaCost).coerceAtLeast(0f)
     hudMana = manaCurrent
     val spellTier = progression.magicState.spellTier(spellId)
-    magicCd = spec.cooldownTicks * loadout.magicCooldownMult * loadout.skillDashCdMult
+    val spellEdition = progression.specialEdition("magic:$spellId")
+    magicCd = (spec.cooldownTicks * loadout.magicCooldownMult * loadout.skillDashCdMult) / spellEdition.speedOrHasteMult.coerceAtLeast(0.75f)
     hudMagicCdSec = (magicCd / 60f).toInt().coerceAtLeast(1)
     magicCastsCount++
     magicWaveRadius = 0.05f
-    magicWaveColor = Color(spec.colorHex)
+    magicWaveColor = if (spellEdition.id != "standard") Color(spellEdition.accentHex) else Color(spec.colorHex)
     pulseRingRadius = 0.06f
     emitVoiceCue("char_ult")
 
-    val spellPower = ((10 + spellTier * 3 + hudPackTier) * loadout.magicDamageMult * inGameMagicDmgMult * loadout.resonance.damageMult).roundToInt().coerceAtLeast(8)
+    val spellPower = ((10 + spellTier * 3 + hudPackTier) * loadout.magicDamageMult * inGameMagicDmgMult * loadout.resonance.damageMult * spellEdition.damageMult).roundToInt().coerceAtLeast(8)
     val scoreMult = if (doubleEssenceTicks > 0f) 2L else 1L
     when (spec.id) {
       "spell_chrono_stasis" -> {
@@ -6550,13 +6738,22 @@ class ArenaSimState(
   fun triggerLethal() {
     if (hudRunEnded || lethalCd > 0f) return
     val eqState = progression.equipmentState("lethal")
+    val eqEdition = progression.specialEdition("equipment:lethal")
     val eqTierMult = ProgressionCatalog.tierMultiplier(eqState.tier)
     val eqStarMult = StarRankMeta.forStars(eqState.starLevel).multiplier
     val levelBonus = eqState.level * 2
     val prestigeBonus = eqState.prestige * 5
+    val variantId = eqState.variantId
+    val varCdMult = if (variantId == "overclocked") 0.75f else 1.0f
+    val varDmgMult = when (variantId) {
+      "explosive" -> 1.35f
+      "rock" -> 1.25f
+      else -> 1.0f
+    }
+    val varRadiusMult = if (variantId == "sand") 1.30f else 1.0f
     val equippedIds = inGameLethalOverrideId?.let { listOf(it) }
       ?: progression.equippedLethalIds.ifEmpty { listOf(equippedLethalItem.id) }
-    val baseCd = equippedLethalItem.cooldownSeconds * 60f * loadout.skillDashCdMult
+    val baseCd = equippedLethalItem.cooldownSeconds * 60f * loadout.skillDashCdMult * varCdMult / eqEdition.speedOrHasteMult.coerceAtLeast(0.75f)
     lethalCd = baseCd
     pulseRingRadius = 0.05f
 
@@ -6568,21 +6765,28 @@ class ArenaSimState(
       val spreadAngle = atan2(aimY, aimX) + (idx * 0.25f)
       val blastX = playerX + cos(spreadAngle) * 0.20f
       val blastY = playerY + sin(spreadAngle) * 0.20f
-      val blastRadiusSq = 0.22f * 0.22f
-      val lethalDmg = (((spec.baseDamageOrEffect / 30f).toInt() + levelBonus / 4 + prestigeBonus) * eqTierMult * eqStarMult).roundToInt().coerceAtLeast(2)
+      val blastRadius = 0.22f * varRadiusMult
+      val blastRadiusSq = blastRadius * blastRadius
+      val lethalDmg = (((spec.baseDamageOrEffect / 30f).toInt() + levelBonus / 4 + prestigeBonus) * eqTierMult * eqStarMult * varDmgMult * eqEdition.damageMult).roundToInt().coerceAtLeast(2)
       totalDmg += lethalDmg
 
-      addArcIfAllowed(playerX, playerY, blastX, blastY, Color(spec.defaultColorHex), 20f)
+      val eqColor = if (eqEdition.id != "standard") Color(eqEdition.accentHex) else Color(spec.defaultColorHex)
+      addArcIfAllowed(playerX, playerY, blastX, blastY, eqColor, 20f)
       for (i in 0 until 10) {
         val a = (i / 10f) * 2f * PI.toFloat()
-        addSparkIfAllowed(blastX + cos(a) * 0.04f, blastY + sin(a) * 0.04f, Color(spec.defaultColorHex), 25f)
+        addSparkIfAllowed(blastX + cos(a) * 0.04f, blastY + sin(a) * 0.04f, eqColor, 25f)
       }
 
-      val lethalDmgType = when {
-        spec.id.contains("thermite", ignoreCase = true) || spec.id.contains("frag", ignoreCase = true) || spec.id.contains("c4", ignoreCase = true) -> ArenaDamageType.THERMAL
-        spec.id.contains("cryo", ignoreCase = true) -> ArenaDamageType.CRYO
-        spec.id.contains("bio", ignoreCase = true) || spec.id.contains("toxic", ignoreCase = true) -> ArenaDamageType.BIO
-        else -> ArenaDamageType.THERMAL
+      val lethalDmgType = when (variantId) {
+        "rock" -> ArenaDamageType.KINETIC
+        "sand" -> ArenaDamageType.SAND
+        "explosive" -> ArenaDamageType.THERMAL
+        else -> when {
+          spec.id.contains("thermite", ignoreCase = true) || spec.id.contains("frag", ignoreCase = true) || spec.id.contains("c4", ignoreCase = true) -> ArenaDamageType.THERMAL
+          spec.id.contains("cryo", ignoreCase = true) -> ArenaDamageType.CRYO
+          spec.id.contains("bio", ignoreCase = true) || spec.id.contains("toxic", ignoreCase = true) -> ArenaDamageType.BIO
+          else -> ArenaDamageType.THERMAL
+        }
       }
       val iter = hostiles.iterator()
       while (iter.hasNext()) {
@@ -6591,7 +6795,10 @@ class ArenaSimState(
         val dy = h.y - blastY
         if (dx * dx + dy * dy <= blastRadiusSq) {
           applyDamageToHostile(h, lethalDmg, lethalDmgType)
-          addSparkIfAllowed(h.x, h.y, Color(spec.defaultColorHex), 18f)
+          if (variantId == "rock") {
+            h.hitStaggerTicks = maxOf(h.hitStaggerTicks, 45f)
+          }
+          addSparkIfAllowed(h.x, h.y, eqColor, 18f)
           if (h.hp <= 0) {
             iter.remove()
             onHostileDefeated(h, scoreMult)
@@ -6599,30 +6806,34 @@ class ArenaSimState(
         }
       }
     }
-    postCallout("${equippedLethalItem.name.uppercase()} x${equippedIds.size} DETONATED! ($totalDmg DMG)")
+    val edPrefix = if (eqEdition.id != "standard") "[${eqEdition.shortTag}] " else ""
+    postCallout("${edPrefix}${equippedLethalItem.name.uppercase()} x${equippedIds.size} DETONATED! ($totalDmg DMG)")
   }
 
   fun triggerTactical() {
     if (hudRunEnded || tacticalCd > 0f) return
     val eqState = progression.equipmentState("tactical")
+    val eqEdition = progression.specialEdition("equipment:tactical")
     val eqStarMult = StarRankMeta.forStars(eqState.starLevel).multiplier
+    val varCdMult = if (eqState.variantId == "overclocked") 0.75f else 1.0f
     val equippedIds = inGameTacticalOverrideId?.let { listOf(it) }
       ?: progression.equippedTacticalIds.ifEmpty { listOf(equippedTacticalItem.id) }
-    val baseCd = equippedTacticalItem.cooldownSeconds * 60f * loadout.skillDashCdMult
+    val baseCd = equippedTacticalItem.cooldownSeconds * 60f * loadout.skillDashCdMult * varCdMult / eqEdition.speedOrHasteMult.coerceAtLeast(0.75f)
     tacticalCd = baseCd
     var totalHeal = 0
     val allTacEq = ProgressionCatalog.allEquipmentItems(progression.customEquipment)
     equippedIds.forEach { itemId ->
       val spec = allTacEq.firstOrNull { it.id == itemId } ?: equippedTacticalItem
-      totalHeal += (((spec.baseDamageOrEffect.toInt() + eqState.level * 2).coerceAtLeast(35)) * eqStarMult).roundToInt()
-      if (spec.id == "tactical_emp" || spec.id == "tactical_decoy") {
-        stasisTicks = maxOf(stasisTicks, 140f)
+      totalHeal += (((spec.baseDamageOrEffect.toInt() + eqState.level * 2).coerceAtLeast(35)) * eqStarMult * eqEdition.shieldMult).roundToInt()
+      if (spec.id == "tactical_emp" || spec.id == "tactical_decoy" || eqState.variantId == "sand" || eqState.variantId == "rock") {
+        stasisTicks = maxOf(stasisTicks, 160f)
       }
     }
     hudShield = (hudShield + totalHeal).coerceAtMost(effectiveMaxShield())
     overdriveTicks = maxOf(overdriveTicks, 180f)
     pulseRingRadius = 0.04f
-    postCallout("${equippedTacticalItem.name.uppercase()} x${equippedIds.size}: +$totalHeal SHIELD")
+    val edPrefix = if (eqEdition.id != "standard") "[${eqEdition.shortTag}] " else ""
+    postCallout("${edPrefix}${equippedTacticalItem.name.uppercase()} x${equippedIds.size}: +$totalHeal SHIELD")
   }
 
   fun triggerDash() {
@@ -7897,6 +8108,9 @@ class ArenaSimState(
         (1.15f + curVeh.speedRating * 0.0022f).coerceIn(1.15f, 1.45f)
       } else 1.0f
       manualCameraHoldTicks = (manualCameraHoldTicks - dt).coerceAtLeast(0f)
+      if (hudCameraPerspective != CameraPerspective.TOP_DOWN && (rightLookX * rightLookX + rightLookY * rightLookY) > 0.02f) {
+        adjustCameraLook(rightLookX * 0.055f * dt, -rightLookY * 0.022f * dt)
+      }
       val maxSpd = 0.0052f * loadout.moveBoost * inGameMoveMult * stanceSpeedFactor * waterFactor * cryoMoveFactor * vehicleDriveFactor * playerEventSpeedMult() * liveSettings.moveSensitivity.coerceIn(0.6f, 1.6f)
       if (moving) {
         val len = sqrt(joyMagSq).coerceAtLeast(0.001f)
@@ -7908,8 +8122,9 @@ class ArenaSimState(
           nx = rawNx
           ny = rawNy
         } else {
-          val fwdX = cos(cameraYawRad)
-          val fwdY = sin(cameraYawRad)
+          val effYaw = effectiveCameraYawRad()
+          val fwdX = cos(effYaw)
+          val fwdY = sin(effYaw)
           val rightX = -fwdY
           val rightY = fwdX
           val rotX = rawNx * rightX + (-rawNy) * fwdX
@@ -7919,8 +8134,14 @@ class ArenaSimState(
           ny = rotY / rotLen
         }
         if (!touchAimActive) {
-          aimX = nx
-          aimY = ny
+          if (hudCameraPerspective == CameraPerspective.TOP_DOWN) {
+            aimX = nx
+            aimY = ny
+          } else {
+            val effYaw = effectiveCameraYawRad()
+            aimX = cos(effYaw)
+            aimY = sin(effYaw)
+          }
         }
         val targetVx = nx * maxSpd * len.coerceAtMost(1f)
         val targetVy = ny * maxSpd * len.coerceAtMost(1f)
@@ -7960,17 +8181,29 @@ class ArenaSimState(
 
     // Perspective Camera Yaw Steering (Top-Down returns North-up; 1P/3P smoothly steers when locked to aim)
     if (hudCameraPerspective == CameraPerspective.TOP_DOWN) {
-      var diff = (-PI.toFloat() * 0.5f) - cameraYawRad
-      while (diff > PI.toFloat()) diff -= 2f * PI.toFloat()
-      while (diff < -PI.toFloat()) diff += 2f * PI.toFloat()
-      cameraYawRad += diff * (0.14f * dt).coerceAtMost(0.45f)
-    } else if (hudCameraLockToAim && manualCameraHoldTicks <= 0f && (touchAimActive || fireAutoTicker <= 2f)) {
+      cameraYawRad = -PI.toFloat() * 0.5f
+    } else if (hudCameraPerspective == CameraPerspective.FIRST_PERSON) {
+      if (touchAimActive) {
+        val targetYaw = atan2(aimY, aimX)
+        var diff = targetYaw - cameraYawRad
+        while (diff > PI.toFloat()) diff -= 2f * PI.toFloat()
+        while (diff < -PI.toFloat()) diff += 2f * PI.toFloat()
+        cameraYawRad += diff * (0.28f * dt).coerceAtMost(0.40f)
+      } else {
+        val effYaw = effectiveCameraYawRad()
+        aimX = cos(effYaw)
+        aimY = sin(effYaw)
+      }
+    } else if (hudCameraLockToAim && manualCameraHoldTicks <= 0f && touchAimActive) {
       val aimAng = atan2(aimY, aimX)
       var diff = aimAng - cameraYawRad
       while (diff > PI.toFloat()) diff -= 2f * PI.toFloat()
       while (diff < -PI.toFloat()) diff += 2f * PI.toFloat()
-      val steerRate = if (hudCameraPerspective == CameraPerspective.FIRST_PERSON) 0.12f else 0.045f
-      cameraYawRad += diff * (steerRate * dt).coerceAtMost(0.32f)
+      cameraYawRad += diff * (0.05f * dt).coerceAtMost(0.25f)
+    } else if (!touchAimActive) {
+      val effYaw = effectiveCameraYawRad()
+      aimX = cos(effYaw)
+      aimY = sin(effYaw)
     }
 
     // Track current map section & announce section changes
@@ -7990,8 +8223,9 @@ class ArenaSimState(
       CameraPerspective.THIRD_PERSON -> -0.04f
       CameraPerspective.TOP_DOWN -> 0f
     }
-    val targetCamX = playerX - 0.5f + cos(cameraYawRad) * camLead
-    val targetCamY = playerY - 0.5f + sin(cameraYawRad) * camLead
+    val leadYaw = effectiveCameraYawRad()
+    val targetCamX = playerX - 0.5f + cos(leadYaw) * camLead
+    val targetCamY = playerY - 0.5f + sin(leadYaw) * camLead
     val camFollow = (1f - kotlin.math.exp(-0.42f * dt)).coerceIn(0.05f, 0.72f)
     camX += (targetCamX - camX) * camFollow
     camY += (targetCamY - camY) * camFollow

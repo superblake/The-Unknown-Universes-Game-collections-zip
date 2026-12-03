@@ -110,6 +110,7 @@ fun WeaponCustomizationTab(
   onToggleMultiWonderEquip: (String) -> Unit = {},
   onOpenForgeWeapon: () -> Unit = {},
   onDeleteCustomWeapon: (String) -> Unit = {},
+  onSetSpecialEdition: (itemKey: String, editionId: String) -> Unit = { _, _ -> },
 ) {
   val haptic = LocalHapticFeedback.current
   val wc = progression.weaponCustom
@@ -226,6 +227,15 @@ fun WeaponCustomizationTab(
           }
         }
       }
+    }
+
+    item {
+      SpecialEditionSelectorCard(
+        title = "WEAPON SPECIAL EDITION (${equippedWeapon.name})",
+        itemKey = "weapon:${equippedWeapon.id}",
+        progression = progression,
+        onSelectEdition = onSetSpecialEdition,
+      )
     }
 
     item {
@@ -608,6 +618,17 @@ fun WeaponCustomizationTab(
         selectedId = progression.wonderCustom.amplifierId,
         tagPrefix = "wonder_amp",
         onSelect = { id -> onUpdateWonderCustom { it.copy(amplifierId = id) } },
+      )
+    }
+
+    item {
+      val wonderLabel = (WonderWeaponKind.entries.firstOrNull { it.id == progression.wonderCustom.equippedWonderId }
+        ?: WonderWeaponKind.RAY_NOVA_MK3).displayName
+      SpecialEditionSelectorCard(
+        title = "WONDER WEAPON SPECIAL EDITION ($wonderLabel)",
+        itemKey = "wonder:${progression.wonderCustom.equippedWonderId}",
+        progression = progression,
+        onSelectEdition = onSetSpecialEdition,
       )
     }
 
@@ -1467,6 +1488,8 @@ fun EquipmentCustomizationTab(
   onUpgradeCustomEquipmentTier: (String) -> Unit = {},
   onUpgradeCustomEquipmentStar: (String) -> Unit = {},
   onOpenForgeEquipment: (() -> Unit)? = null,
+  onSetEquipmentVariant: (slotId: String, variantId: String) -> Unit = { _, _ -> },
+  onSetSpecialEdition: (itemKey: String, editionId: String) -> Unit = { _, _ -> },
 ) {
   val haptic = LocalHapticFeedback.current
   MenuLazyColumn(
@@ -1683,6 +1706,31 @@ fun EquipmentCustomizationTab(
               }
             }
           }
+
+          Text(
+            text = "PAYLOAD VARIANT & TUNING",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFFFFAB40),
+          )
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(ProgressionCatalog.equipmentVariants, key = { it.first }) { (vId, vLabel) ->
+              val vSelected = eqState.variantId == vId
+              FilterChip(
+                selected = vSelected,
+                onClick = { onSetEquipmentVariant(slotType.id, vId) },
+                label = { Text(vLabel, style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("eq_variant_${slotType.id}_$vId"),
+              )
+            }
+          }
+
+          SpecialEditionSelectorCard(
+            title = "${slotType.displayName} SPECIAL EDITION",
+            itemKey = "equipment:${slotType.id}",
+            progression = progression,
+            onSelectEdition = onSetSpecialEdition,
+          )
         }
       }
     }
@@ -1771,6 +1819,8 @@ fun GearCustomizationTab(
   onUpgradeCustomGearStar: (String) -> Unit = {},
   onEquipCustomGear: (GearSlot, String) -> Unit = { _, _ -> },
   onOpenForgeGear: (() -> Unit)? = null,
+  onCustomizeGearSlot: (GearSlot, com.example.data.model.GearSlotCustomization) -> Unit = { _, _ -> },
+  onSetSpecialEdition: (itemKey: String, editionId: String) -> Unit = { _, _ -> },
 ) {
   val haptic = LocalHapticFeedback.current
   MenuLazyColumn(
@@ -1979,6 +2029,48 @@ fun GearCustomizationTab(
               )
             }
           }
+
+          val gCustom = progression.gearCustomization(slot)
+          Text(
+            text = "ARMOR ALLOY",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color(gear.colorHex),
+          )
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(ProgressionCatalog.gearAlloys, key = { it.first }) { (alloyId, alloyLabel) ->
+              val selected = gCustom.alloyId == alloyId
+              FilterChip(
+                selected = selected,
+                onClick = { onCustomizeGearSlot(slot, gCustom.copy(alloyId = alloyId)) },
+                label = { Text(alloyLabel, style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("gear_alloy_${slot.id}_$alloyId"),
+              )
+            }
+          }
+          Text(
+            text = "TACTICAL FOCUS",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF00E5FF),
+          )
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(ProgressionCatalog.gearFocuses, key = { it.first }) { (focusId, focusLabel) ->
+              val selected = gCustom.focusId == focusId
+              FilterChip(
+                selected = selected,
+                onClick = { onCustomizeGearSlot(slot, gCustom.copy(focusId = focusId)) },
+                label = { Text(focusLabel, style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("gear_focus_${slot.id}_$focusId"),
+              )
+            }
+          }
+          SpecialEditionSelectorCard(
+            title = "${slot.displayName.uppercase()} SPECIAL EDITION",
+            itemKey = "gear:${slot.id}",
+            progression = progression,
+            onSelectEdition = onSetSpecialEdition,
+          )
         }
       }
     }

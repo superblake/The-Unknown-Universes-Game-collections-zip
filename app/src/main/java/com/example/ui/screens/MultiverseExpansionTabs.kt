@@ -81,6 +81,7 @@ fun OutfitsMenuTab(
   onUpgradeOutfitRarity: (String) -> Unit = {},
   onRecruitCharacterShard: (String?) -> Unit = {},
   onHuntHeroFrontier: () -> Unit = {},
+  onSetSpecialEdition: (itemKey: String, editionId: String) -> Unit = { _, _ -> },
 ) {
   val haptic = LocalHapticFeedback.current
   var selectedGroup by remember { mutableStateOf(CharacterUniverseGroup.ALL) }
@@ -249,6 +250,15 @@ fun OutfitsMenuTab(
           }
         }
       }
+    }
+
+    item {
+      SpecialEditionSelectorCard(
+        title = "OUTFIT SPECIAL EDITION (${activeSpec.nameWithVersion})",
+        itemKey = "outfit:${activeSpec.id}",
+        progression = progression,
+        onSelectEdition = onSetSpecialEdition,
+      )
     }
 
     item {
@@ -518,6 +528,7 @@ fun ShardsPerksAndCoresTab(
   region: WorldRegion = WorldRegion.NA_EAST,
   server: RegionalServerSpec? = null,
   onOpenForgePerk: (() -> Unit)? = null,
+  onSetSpecialEdition: (itemKey: String, editionId: String) -> Unit = { _, _ -> },
 ) {
   val haptic = LocalHapticFeedback.current
   val resonance = remember(
@@ -670,6 +681,12 @@ fun ShardsPerksAndCoresTab(
               Text(if (bot.starLevel >= StarRankMeta.MAX_STARS) "10★" else "★+1 ($botStarCost B)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             }
           }
+          SpecialEditionSelectorCard(
+            title = "VACUUM BOT SPECIAL EDITION",
+            itemKey = "companion:vacuum_bot",
+            progression = progression,
+            onSelectEdition = onSetSpecialEdition,
+          )
         }
       }
     }
@@ -737,6 +754,18 @@ fun ShardsPerksAndCoresTab(
               Text(if (ghost.starLevel >= StarRankMeta.MAX_STARS) "10★" else "★+1 ($ghostStarCost B)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             }
           }
+          SpecialEditionSelectorCard(
+            title = "DESTINY GHOST SPECIAL EDITION",
+            itemKey = "companion:robot_ghost",
+            progression = progression,
+            onSelectEdition = onSetSpecialEdition,
+          )
+          SpecialEditionSelectorCard(
+            title = "CATS & GUARDIAN DOGS SPECIAL EDITION",
+            itemKey = "companion:cats_dogs",
+            progression = progression,
+            onSelectEdition = onSetSpecialEdition,
+          )
         }
       }
     }

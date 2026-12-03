@@ -484,4 +484,254 @@ class ForgeModelsAndArenaTest {
     sim.stepFrame(1f)
     assertTrue(sim.hudActiveBuildingName?.startsWith("INSIDE:") == true)
   }
+
+  @Test
+  fun testMeleeAbilitiesAndSpecialEditionsAffectCombatSimulation() {
+    val baseProg = OperatorProgressionState()
+    val baseLoadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      baseProg,
+      25_000L,
+    )
+
+    val customProg = baseProg.copy(
+      meleeCustom = com.example.data.model.MeleeCustomization(
+        equippedMeleeId = "melee_crucible_hellblade",
+        equippedMeleeIds = listOf("melee_crucible_hellblade", "melee_katana_oni"),
+        bladeEdgeId = "edge_serrated_titanium",
+        hiltGripId = "hilt_overclock_servo",
+        pommelCoreId = "pommel_capacitor_115",
+        elementModId = "thermal",
+        slashColorHex = 0xFFFF1744,
+      ),
+      meleeTierMap = baseProg.meleeTierMap + ("melee_crucible_hellblade" to 12),
+      meleeStarMap = baseProg.meleeStarMap + ("melee_crucible_hellblade" to 8),
+      abilityCustom = com.example.data.model.SpecialAbilityCustomization(
+        equippedPowerId = "power_repulse",
+        amplifierModId = "ability_amp_twin_pulse",
+        elementInfusionId = "cryo",
+        cooldownCoreId = "ability_cd_overdrive",
+        auraShapeId = "aura_nova_bolts",
+        abilityColorHex = 0xFF00E5FF,
+      ),
+      equipmentMap = baseProg.equipmentMap + mapOf(
+        EquipmentSlotType.LETHAL.id to baseProg.equipmentState(EquipmentSlotType.LETHAL.id).copy(variantId = "explosive"),
+        EquipmentSlotType.TACTICAL.id to baseProg.equipmentState(EquipmentSlotType.TACTICAL.id).copy(variantId = "overclocked"),
+      ),
+      gearCustomizations = mapOf(
+        GearSlot.CHEST.id to com.example.data.model.GearSlotCustomization(
+          slotId = GearSlot.CHEST.id,
+          alloyId = "titanium",
+          focusId = "haste",
+        ),
+      ),
+      specialEditionMap = mapOf(
+        "weapon:wpn_pulse_carbine" to "apex_omega",
+        "melee:melee_crucible_hellblade" to "crucible_infernal",
+        "ability:power_repulse" to "cosmic_starlight",
+        "outfit:${baseProg.equippedOutfitId}" to "prime_gold",
+      ),
+    )
+
+    val boostedLoadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      customProg,
+      25_000L,
+    )
+
+    assertEquals("melee_crucible_hellblade", boostedLoadout.meleeSpec.id)
+    assertEquals("apex_omega", boostedLoadout.weaponSpecialEdition.id)
+    assertEquals("crucible_infernal", boostedLoadout.meleeSpecialEdition.id)
+    assertEquals("cosmic_starlight", boostedLoadout.abilitySpecialEdition.id)
+    assertEquals("prime_gold", boostedLoadout.outfitSpecialEdition.id)
+    assertTrue("Boosted loadout maxShield should exceed base", boostedLoadout.maxShield > baseLoadout.maxShield)
+    assertTrue("Boosted ability power damage should exceed base", boostedLoadout.activePowerDamage > baseLoadout.activePowerDamage)
+
+    val world = com.example.data.model.UniverseCatalog.worldById("mr_crossover_nexus")
+    val sim = com.example.ui.screens.ArenaSimState(
+      world = world,
+      modeId = "hero_patrol",
+      loadout = boostedLoadout,
+      hasConsumableEquipped = true,
+      initialSettings = com.example.data.local.AppSettings(),
+      progression = customProg,
+      initialBlueEssence = 25_000L,
+    )
+    sim.hostiles.clear()
+    val nearbyHostile = com.example.ui.screens.ArenaHostile(
+      x = sim.playerX + 0.12f,
+      y = sim.playerY,
+      hp = 400,
+      maxHp = 400,
+      speed = 0.002f,
+    )
+    sim.hostiles.add(nearbyHostile)
+    sim.triggerMeleeStrike()
+    assertTrue("Melee strike must set cooldown and deal significant damage", sim.meleeCd > 0f)
+    assertTrue("Hostile HP must drop after melee cleave", nearbyHostile.hp < 400)
+
+    sim.triggerPower()
+    assertTrue("Cryo infused power should trigger stasis", sim.stasisTicks > 0f)
+    assertTrue("Twin pulse + Nova bolts must spawn radial energy bolts", sim.bolts.any { !it.isEnemyShot && it.isSupercharged })
+
+    sim.triggerLethal()
+    assertTrue("Lethal equipment must enter cooldown after firing", sim.lethalCd > 0f)
+    sim.triggerTactical()
+    assertTrue("Tactical equipment must enter cooldown after firing", sim.tacticalCd > 0f)
+
+    assertTrue("Melee catalog should include at least 10 weapons", ProgressionCatalog.meleeWeapons.size >= 10)
+    assertTrue("Special Editions should include at least 6 variants", ProgressionCatalog.specialEditions.size >= 6)
+    assertEquals("dark_aether", ProgressionCatalog.specialEditionById("dark_aether").id)
+    assertEquals(12, customProg.meleeTier("melee_crucible_hellblade"))
+    assertEquals(8, customProg.meleeStar("melee_crucible_hellblade"))
+    assertEquals(listOf("melee_crucible_hellblade", "melee_katana_oni"), customProg.effectiveMeleeList())
+  }
+
+  @Test
+  fun testCameraProjectionClippingAndLookControls() {
+    val camX = 8.0f
+    val camY = 12.0f
+    val w = 1280f
+    val h = 720f
+    val yaws = listOf(
+      -kotlin.math.PI.toFloat() * 0.5f, // North
+      0f,                              // East
+      kotlin.math.PI.toFloat() * 0.5f,  // South
+      kotlin.math.PI.toFloat(),         // West
+      0.75f,                            // Diagonal
+    )
+
+    try {
+      // 1. Closed-form world <-> screen round-trip across perspectives, presets, zooms & yaws
+      val configs = listOf(
+        Triple(com.example.data.local.CameraPerspective.TOP_DOWN, com.example.data.local.MultiCameraPreset.PRIMARY, 1.0f),
+        Triple(com.example.data.local.CameraPerspective.THIRD_PERSON, com.example.data.local.MultiCameraPreset.PRIMARY, 1.0f),
+        Triple(com.example.data.local.CameraPerspective.THIRD_PERSON, com.example.data.local.MultiCameraPreset.OVER_SHOULDER, 1.35f),
+        Triple(com.example.data.local.CameraPerspective.FIRST_PERSON, com.example.data.local.MultiCameraPreset.PRIMARY, 1.0f),
+        Triple(com.example.data.local.CameraPerspective.FIRST_PERSON, com.example.data.local.MultiCameraPreset.TACTICAL_DRONE, 1.25f),
+        Triple(com.example.data.local.CameraPerspective.THIRD_PERSON, com.example.data.local.MultiCameraPreset.CINEMATIC_ORBIT, 1.10f),
+      )
+
+      for ((persp, preset, zoom) in configs) {
+        com.example.ui.screens.activeCameraPerspective = persp
+        com.example.ui.screens.activeCameraPreset = preset
+        com.example.ui.screens.activeCameraZoomMult = zoom
+        com.example.ui.screens.activeCameraPitchBias = 0f
+
+        for (yaw in yaws) {
+          com.example.ui.screens.activeCameraYawRad = yaw
+          val effYaw = com.example.ui.screens.effectiveCameraYawRad()
+          val cosY = kotlin.math.cos(effYaw)
+          val sinY = kotlin.math.sin(effYaw)
+          // Sample point ahead and slightly right of camera focus (within valid near-plane depth)
+          val fwd = 2.8f
+          val right = 0.65f
+          val wx = (camX + 0.5f) + fwd * cosY - right * sinY
+          val wy = (camY + 0.5f) + fwd * sinY + right * cosY
+
+          val screen = com.example.ui.screens.worldToPerspectiveScreen(wx, wy, camX, camY, w, h)
+          val (rx, ry) = com.example.ui.screens.screenToWorldCoords(screen.x, screen.y, camX, camY, w, h)
+          assertEquals("Round-trip X mismatch for $persp/$preset yaw=$yaw", wx, rx, 0.01f)
+          assertEquals("Round-trip Y mismatch for $persp/$preset yaw=$yaw", wy, ry, 0.01f)
+
+          // 2. perspectiveScaleForWorld must decrease monotonically with forward distance along any yaw
+          if (persp != com.example.data.local.CameraPerspective.TOP_DOWN) {
+            val nearX = (camX + 0.5f) + 1.2f * cosY
+            val nearY = (camY + 0.5f) + 1.2f * sinY
+            val farX = (camX + 0.5f) + 5.5f * cosY
+            val farY = (camY + 0.5f) + 5.5f * sinY
+            val scaleNear = com.example.ui.screens.perspectiveScaleForWorld(nearX, nearY, camX, camY)
+            val scaleFar = com.example.ui.screens.perspectiveScaleForWorld(farX, farY, camX, camY)
+            assertTrue("Expected scaleNear ($scaleNear) > scaleFar ($scaleFar) for $persp yaw=$yaw", scaleNear > scaleFar)
+          }
+
+          // 3. worldVecToScreenDelta maps camera forward to screen UP (0, -y) and camera right to (+x, 0)
+          if (persp != com.example.data.local.CameraPerspective.TOP_DOWN) {
+            val fwdScreen = com.example.ui.screens.worldVecToScreenDelta(effYaw)
+            assertEquals("Forward screen delta X should be 0 for yaw=$yaw", 0f, fwdScreen.x, 0.002f)
+            assertTrue("Forward screen delta Y (${fwdScreen.y}) should point UP (<0)", fwdScreen.y < -0.5f)
+            val rightScreen = com.example.ui.screens.worldVecToScreenDelta(effYaw + kotlin.math.PI.toFloat() * 0.5f)
+            assertTrue("Right screen delta X (${rightScreen.x}) should point RIGHT (>0.9)", rightScreen.x > 0.9f)
+            assertEquals("Right screen delta Y should be 0", 0f, rightScreen.y, 0.002f)
+          }
+        }
+      }
+
+      // 4. Near-plane clipping for segments & quads crossing behind camera
+      com.example.ui.screens.activeCameraPerspective = com.example.data.local.CameraPerspective.FIRST_PERSON
+      com.example.ui.screens.activeCameraPreset = com.example.data.local.MultiCameraPreset.PRIMARY
+      com.example.ui.screens.activeCameraYawRad = 0f // Looking East (+X)
+      val focusX = camX + 0.5f
+      val focusY = camY + 0.5f
+      val nearDepth = com.example.ui.screens.nearClipFwdDepth()
+
+      val behindSeg = com.example.ui.screens.clipSegmentToNearPlane(focusX - 3f, focusY, focusX - 1f, focusY, camX, camY)
+      assertEquals("Segment completely behind camera must be culled", null, behindSeg)
+
+      val crossingSeg = com.example.ui.screens.clipSegmentToNearPlane(focusX - 2f, focusY, focusX + 4f, focusY, camX, camY)
+      assertTrue("Segment crossing near plane must clip instead of culling", crossingSeg != null)
+      val clippedFwd = com.example.ui.screens.cameraRelativeCoords(crossingSeg!!.first.x, crossingSeg.first.y, camX, camY).second
+      assertEquals("Clipped start must sit on nearClipFwdDepth", nearDepth, clippedFwd, 0.005f)
+
+      val quad = listOf(
+        androidx.compose.ui.geometry.Offset(focusX - 1.5f, focusY - 1f),
+        androidx.compose.ui.geometry.Offset(focusX + 2.5f, focusY - 1f),
+        androidx.compose.ui.geometry.Offset(focusX + 2.5f, focusY + 1f),
+        androidx.compose.ui.geometry.Offset(focusX - 1.5f, focusY + 1f),
+      )
+      val clippedQuad = com.example.ui.screens.clipWorldQuadToNearPlane(quad, camX, camY)
+      assertTrue("Clipped quad must retain 4 vertices", clippedQuad.size >= 4)
+      assertTrue(
+        "All clipped quad vertices must stay >= nearClipFwdDepth",
+        clippedQuad.all { pt ->
+          com.example.ui.screens.cameraRelativeCoords(pt.x, pt.y, camX, camY).second >= nearDepth - 0.005f
+        },
+      )
+
+      // 5. Sim rightLookX/Y right-stick camera steering & camera-relative forward aim in 1P/3P
+      val world = com.example.data.model.UniverseCatalog.worldById("mr_crossover_nexus")
+      val prog = OperatorProgressionState()
+      val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+        emptyList(),
+        androidx.compose.ui.graphics.Color.Cyan,
+        prog,
+        5_000L,
+      )
+      val sim = com.example.ui.screens.ArenaSimState(
+        world = world,
+        modeId = "hero_patrol",
+        loadout = loadout,
+        hasConsumableEquipped = false,
+        initialSettings = com.example.data.local.AppSettings(
+          cameraPerspective = com.example.data.local.CameraPerspective.THIRD_PERSON,
+        ),
+        progression = prog,
+        initialBlueEssence = 5_000L,
+      )
+      val yawStart = sim.cameraYawRad
+      val pitchStart = sim.cameraPitchBias
+      sim.rightLookX = 0.8f
+      sim.rightLookY = -0.5f
+      sim.touchAimActive = false
+      sim.stepFrame(1.0f)
+      assertTrue("Right look stick X (+0.8) must turn camera right (yaw > yawStart)", sim.cameraYawRad > yawStart)
+      assertTrue("Right look stick Y (-0.5, stick up) must pitch camera UP (pitchBias > pitchStart)", sim.cameraPitchBias > pitchStart)
+      val pitchAfterUp = sim.cameraPitchBias
+      sim.rightLookY = 0.8f
+      sim.stepFrame(1.0f)
+      assertTrue("Right look stick Y (+0.8, stick down) must pitch camera DOWN (pitchBias < pitchAfterUp)", sim.cameraPitchBias < pitchAfterUp)
+      val effYaw = sim.effectiveCameraYawRad()
+      val dot = sim.aimX * kotlin.math.cos(effYaw) + sim.aimY * kotlin.math.sin(effYaw)
+      assertTrue("Player aim vector must align with effectiveCameraYawRad in 3P (dot=$dot)", dot > 0.98f)
+    } finally {
+      com.example.ui.screens.activeCameraPerspective = com.example.data.local.CameraPerspective.THIRD_PERSON
+      com.example.ui.screens.activeCameraPreset = com.example.data.local.MultiCameraPreset.PRIMARY
+      com.example.ui.screens.activeCameraYawRad = -kotlin.math.PI.toFloat() * 0.5f
+      com.example.ui.screens.activeCameraPitchBias = 0f
+      com.example.ui.screens.activeCameraZoomMult = 1.0f
+    }
+  }
 }
+

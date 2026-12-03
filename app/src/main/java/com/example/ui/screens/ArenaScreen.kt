@@ -10,6 +10,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -68,11 +69,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.mutableStateOf
 import com.example.ui.components.MenuLazyColumn
 import com.example.ui.components.ScrollbarColumnContainer
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -130,6 +133,8 @@ import com.example.util.GamepadInputBridge
 import com.example.util.VoiceActingAudioManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -346,12 +351,25 @@ fun ArenaScreen(
     val rx = gamepad.rightX
     val ry = gamepad.rightY
     val rMagSq = rx * rx + ry * ry
-    if (rMagSq > 0.04f) {
-      val len = sqrt(rMagSq).coerceAtLeast(0.01f)
-      sim.aimX = rx / len
-      sim.aimY = ry / len
-      sim.fireVolley()
-    } else if (gamepad.r2Trigger > 0.35f) {
+    if (sim.hudCameraPerspective != CameraPerspective.TOP_DOWN) {
+      if (rMagSq > 0.04f) {
+        sim.rightLookX = rx
+        sim.rightLookY = ry
+      } else {
+        sim.rightLookX = 0f
+        sim.rightLookY = 0f
+      }
+    } else {
+      sim.rightLookX = 0f
+      sim.rightLookY = 0f
+      if (rMagSq > 0.04f) {
+        val len = sqrt(rMagSq).coerceAtLeast(0.01f)
+        sim.aimX = rx / len
+        sim.aimY = ry / len
+        sim.fireVolley()
+      }
+    }
+    if (gamepad.r2Trigger > 0.35f) {
       executeControllerAction(settings.controllerActionR2)
     }
     if (gamepad.l2Trigger > 0.40f) {
@@ -1040,7 +1058,14 @@ fun ArenaScreen(
               modifier = Modifier.height(48.dp).testTag("arena_multicam_pip_btn"),
             )
             OutlinedButton(
-              onClick = { triggerHaptic(); sim.adjustCameraLook(-0.28f) },
+              onClick = {
+                triggerHaptic()
+                val wasTopDown = sim.hudCameraPerspective == CameraPerspective.TOP_DOWN
+                sim.adjustCameraLook(-0.28f)
+                if (wasTopDown && sim.hudCameraPerspective == CameraPerspective.THIRD_PERSON) {
+                  onUpdateSettings?.invoke { it.copy(cameraPerspective = CameraPerspective.THIRD_PERSON) }
+                }
+              },
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
               modifier = Modifier.height(48.dp).testTag("arena_cam_yaw_left_btn"),
@@ -1048,7 +1073,14 @@ fun ArenaScreen(
               Text("⟲", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
-              onClick = { triggerHaptic(); sim.adjustCameraLook(0.28f) },
+              onClick = {
+                triggerHaptic()
+                val wasTopDown = sim.hudCameraPerspective == CameraPerspective.TOP_DOWN
+                sim.adjustCameraLook(0.28f)
+                if (wasTopDown && sim.hudCameraPerspective == CameraPerspective.THIRD_PERSON) {
+                  onUpdateSettings?.invoke { it.copy(cameraPerspective = CameraPerspective.THIRD_PERSON) }
+                }
+              },
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
               modifier = Modifier.height(48.dp).testTag("arena_cam_yaw_right_btn"),
@@ -1541,16 +1573,30 @@ fun ArenaScreen(
               var maxDistSq = 0f
               var lastDx = 0f
               var lastDy = 0f
+              var prevDragX = downPos.x
+              var prevDragY = downPos.y
               var aimStarted = false
+              var pinchUsed = false
               while (true) {
                 val event = awaitPointerEvent()
+                val pressedChanges = event.changes.filter { it.pressed }
+                if (pressedChanges.size >= 2) {
+                  val zoomFactor = event.calculateZoom()
+                  if (zoomFactor.isFinite() && kotlin.math.abs(zoomFactor - 1f) > 0.004f) {
+                    sim.adjustCameraZoom((zoomFactor - 1f) * 1.15f)
+                    pinchUsed = true
+                  }
+                  event.changes.forEach { it.consume() }
+                  continue
+                }
                 val change = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
                 if (change == null || !change.pressed) {
                   val elapsed = System.currentTimeMillis() - downMs
-                  if (maxDistSq >= slideThreshSq && elapsed <= 320L) {
+                  val isTopDown = sim.hudCameraPerspective == CameraPerspective.TOP_DOWN
+                  if (!pinchUsed && isTopDown && maxDistSq >= slideThreshSq && elapsed <= 320L) {
                     triggerHaptic()
                     sim.triggerSlide(lastDx, lastDy)
-                  } else if (!aimStarted && elapsed <= 280L) {
+                  } else if (!pinchUsed && !aimStarted && maxDistSq < dragSlopSq && elapsed <= 280L) {
                     triggerHaptic()
                     val (wx0, wy0) = screenToWorldCoords(downPos.x, downPos.y, sim.cameraOriginX(), sim.cameraOriginY(), w, h)
                     sim.handleWorldTap(wx0, wy0)
@@ -1566,8 +1612,13 @@ fun ArenaScreen(
                 lastDy = dy
                 val dSq = dx * dx + dy * dy
                 if (dSq > maxDistSq) maxDistSq = dSq
-                if (maxDistSq > dragSlopSq) {
-                  if (settings.touchCanvasAimEnabled) {
+                if (!pinchUsed && maxDistSq > dragSlopSq) {
+                  val stepDx = change.position.x - prevDragX
+                  val stepDy = change.position.y - prevDragY
+                  if (sim.hudCameraPerspective != CameraPerspective.TOP_DOWN) {
+                    sim.adjustCameraLook(stepDx * 0.0052f, -stepDy * 0.0028f)
+                    aimStarted = true
+                  } else if (settings.touchCanvasAimEnabled) {
                     val cx = sim.cameraOriginX()
                     val cy = sim.cameraOriginY()
                     val (wx, wy) = screenToWorldCoords(change.position.x, change.position.y, cx, cy, w, h)
@@ -1576,10 +1627,13 @@ fun ArenaScreen(
                       sim.fireVolley(forceManual = true)
                     }
                     aimStarted = true
-                  } else if (maxDistSq >= slideThreshSq) {
+                  } else {
+                    sim.adjustCameraLook(stepDx * 0.0045f, -stepDy * 0.002f)
                     aimStarted = true
                   }
                 }
+                prevDragX = change.position.x
+                prevDragY = change.position.y
                 change.consume()
               }
             }
@@ -1655,46 +1709,60 @@ fun ArenaScreen(
         )
 
         if (mode.id == "br") {
-          val brC = worldToPerspectiveScreen(ARENA_CENTER, ARENA_CENTER, camX, camY, w, h)
-          val brDepth = perspectiveScaleForRelY(ARENA_CENTER - camY)
-          val brR = sim.brRingRadius * worldAxis * brDepth
-          if (brR.isFinite() && brR > 0f && brC.x.isFinite() && brC.y.isFinite()) {
-            drawOval(
-              color = palette.dropHazard,
-              topLeft = Offset(brC.x - brR, brC.y - brR * 0.78f),
-              size = Size(brR * 2f, brR * 1.56f),
-              style = Stroke(width = (if (highContrast) 6f else 4f) * resScale),
-            )
+          val brR = sim.brRingRadius
+          if (brR.isFinite() && brR > 0f) {
+            val brSegments = 36
+            val strokeW = (if (highContrast) 6f else 4f) * resScale
+            for (seg in 0 until brSegments) {
+              val a0 = (seg / brSegments.toFloat()) * (2f * PI.toFloat())
+              val a1 = ((seg + 1) / brSegments.toFloat()) * (2f * PI.toFloat())
+              val x0 = ARENA_CENTER + cos(a0) * brR
+              val y0 = ARENA_CENTER + sin(a0) * brR
+              val x1 = ARENA_CENTER + cos(a1) * brR
+              val y1 = ARENA_CENTER + sin(a1) * brR
+              clipSegmentToNearPlane(x0, y0, x1, y1, camX, camY)?.let { (ca, cb) ->
+                drawLine(
+                  color = palette.dropHazard,
+                  start = worldToPerspectiveScreen(ca.x, ca.y, camX, camY, w, h),
+                  end = worldToPerspectiveScreen(cb.x, cb.y, camX, camY, w, h),
+                  strokeWidth = strokeW,
+                  cap = StrokeCap.Round,
+                )
+              }
+            }
           }
         }
 
         if (mode.id == "dmz") {
           val exfilReady = sim.hudIntelCollected >= 3
-          val exfilCenter = worldToPerspectiveScreen(ARENA_CENTER, ARENA_CENTER - 2.4f, camX, camY, w, h)
-          val exScale = perspectiveScaleForRelY((ARENA_CENTER - 2.4f) - camY, w, h)
-          drawCircle(
-            color = if (exfilReady) palette.safeExfil else palette.dropBuff.copy(alpha = 0.65f),
-            radius = 32f * exScale,
-            center = exfilCenter,
-            style = Stroke(width = (if (highContrast) 6f else 4f) * exScale),
-          )
-          if (sim.hudExfilRatio > 0f) {
-            val arcR = 40f * exScale
-            drawArc(
-              color = palette.playerAccent,
-              startAngle = -90f,
-              sweepAngle = sim.hudExfilRatio * 360f,
-              useCenter = false,
-              topLeft = Offset(exfilCenter.x - arcR, exfilCenter.y - arcR),
-              size = Size(arcR * 2f, arcR * 2f),
-              style = Stroke(width = 5f * exScale, cap = StrokeCap.Round),
+          val exfilY = ARENA_CENTER - 2.4f
+          if (!isBehindFirstPersonCamera(ARENA_CENTER, exfilY, camX, camY, margin = -0.15f)) {
+            val exfilCenter = worldToPerspectiveScreen(ARENA_CENTER, exfilY, camX, camY, w, h)
+            val exScale = perspectiveScaleForWorld(ARENA_CENTER, exfilY, camX, camY, w, h)
+            drawCircle(
+              color = if (exfilReady) palette.safeExfil else palette.dropBuff.copy(alpha = 0.65f),
+              radius = 32f * exScale,
+              center = exfilCenter,
+              style = Stroke(width = (if (highContrast) 6f else 4f) * exScale),
             )
+            if (sim.hudExfilRatio > 0f) {
+              val arcR = 40f * exScale
+              drawArc(
+                color = palette.playerAccent,
+                startAngle = -90f,
+                sweepAngle = sim.hudExfilRatio * 360f,
+                useCenter = false,
+                topLeft = Offset(exfilCenter.x - arcR, exfilCenter.y - arcR),
+                size = Size(arcR * 2f, arcR * 2f),
+                style = Stroke(width = 5f * exScale, cap = StrokeCap.Round),
+              )
+            }
           }
           for (i in 0 until sim.intels.size) {
             val intel = sim.intels.getOrNull(i) ?: continue
-            if (!intel.collected) {
+            if (!intel.collected && !isBehindFirstPersonCamera(intel.x, intel.y, camX, camY)) {
               val ip = worldToPerspectiveScreen(intel.x, intel.y, camX, camY, w, h)
-              val iScale = perspectiveScaleForRelY(intel.y - camY, w, h)
+              val iScale = perspectiveScaleForWorld(intel.x, intel.y, camX, camY, w, h)
               if (glowOn) drawCircle(palette.dropBuff.copy(alpha = 0.25f), radius = 20f * iScale, center = ip)
               drawCircle(palette.dropBuff, radius = 11f * iScale, center = ip)
             }
@@ -1712,8 +1780,9 @@ fun ArenaScreen(
         // Power-up Field Drops
         for (i in 0 until sim.drops.size) {
           val d = sim.drops.getOrNull(i) ?: continue
+          if (isBehindFirstPersonCamera(d.x, d.y, camX, camY)) continue
           val pos = worldToPerspectiveScreen(d.x, d.y, camX, camY, w, h)
-          val dScale = perspectiveScaleForRelY(d.y - camY, w, h)
+          val dScale = perspectiveScaleForWorld(d.x, d.y, camX, camY, w, h)
           if (pos.x < -30f * resScale || pos.x > w + 30f * resScale || pos.y < -30f * resScale || pos.y > h + 30f * resScale) continue
           val dCol = when (d.kind) {
             ArenaDropKind.NUKE -> palette.playerAccent
@@ -1732,8 +1801,9 @@ fun ArenaScreen(
         // Random Mystery Wonder Weapon Pickups (scaled by Rarity)
         for (i in 0 until sim.wonderPickups.size) {
           val wp = sim.wonderPickups.getOrNull(i) ?: continue
+          if (isBehindFirstPersonCamera(wp.x, wp.y, camX, camY)) continue
           val pos = worldToPerspectiveScreen(wp.x, wp.y, camX, camY, w, h)
-          val wpScale = perspectiveScaleForRelY(wp.y - camY, w, h)
+          val wpScale = perspectiveScaleForWorld(wp.x, wp.y, camX, camY, w, h)
           if (pos.x < -30f * resScale || pos.x > w + 30f * resScale || pos.y < -30f * resScale || pos.y > h + 30f * resScale) continue
           val rCol = Color(wp.rarity.colorHex)
           val wCol = Color(wp.kind.accentHex)
@@ -1747,8 +1817,9 @@ fun ArenaScreen(
         // Random Non-Wonder Weapon Pickups (scaled by Rarity)
         for (i in 0 until sim.weaponPickups.size) {
           val wpnPk = sim.weaponPickups.getOrNull(i) ?: continue
+          if (isBehindFirstPersonCamera(wpnPk.x, wpnPk.y, camX, camY)) continue
           val pos = worldToPerspectiveScreen(wpnPk.x, wpnPk.y, camX, camY, w, h)
-          val wpScale = perspectiveScaleForRelY(wpnPk.y - camY, w, h)
+          val wpScale = perspectiveScaleForWorld(wpnPk.x, wpnPk.y, camX, camY, w, h)
           if (pos.x < -30f * resScale || pos.x > w + 30f * resScale || pos.y < -30f * resScale || pos.y > h + 30f * resScale) continue
           val rCol = Color(wpnPk.rarity.colorHex)
           val boxHalf = 10f * wpScale
@@ -1758,9 +1829,9 @@ fun ArenaScreen(
           drawCircle(Color.White, radius = 3.5f * wpScale, center = pos)
         }
 
-        if (sim.pulseRingRadius > 0f && !settings.reduceFlashes) {
+        if (sim.pulseRingRadius > 0f && !settings.reduceFlashes && sim.hudCameraPerspective != CameraPerspective.FIRST_PERSON) {
           val pCenter = worldToPerspectiveScreen(sim.playerX, sim.playerY, camX, camY, w, h)
-          val pR = sim.pulseRingRadius * worldAxis
+          val pR = sim.pulseRingRadius * worldAxis * perspectiveScaleForWorld(sim.playerX, sim.playerY, camX, camY)
           if (pR.isFinite() && pR > 0f && pCenter.x.isFinite() && pCenter.y.isFinite()) {
             drawOval(
               color = palette.playerAccent.copy(alpha = 0.65f),
@@ -1771,12 +1842,13 @@ fun ArenaScreen(
           }
         }
 
-        // Arcs
+        // Arcs (near-plane clipped!)
         for (i in 0 until sim.arcs.size) {
           val arc = sim.arcs.getOrNull(i) ?: continue
           val a = (arc.life / 18f).coerceIn(0f, 1f)
-          val p1 = worldToPerspectiveScreen(arc.x1, arc.y1, camX, camY, w, h)
-          val p2 = worldToPerspectiveScreen(arc.x2, arc.y2, camX, camY, w, h)
+          val clipped = clipSegmentToNearPlane(arc.x1, arc.y1, arc.x2, arc.y2, camX, camY) ?: continue
+          val p1 = worldToPerspectiveScreen(clipped.first.x, clipped.first.y, camX, camY, w, h)
+          val p2 = worldToPerspectiveScreen(clipped.second.x, clipped.second.y, camX, camY, w, h)
           if (glowOn) {
             drawLine(color = arc.color.copy(alpha = a * 0.78f), start = p1, end = p2, strokeWidth = 6f * a * resScale, cap = StrokeCap.Round)
           }
@@ -1786,10 +1858,11 @@ fun ArenaScreen(
         // Projectiles
         for (i in 0 until sim.bolts.size) {
           val b = sim.bolts.getOrNull(i) ?: continue
-          val head = worldToPerspectiveScreen(b.x, b.y, camX, camY, w, h)
-          val bScale = perspectiveScaleForRelY(b.y - camY, w, h)
-          if (head.x < -30f * resScale || head.x > w + 30f * resScale || head.y < -30f * resScale || head.y > h + 30f * resScale) continue
+          val bScale = perspectiveScaleForWorld(b.x, b.y, camX, camY, w, h)
           if (b.isEnemyShot) {
+            if (isBehindFirstPersonCamera(b.x, b.y, camX, camY)) continue
+            val head = worldToPerspectiveScreen(b.x, b.y, camX, camY, w, h)
+            if (head.x < -30f * resScale || head.x > w + 30f * resScale || head.y < -30f * resScale || head.y > h + 30f * resScale) continue
             val eShotCol = if (b.isMirroredElemental) b.damageType.color else palette.enemyShot
             if (glowOn) drawCircle(eShotCol.copy(alpha = 0.50f), radius = 11.5f * bScale, center = head)
             drawCircle(eShotCol, radius = (if (highContrast) 7.5f else 5.5f) * bScale, center = head)
@@ -1797,7 +1870,10 @@ fun ArenaScreen(
               drawCircle(Color.White.copy(alpha = 0.9f), radius = 2.4f * bScale, center = head)
             }
           } else {
-            val tail = worldToPerspectiveScreen(b.x - b.vx * 2.2f, b.y - b.vy * 2.2f, camX, camY, w, h)
+            val seg = clipSegmentToNearPlane(b.x - b.vx * 2.2f, b.y - b.vy * 2.2f, b.x, b.y, camX, camY) ?: continue
+            val tail = worldToPerspectiveScreen(seg.first.x, seg.first.y, camX, camY, w, h)
+            val head = worldToPerspectiveScreen(seg.second.x, seg.second.y, camX, camY, w, h)
+            if (head.x < -40f * resScale || head.x > w + 40f * resScale || head.y < -40f * resScale || head.y > h + 40f * resScale) continue
             val boltCol = if (settings.colorBlindMode == ColorBlindMode.NONE) b.color else palette.playerAccent
             if (glowOn) {
               drawLine(boltCol.copy(alpha = 0.58f), tail, head, strokeWidth = (if (b.isSupercharged) 10f else 6.5f) * bScale, cap = StrokeCap.Round)
@@ -1810,8 +1886,9 @@ fun ArenaScreen(
         if (settings.particleDensity != ParticleDensity.OFF) {
           for (i in 0 until sim.sparks.size) {
             val sp = sim.sparks.getOrNull(i) ?: continue
+            if (isBehindFirstPersonCamera(sp.x, sp.y, camX, camY)) continue
             val spPos = worldToPerspectiveScreen(sp.x, sp.y, camX, camY, w, h)
-            val spScale = perspectiveScaleForRelY(sp.y - camY, w, h)
+            val spScale = perspectiveScaleForWorld(sp.x, sp.y, camX, camY, w, h)
             val r = (sp.maxLife - sp.life).coerceAtLeast(3f) * 1.8f * spScale
             if (!r.isFinite() || r <= 0f || !spPos.x.isFinite() || !spPos.y.isFinite()) continue
             drawCircle(
@@ -1827,9 +1904,10 @@ fun ArenaScreen(
         val overrideEnemyCol = if (settings.colorBlindMode != ColorBlindMode.NONE || highContrast) palette.hostile else null
         for (i in 0 until sim.hostiles.size) {
           val e = sim.hostiles.getOrNull(i) ?: continue
+          if (isBehindFirstPersonCamera(e.x, e.y, camX, camY)) continue
           val ePos = worldToPerspectiveScreen(e.x, e.y, camX, camY, w, h)
           if (ePos.x < -130f * resScale || ePos.x > w + 130f * resScale || ePos.y < -130f * resScale || ePos.y > h + 130f * resScale) continue
-          val eScale = perspectiveScaleForRelY(e.y - camY, w, h)
+          val eScale = perspectiveScaleForWorld(e.x, e.y, camX, camY, w, h)
           drawArenaHostile(
             center = ePos,
             worldId = world.id,
@@ -1855,9 +1933,10 @@ fun ArenaScreen(
         for (i in 0 until sim.arenaBots.size) {
           val bot = sim.arenaBots.getOrNull(i) ?: continue
           if (bot.hp <= 0) continue
+          if (isBehindFirstPersonCamera(bot.x, bot.y, camX, camY)) continue
           val botOrigin = worldToPerspectiveScreen(bot.x, bot.y, camX, camY, w, h)
           if (botOrigin.x < -50f * resScale || botOrigin.x > w + 50f * resScale || botOrigin.y < -50f * resScale || botOrigin.y > h + 50f * resScale) continue
-          val botScale = perspectiveScaleForRelY(bot.y - camY, w, h)
+          val botScale = perspectiveScaleForWorld(bot.x, bot.y, camX, camY, w, h)
           val botRingCol = if (bot.isAllied) palette.safeExfil else palette.dropBuff
           drawOval(
             color = botRingCol.copy(alpha = 0.72f),
@@ -1891,16 +1970,27 @@ fun ArenaScreen(
         }
 
         // Aim Reticle
-        val retPos = if (sim.touchAimActive) {
-          worldToPerspectiveScreen(sim.touchAimX, sim.touchAimY, camX, camY, w, h)
-        } else {
-          worldToPerspectiveScreen(sim.playerX + sim.aimX * 0.11f, sim.playerY + sim.aimY * 0.11f, camX, camY, w, h)
-        }
         val opticCol = if (settings.colorBlindMode == ColorBlindMode.NONE && !highContrast) {
           sim.loadout.tracerColor
         } else palette.playerAccent
-        drawCircle(opticCol.copy(alpha = 0.85f), radius = 10f * resScale, center = retPos, style = Stroke(width = 2.4f * resScale))
-        drawCircle(Color.White.copy(alpha = 0.9f), radius = 2.5f * resScale, center = retPos)
+        if (sim.hudCameraPerspective == CameraPerspective.FIRST_PERSON && !sim.touchAimActive) {
+          val ch = Offset(w * 0.5f, h * activeHorizonRatio())
+          val gap = 5f * resScale
+          val tickLen = 8f * resScale
+          drawLine(opticCol.copy(alpha = 0.90f), Offset(ch.x - gap - tickLen, ch.y), Offset(ch.x - gap, ch.y), strokeWidth = 2.2f * resScale, cap = StrokeCap.Round)
+          drawLine(opticCol.copy(alpha = 0.90f), Offset(ch.x + gap, ch.y), Offset(ch.x + gap + tickLen, ch.y), strokeWidth = 2.2f * resScale, cap = StrokeCap.Round)
+          drawLine(opticCol.copy(alpha = 0.90f), Offset(ch.x, ch.y - gap - tickLen), Offset(ch.x, ch.y - gap), strokeWidth = 2.2f * resScale, cap = StrokeCap.Round)
+          drawLine(opticCol.copy(alpha = 0.90f), Offset(ch.x, ch.y + gap), Offset(ch.x, ch.y + gap + tickLen), strokeWidth = 2.2f * resScale, cap = StrokeCap.Round)
+          drawCircle(Color.White.copy(alpha = 0.95f), radius = 2.2f * resScale, center = ch)
+        } else {
+          val retWx = if (sim.touchAimActive) sim.touchAimX else sim.playerX + sim.aimX * 0.28f
+          val retWy = if (sim.touchAimActive) sim.touchAimY else sim.playerY + sim.aimY * 0.28f
+          if (!isBehindFirstPersonCamera(retWx, retWy, camX, camY)) {
+            val retPos = worldToPerspectiveScreen(retWx, retWy, camX, camY, w, h)
+            drawCircle(opticCol.copy(alpha = 0.85f), radius = 10f * resScale, center = retPos, style = Stroke(width = 2.4f * resScale))
+            drawCircle(Color.White.copy(alpha = 0.9f), radius = 2.5f * resScale, center = retPos)
+          }
+        }
 
         // Draw deployed 2.5D vehicle independently at its own world coordinates (or under pilot when driving)
         drawDeployedWorldVehicle(
@@ -1951,7 +2041,7 @@ fun ArenaScreen(
           else -> activeRig?.activeClip?.takeIf { it != "sprint" } ?: "idle"
         }
         val rawPlayerScreen = worldToPerspectiveScreen(sim.playerX, sim.playerY, camX, camY, w, h)
-        val playerPerspScale = perspectiveScaleForRelY(sim.playerY - camY, w, h)
+        val playerPerspScale = perspectiveScaleForWorld(sim.playerX, sim.playerY, camX, camY, w, h)
         val playerScreen = when {
           sim.hudInVehicle -> Offset(rawPlayerScreen.x, rawPlayerScreen.y - 10f * playerPerspScale)
           sim.hudSliding -> Offset(rawPlayerScreen.x, rawPlayerScreen.y + 8f * playerPerspScale)
@@ -1988,6 +2078,14 @@ fun ArenaScreen(
         val customSecondary = if (settings.colorBlindMode == ColorBlindMode.NONE && !highContrast) {
           Color(activeOutfit.secondaryHex)
         } else palette.playerSecondary
+        val activeSpecialEd = listOf(
+          sim.loadout.weaponSpecialEdition,
+          sim.loadout.meleeSpecialEdition,
+          sim.loadout.outfitSpecialEdition,
+        ).firstOrNull { it.id != "standard" }
+        val specialEdAccentColor = activeSpecialEd?.let { Color(it.accentHex) }
+        val meleeSlashUiColor = Color(sim.loadout.meleeCustom.slashColorHex)
+        val meleeSwingActive = sim.meleeCd > (sim.loadout.meleeSpec.swingCadenceTicks * 0.45f)
         if (sim.hudCameraPerspective == CameraPerspective.FIRST_PERSON) {
           drawFirstPersonViewmodel(
             sim = sim,
@@ -1997,6 +2095,15 @@ fun ArenaScreen(
             tracerColor = if (settings.colorBlindMode == ColorBlindMode.NONE && !highContrast) sim.loadout.tracerColor else palette.playerAccent,
             pulse = pulse,
             glowOn = glowOn,
+            activeWeaponId = sim.equippedWeaponIds.getOrNull(sim.activeWeaponIndex) ?: progression.weaponCustom.equippedWeaponId,
+            activeWonder = sim.activeWonderWeapon,
+            outfitId = activeOutfit.id,
+            camoId = progression.weaponCustom.camoId,
+            opticId = progression.weaponCustom.opticId,
+            muzzleId = progression.weaponCustom.muzzleId,
+            activeMeleeSpec = sim.loadout.meleeSpec,
+            meleeSlashColor = meleeSlashUiColor,
+            specialEditionAccent = specialEdAccentColor,
           )
         } else {
           drawRigCharacter(
@@ -2015,6 +2122,12 @@ fun ArenaScreen(
             visorColorOverride = if (settings.colorBlindMode == ColorBlindMode.NONE && !highContrast) Color(visorHex) else null,
             auraTrailId = activeOutfit.auraId,
             outfitId = activeOutfit.id,
+            weaponId = sim.equippedWeaponIds.getOrNull(sim.activeWeaponIndex) ?: progression.weaponCustom.equippedWeaponId,
+            wonderKind = sim.activeWonderWeapon,
+            specialEditionAccent = specialEdAccentColor,
+            meleeArchetypeTag = sim.loadout.meleeSpec.archetypeTag,
+            meleeSlashColor = meleeSlashUiColor,
+            meleeSwingActive = meleeSwingActive,
           )
         }
 
@@ -2032,11 +2145,16 @@ fun ArenaScreen(
           )
         }
 
-        // Player-Centered 24x24 Bordered Multi-Section Mini-Radar
+        // Player-Centered 24x24 Bordered Multi-Section Mini-Radar (Camera-rotated in 1P/3P, North-up with look cone in Top-Down)
         if (settings.showMiniRadar && !settings.simplifiedHud) {
           val radarR = (44f * resScale).coerceIn(34f, 88f)
           val radarCenter = Offset(w - radarR - 12f * resScale, radarR + 12f * resScale)
           val radarScope = 8.5f
+          val rotateRadar = sim.hudCameraPerspective != CameraPerspective.TOP_DOWN
+          val radarYaw = sim.effectiveCameraYawRad()
+          val cosRY = cos(radarYaw)
+          val sinRY = sin(radarYaw)
+
           drawCircle(Color(0xD2080D1A), radius = radarR, center = radarCenter)
           drawCircle(
             color = (if (sim.hudInOuterFrontier) Color(0xFFE040FB) else palette.playerAccent).copy(alpha = 0.85f),
@@ -2044,160 +2162,175 @@ fun ArenaScreen(
             center = radarCenter,
             style = Stroke(width = 2.2f * resScale),
           )
-          fun plotRadarUnbounded(wx: Float, wy: Float): Offset =
-            Offset(
-              radarCenter.x + ((wx - sim.playerX) / radarScope) * radarR,
-              radarCenter.y + ((wy - sim.playerY) / radarScope) * radarR,
-            )
+          fun plotRadarUnbounded(wx: Float, wy: Float): Offset {
+            val dx = (wx - sim.playerX) / radarScope
+            val dy = (wy - sim.playerY) / radarScope
+            return if (rotateRadar) {
+              val right = -dx * sinRY + dy * cosRY
+              val fwd = dx * cosRY + dy * sinRY
+              Offset(radarCenter.x + right * radarR, radarCenter.y - fwd * radarR)
+            } else {
+              Offset(radarCenter.x + dx * radarR, radarCenter.y + dy * radarR)
+            }
+          }
           fun plotRadar(wx: Float, wy: Float): Offset? {
             val dx = (wx - sim.playerX) / radarScope
             val dy = (wy - sim.playerY) / radarScope
-            if (dx * dx + dy * dy > 0.94f) return null
-            return Offset(radarCenter.x + dx * radarR, radarCenter.y + dy * radarR)
+            if (dx * dx + dy * dy > 0.92f) return null
+            return if (rotateRadar) {
+              val right = -dx * sinRY + dy * cosRY
+              val fwd = dx * cosRY + dy * sinRY
+              Offset(radarCenter.x + right * radarR, radarCenter.y - fwd * radarR)
+            } else {
+              Offset(radarCenter.x + dx * radarR, radarCenter.y + dy * radarR)
+            }
           }
-          // Draw section borders on radar
-          for (div in floatArrayOf(0f, 8.0f, 16.0f, ARENA_WORLD_SIZE)) {
-            val vx = radarCenter.x + ((div - sim.playerX) / radarScope) * radarR
-            if (kotlin.math.abs(vx - radarCenter.x) < radarR * 0.92f) {
-              val yTop = (radarCenter.y + ((0f - sim.playerY) / radarScope) * radarR).coerceIn(radarCenter.y - radarR * 0.88f, radarCenter.y + radarR * 0.88f)
-              val yBot = (radarCenter.y + ((ARENA_WORLD_SIZE - sim.playerY) / radarScope) * radarR).coerceIn(radarCenter.y - radarR * 0.88f, radarCenter.y + radarR * 0.88f)
-              val isOuter = div == 0f || div == ARENA_WORLD_SIZE
-              drawLine(
-                color = if (isOuter) Color(0xFFE040FB).copy(alpha = 0.7f) else Color(0xFF40C4FF).copy(alpha = 0.45f),
-                start = Offset(vx, yTop),
-                end = Offset(vx, yBot),
-                strokeWidth = if (isOuter) 1.8f else 1f,
-              )
-            }
-            val hy = radarCenter.y + ((div - sim.playerY) / radarScope) * radarR
-            if (kotlin.math.abs(hy - radarCenter.y) < radarR * 0.92f) {
-              val xL = (radarCenter.x + ((0f - sim.playerX) / radarScope) * radarR).coerceIn(radarCenter.x - radarR * 0.88f, radarCenter.x + radarR * 0.88f)
-              val xR = (radarCenter.x + ((ARENA_WORLD_SIZE - sim.playerX) / radarScope) * radarR).coerceIn(radarCenter.x - radarR * 0.88f, radarCenter.x + radarR * 0.88f)
-              val isOuter = div == 0f || div == ARENA_WORLD_SIZE
-              drawLine(
-                color = if (isOuter) Color(0xFFE040FB).copy(alpha = 0.7f) else Color(0xFF40C4FF).copy(alpha = 0.45f),
-                start = Offset(xL, hy),
-                end = Offset(xR, hy),
-                strokeWidth = (if (isOuter) 1.8f else 1f) * resScale,
-              )
-            }
+
+          val radarClip = Path().apply {
+            addOval(Rect(radarCenter.x - radarR * 0.96f, radarCenter.y - radarR * 0.96f, radarCenter.x + radarR * 0.96f, radarCenter.y + radarR * 0.96f))
           }
           val rScale = radarR / 44f
-          for (bi in 0 until sim.buildings.size) {
-            val b = sim.buildings.getOrNull(bi) ?: continue
-            plotRadar(b.x + b.width * 0.5f, b.y + b.height * 0.5f)?.let { pt ->
-              drawCircle(if (b.explored) Color(0xFF00E676) else b.accentColor, radius = 2.5f * rScale, center = pt)
+          clipPath(radarClip) {
+            // Forward FOV Look Cone (pointing UP in 1P/3P, or along camera yaw in Top-Down)
+            val coneAng = if (rotateRadar) -PI.toFloat() * 0.5f else radarYaw
+            val coneLen = radarR * 0.72f
+            val conePath = Path().apply {
+              moveTo(radarCenter.x, radarCenter.y)
+              lineTo(radarCenter.x + cos(coneAng - 0.44f) * coneLen, radarCenter.y + sin(coneAng - 0.44f) * coneLen)
+              lineTo(radarCenter.x + cos(coneAng + 0.44f) * coneLen, radarCenter.y + sin(coneAng + 0.44f) * coneLen)
+              close()
             }
-          }
-          plotRadar(sim.baseX, sim.baseY)?.let { bPt ->
-            drawRect(color = Color(0xFF38BDF8), topLeft = Offset(bPt.x - 4f * rScale, bPt.y - 4f * rScale), size = Size(8f * rScale, 8f * rScale))
-          }
-          val curActiveVehSpec = sim.activeVehicleSpec
-          if (curActiveVehSpec != null && !sim.hudInVehicle) {
-            plotRadar(sim.vehicleX, sim.vehicleY)?.let { vPt ->
-              val vCol = Color(curActiveVehSpec.accentHex)
-              drawCircle(vCol, radius = 3.2f * rScale, center = vPt)
-              drawCircle(Color.White, radius = 3.2f * rScale, center = vPt, style = Stroke(width = 1.2f * rScale))
+            drawPath(conePath, color = palette.playerAccent.copy(alpha = 0.22f))
+
+            // Draw section borders on radar (properly rotated in 1P/3P!)
+            for (div in floatArrayOf(0f, 8.0f, 16.0f, ARENA_WORLD_SIZE)) {
+              val isOuter = div == 0f || div == ARENA_WORLD_SIZE
+              val lineCol = if (isOuter) Color(0xFFE040FB).copy(alpha = 0.72f) else Color(0xFF40C4FF).copy(alpha = 0.45f)
+              val lineW = (if (isOuter) 1.8f else 1f) * resScale
+              drawLine(lineCol, plotRadarUnbounded(div, 0f), plotRadarUnbounded(div, ARENA_WORLD_SIZE), strokeWidth = lineW)
+              drawLine(lineCol, plotRadarUnbounded(0f, div), plotRadarUnbounded(ARENA_WORLD_SIZE, div), strokeWidth = lineW)
             }
-          }
-          for (pvi in 0 until sim.worldParkedVehicles.size) {
-            val pv = sim.worldParkedVehicles.getOrNull(pvi) ?: continue
-            plotRadar(pv.x, pv.y)?.let { pvPt ->
-              drawRect(Color(pv.spec.accentHex), topLeft = Offset(pvPt.x - 2f * rScale, pvPt.y - 2f * rScale), size = Size(4f * rScale, 4f * rScale))
-            }
-          }
-          for (tui in 0 until sim.transitUnits.size) {
-            val tu = sim.transitUnits.getOrNull(tui) ?: continue
-            plotRadar(tu.currentX(), tu.currentY())?.let { tPt ->
-              drawCircle(tu.accentColor, radius = 3.0f * rScale, center = tPt)
-            }
-          }
-          for (ti in 0 until sim.defenseTurrets.size) {
-            val t = sim.defenseTurrets.getOrNull(ti) ?: continue
-            plotRadar(t.x, t.y)?.let { tPt ->
-              drawCircle(t.accentColor, radius = 1.9f * rScale, center = tPt)
-            }
-          }
-          for (ci in 0 until sim.restCamps.size) {
-            val camp = sim.restCamps.getOrNull(ci) ?: continue
-            plotRadar(camp.x, camp.y)?.let { pt ->
-              drawCircle(Color(0xFF00E676), radius = 3f * rScale, center = pt, style = Stroke(width = 1.6f * rScale))
-            }
-          }
-          for (si in 0 until sim.worldStations.size) {
-            val st = sim.worldStations.getOrNull(si) ?: continue
-            plotRadar(st.x, st.y)?.let { pt ->
-              val rad = if (st.kind == ArenaStationKind.MYSTERY_BOX) 3.0f * rScale else 2.3f * rScale
-              drawCircle(st.kind.color, radius = rad, center = pt)
-            }
-          }
-          for (ci in 0 until sim.controlZones.size) {
-            val cz = sim.controlZones.getOrNull(ci) ?: continue
-            if (mode.id == "mp_hardpoint" && !cz.isActiveHardpoint) continue
-            plotRadar(cz.x, cz.y)?.let { pt ->
-              val zCol = when {
-                cz.ownerTeam > 0 -> Color(0xFF00E5FF)
-                cz.ownerTeam < 0 -> Color(0xFFFF3D71)
-                else -> Color(0xFFFFD54F)
-              }
-              drawCircle(zCol, radius = 3.4f * rScale, center = pt, style = Stroke(width = 1.6f * rScale))
-            }
-          }
-          for (ti in 0 until sim.teleporters.size) {
-            val tp = sim.teleporters.getOrNull(ti) ?: continue
-            plotRadar(tp.x, tp.y)?.let { pt ->
-              drawCircle(tp.accentColor, radius = 2.2f * rScale, center = pt)
-            }
-          }
-          for (pi in 0 until sim.portals.size) {
-            val pr = sim.portals.getOrNull(pi) ?: continue
-            plotRadar(pr.x, pr.y)?.let { pt ->
-              drawCircle(Color(0xFFE040FB), radius = 2.6f * rScale, center = pt, style = Stroke(width = 1.4f * rScale))
-            }
-          }
-          for (li in 0 until sim.lootCrates.size) {
-            val cr = sim.lootCrates.getOrNull(li) ?: continue
-            if (!cr.opened) {
-              plotRadar(cr.x, cr.y)?.let { pt ->
-                drawCircle(Color(cr.rarity.colorHex), radius = 2.2f * rScale, center = pt)
+
+            for (bi in 0 until sim.buildings.size) {
+              val b = sim.buildings.getOrNull(bi) ?: continue
+              plotRadar(b.x + b.width * 0.5f, b.y + b.height * 0.5f)?.let { pt ->
+                drawCircle(if (b.explored) Color(0xFF00E676) else b.accentColor, radius = 2.5f * rScale, center = pt)
               }
             }
-          }
-          for (ei in 0 until sim.catEasterEggs.size) {
-            val cat = sim.catEasterEggs.getOrNull(ei) ?: continue
-            if (!cat.found) {
-              plotRadar(cat.x, cat.y)?.let { pt ->
-                drawCircle(Color(0xFFFFD54F), radius = 2.4f * rScale, center = pt)
+            plotRadar(sim.baseX, sim.baseY)?.let { bPt ->
+              drawRect(color = Color(0xFF38BDF8), topLeft = Offset(bPt.x - 4f * rScale, bPt.y - 4f * rScale), size = Size(8f * rScale, 8f * rScale))
+            }
+            val curActiveVehSpec = sim.activeVehicleSpec
+            if (curActiveVehSpec != null && !sim.hudInVehicle) {
+              plotRadar(sim.vehicleX, sim.vehicleY)?.let { vPt ->
+                val vCol = Color(curActiveVehSpec.accentHex)
+                drawCircle(vCol, radius = 3.2f * rScale, center = vPt)
+                drawCircle(Color.White, radius = 3.2f * rScale, center = vPt, style = Stroke(width = 1.2f * rScale))
               }
             }
-          }
-          for (di in 0 until sim.dogEasterEggs.size) {
-            val dog = sim.dogEasterEggs.getOrNull(di) ?: continue
-            if (!dog.found) {
-              plotRadar(dog.x, dog.y)?.let { pt ->
-                drawCircle(Color(0xFFFFAB40), radius = 2.4f * rScale, center = pt)
+            for (pvi in 0 until sim.worldParkedVehicles.size) {
+              val pv = sim.worldParkedVehicles.getOrNull(pvi) ?: continue
+              plotRadar(pv.x, pv.y)?.let { pvPt ->
+                drawRect(Color(pv.spec.accentHex), topLeft = Offset(pvPt.x - 2f * rScale, pvPt.y - 2f * rScale), size = Size(4f * rScale, 4f * rScale))
               }
             }
-          }
-          for (ri in 0 until sim.drawingEasterEggs.size) {
-            val dr = sim.drawingEasterEggs.getOrNull(ri) ?: continue
-            if (!dr.found) {
-              plotRadar(dr.x, dr.y)?.let { pt ->
-                drawCircle(dr.accentColor, radius = 2.6f * rScale, center = pt)
+            for (tui in 0 until sim.transitUnits.size) {
+              val tu = sim.transitUnits.getOrNull(tui) ?: continue
+              plotRadar(tu.currentX(), tu.currentY())?.let { tPt ->
+                drawCircle(tu.accentColor, radius = 3.0f * rScale, center = tPt)
               }
             }
-          }
-          for (i in 0 until sim.hostiles.size) {
-            val e = sim.hostiles.getOrNull(i) ?: continue
-            plotRadar(e.x, e.y)?.let { pt ->
-              drawCircle(
-                color = if (e.isBoss) palette.boss else palette.hostile,
-                radius = (if (e.isBoss) 3.8f else 2.2f) * rScale,
-                center = pt,
-              )
+            for (ti in 0 until sim.defenseTurrets.size) {
+              val t = sim.defenseTurrets.getOrNull(ti) ?: continue
+              plotRadar(t.x, t.y)?.let { tPt ->
+                drawCircle(t.accentColor, radius = 1.9f * rScale, center = tPt)
+              }
             }
+            for (ci in 0 until sim.restCamps.size) {
+              val camp = sim.restCamps.getOrNull(ci) ?: continue
+              plotRadar(camp.x, camp.y)?.let { pt ->
+                drawCircle(Color(0xFF00E676), radius = 3f * rScale, center = pt, style = Stroke(width = 1.6f * rScale))
+              }
+            }
+            for (si in 0 until sim.worldStations.size) {
+              val st = sim.worldStations.getOrNull(si) ?: continue
+              plotRadar(st.x, st.y)?.let { pt ->
+                val rad = if (st.kind == ArenaStationKind.MYSTERY_BOX) 3.0f * rScale else 2.3f * rScale
+                drawCircle(st.kind.color, radius = rad, center = pt)
+              }
+            }
+            for (ci in 0 until sim.controlZones.size) {
+              val cz = sim.controlZones.getOrNull(ci) ?: continue
+              if (mode.id == "mp_hardpoint" && !cz.isActiveHardpoint) continue
+              plotRadar(cz.x, cz.y)?.let { pt ->
+                val zCol = when {
+                  cz.ownerTeam > 0 -> Color(0xFF00E5FF)
+                  cz.ownerTeam < 0 -> Color(0xFFFF3D71)
+                  else -> Color(0xFFFFD54F)
+                }
+                drawCircle(zCol, radius = 3.4f * rScale, center = pt, style = Stroke(width = 1.6f * rScale))
+              }
+            }
+            for (ti in 0 until sim.teleporters.size) {
+              val tp = sim.teleporters.getOrNull(ti) ?: continue
+              plotRadar(tp.x, tp.y)?.let { pt ->
+                drawCircle(tp.accentColor, radius = 2.2f * rScale, center = pt)
+              }
+            }
+            for (pi in 0 until sim.portals.size) {
+              val pr = sim.portals.getOrNull(pi) ?: continue
+              plotRadar(pr.x, pr.y)?.let { pt ->
+                drawCircle(Color(0xFFE040FB), radius = 2.6f * rScale, center = pt, style = Stroke(width = 1.4f * rScale))
+              }
+            }
+            for (li in 0 until sim.lootCrates.size) {
+              val cr = sim.lootCrates.getOrNull(li) ?: continue
+              if (!cr.opened) {
+                plotRadar(cr.x, cr.y)?.let { pt ->
+                  drawCircle(Color(cr.rarity.colorHex), radius = 2.2f * rScale, center = pt)
+                }
+              }
+            }
+            for (ei in 0 until sim.catEasterEggs.size) {
+              val cat = sim.catEasterEggs.getOrNull(ei) ?: continue
+              if (!cat.found) {
+                plotRadar(cat.x, cat.y)?.let { pt ->
+                  drawCircle(Color(0xFFFFD54F), radius = 2.4f * rScale, center = pt)
+                }
+              }
+            }
+            for (di in 0 until sim.dogEasterEggs.size) {
+              val dog = sim.dogEasterEggs.getOrNull(di) ?: continue
+              if (!dog.found) {
+                plotRadar(dog.x, dog.y)?.let { pt ->
+                  drawCircle(Color(0xFFFFAB40), radius = 2.4f * rScale, center = pt)
+                }
+              }
+            }
+            for (ri in 0 until sim.drawingEasterEggs.size) {
+              val dr = sim.drawingEasterEggs.getOrNull(ri) ?: continue
+              if (!dr.found) {
+                plotRadar(dr.x, dr.y)?.let { pt ->
+                  drawCircle(dr.accentColor, radius = 2.6f * rScale, center = pt)
+                }
+              }
+            }
+            for (i in 0 until sim.hostiles.size) {
+              val e = sim.hostiles.getOrNull(i) ?: continue
+              plotRadar(e.x, e.y)?.let { pt ->
+                drawCircle(
+                  color = if (e.isBoss) palette.boss else palette.hostile,
+                  radius = (if (e.isBoss) 3.8f else 2.2f) * rScale,
+                  center = pt,
+                )
+              }
+            }
+            drawCircle(palette.radarPlayer, radius = 3.8f * rScale, center = radarCenter)
           }
-          drawCircle(palette.radarPlayer, radius = 3.8f * rScale, center = radarCenter)
+          // North compass marker pip along the Mini-Radar perimeter
+          val northDir = if (rotateRadar) (-PI.toFloat() * 0.5f - radarYaw - PI.toFloat() * 0.5f) else -PI.toFloat() * 0.5f
+          val northPip = Offset(radarCenter.x + cos(northDir) * radarR, radarCenter.y + sin(northDir) * radarR)
+          drawCircle(Color(0xFFFFD54F), radius = 3.0f * rScale, center = northPip)
         }
 
         if (sim.damageFlashTicks > 0f && !settings.reduceFlashes) {
@@ -2666,20 +2799,36 @@ fun ArenaScreen(
                     ny /= mag
                   }
                   val clampedMagSq = nx * nx + ny * ny
-                  if (clampedMagSq > 0.04f) {
-                    val len = sqrt(clampedMagSq).coerceAtLeast(0.01f)
-                    sim.setTouchAim(sim.playerX + (nx / len) * 0.45f, sim.playerY + (ny / len) * 0.45f, active = true)
+                  if (sim.hudCameraPerspective != CameraPerspective.TOP_DOWN) {
+                    if (clampedMagSq > 0.04f) {
+                      sim.rightLookX = nx
+                      sim.rightLookY = ny
+                    } else {
+                      sim.rightLookX = 0f
+                      sim.rightLookY = 0f
+                    }
+                  } else {
+                    sim.rightLookX = 0f
+                    sim.rightLookY = 0f
+                    if (clampedMagSq > 0.04f) {
+                      val len = sqrt(clampedMagSq).coerceAtLeast(0.01f)
+                      sim.setTouchAim(sim.playerX + (nx / len) * 0.45f, sim.playerY + (ny / len) * 0.45f, active = true)
+                    }
                   }
                   aimNormX = nx
                   aimNormY = ny
                 }
                 down.consume()
                 updateAim(down.position.x, down.position.y)
-                sim.fireVolley(forceManual = true)
+                if (sim.hudCameraPerspective == CameraPerspective.TOP_DOWN) {
+                  sim.fireVolley(forceManual = true)
+                }
                 while (true) {
                   val event = awaitPointerEvent()
                   val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
                   if (ch == null || !ch.pressed) {
+                    sim.rightLookX = 0f
+                    sim.rightLookY = 0f
                     sim.setTouchAim(0f, 0f, active = false)
                     aimNormX = 0f
                     aimNormY = 0f

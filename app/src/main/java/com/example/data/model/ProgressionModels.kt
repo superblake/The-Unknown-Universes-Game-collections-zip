@@ -1090,6 +1090,57 @@ data class WonderWeaponCustomization(
 )
 
 @Immutable
+data class MeleeWeaponSpec(
+  val id: String,
+  val name: String,
+  val universeOrigin: String,
+  val summary: String,
+  val archetypeTag: String,
+  val baseDamage: Int,
+  val rangeRadius: Float,
+  val swingCadenceTicks: Float,
+  val siphonShield: Int,
+  val cleaveDeflectRadius: Float,
+  val defaultColorHex: Long,
+  val elementId: String = "kinetic",
+)
+
+@Immutable
+data class MeleeCustomization(
+  val equippedMeleeId: String = "melee_galvaknuckles",
+  val equippedMeleeIds: List<String> = listOf("melee_galvaknuckles"),
+  val bladeEdgeId: String = "edge_standard",
+  val hiltGripId: String = "hilt_tactical",
+  val pommelCoreId: String = "pommel_balanced",
+  val elementModId: String = "melee_elem_none",
+  val finishId: String = "finish_titanium",
+  val slashColorHex: Long = 0xFF00E5FF,
+)
+
+@Immutable
+data class SpecialAbilityCustomization(
+  val equippedPowerId: String = "power_tendril",
+  val amplifierModId: String = "ability_amp_standard",
+  val elementInfusionId: String = "ability_elem_none",
+  val cooldownCoreId: String = "ability_cd_standard",
+  val auraShapeId: String = "aura_shockwave",
+  val abilityColorHex: Long = 0xFFB388FF,
+)
+
+@Immutable
+data class SpecialEditionSpec(
+  val id: String,
+  val name: String,
+  val shortTag: String,
+  val summary: String,
+  val accentHex: Long,
+  val damageMult: Float,
+  val speedOrHasteMult: Float,
+  val shieldMult: Float,
+  val visualTrailTag: String,
+)
+
+@Immutable
 data class CharacterCustomization(
   val suitThemeId: String = "vanguard_cyber",
   val visorStyleId: String = "cyan_visor",
@@ -1415,13 +1466,18 @@ data class OperatorProgressionState(
   val weaponPrestigeMap: Map<String, Int> = emptyMap(),
   val weaponTierMap: Map<String, Int> = ProgressionCatalog.weapons.associate { it.id to 1 },
   val weaponStarMap: Map<String, Int> = ProgressionCatalog.weapons.associate { it.id to 1 },
+  val meleeTierMap: Map<String, Int> = ProgressionCatalog.meleeWeapons.associate { it.id to 1 },
+  val meleeStarMap: Map<String, Int> = ProgressionCatalog.meleeWeapons.associate { it.id to 1 },
   val wonderTierMap: Map<String, Int> = WonderWeaponKind.entries.associate { it.id to 1 },
   val wonderStarMap: Map<String, Int> = WonderWeaponKind.entries.associate { it.id to 1 },
   val armoryItemStarMap: Map<String, Int> = emptyMap(),
   val gearMap: Map<String, GearState> = GearSlot.entries.associate { it.id to GearState(it) },
   val gearPrestige: Int = 0,
   val weaponCustom: WeaponCustomization = WeaponCustomization(),
+  val meleeCustom: MeleeCustomization = MeleeCustomization(),
+  val abilityCustom: SpecialAbilityCustomization = SpecialAbilityCustomization(),
   val wonderCustom: WonderWeaponCustomization = WonderWeaponCustomization(),
+  val specialEditionMap: Map<String, String> = emptyMap(),
   val characterCustom: CharacterCustomization = CharacterCustomization(),
   val levelCustom: LevelCustomization = LevelCustomization(),
   val lobbyConfig: LobbyConfig = LobbyConfig(),
@@ -1572,6 +1628,22 @@ data class OperatorProgressionState(
   fun weaponTier(weaponId: String): Int = (weaponTierMap[weaponId] ?: 1).coerceIn(1, PowerTier.MAX_TIER)
 
   fun weaponStar(weaponId: String): Int = (weaponStarMap[weaponId] ?: 1).coerceIn(1, StarRankMeta.MAX_STARS)
+
+  fun meleeTier(meleeId: String): Int = (meleeTierMap[meleeId] ?: 1).coerceIn(1, PowerTier.MAX_TIER)
+
+  fun meleeStar(meleeId: String): Int = (meleeStarMap[meleeId] ?: 1).coerceIn(1, StarRankMeta.MAX_STARS)
+
+  fun effectiveMeleeList(): List<String> =
+    meleeCustom.equippedMeleeIds.ifEmpty { listOf(meleeCustom.equippedMeleeId) }.distinct()
+
+  fun resolveMeleeSpec(meleeId: String = meleeCustom.equippedMeleeId): MeleeWeaponSpec =
+    ProgressionCatalog.meleeById(meleeId)
+
+  fun specialEditionId(itemKey: String): String =
+    specialEditionMap[itemKey] ?: "standard"
+
+  fun specialEdition(itemKey: String): SpecialEditionSpec =
+    ProgressionCatalog.specialEditionById(specialEditionId(itemKey))
 
   fun wonderTier(wonderId: String): Int = (wonderTierMap[wonderId] ?: 1).coerceIn(1, PowerTier.MAX_TIER)
 
@@ -2680,10 +2752,340 @@ object ProgressionCatalog {
   val equipmentVariants: List<Pair<String, String>> = listOf(
     "standard" to "Standard Calibration",
     "overclocked" to "Overclocked (+25% Cooldown Haste)",
-    "explosive" to "Explosive Breacher Payload",
-    "rock" to "Rock Tectonic Crush Payload",
-    "sand" to "Sand Abrasive Storm Payload",
+    "explosive" to "Explosive Breacher Payload (+35% DMG)",
+    "rock" to "Rock Tectonic Crush Payload (+25% Stagger & Armor Break)",
+    "sand" to "Sand Abrasive Storm Payload (+30% Radius & Shield Shred)",
   )
+
+  val meleeWeapons: List<MeleeWeaponSpec> = listOf(
+    MeleeWeaponSpec(
+      id = "melee_galvaknuckles",
+      name = "Galvaknuckles Brass Arc",
+      universeOrigin = "Call of Duty Zombies",
+      summary = "TranZit high-voltage brass knuckles shocking swarms & deflecting bolts.",
+      archetypeTag = "knuckles",
+      baseDamage = 12,
+      rangeRadius = 0.44f,
+      swingCadenceTicks = 30f,
+      siphonShield = 3,
+      cleaveDeflectRadius = 0.44f,
+      defaultColorHex = 0xFF00E5FF,
+      elementId = "energy",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_prototype_bioclaws",
+      name = "Prototype Blacklight Bio-Claws",
+      universeOrigin = "Prototype",
+      summary = "Mercer & Heller viral biomass talons ripping elites and siphoning shield.",
+      archetypeTag = "claws",
+      baseDamage = 15,
+      rangeRadius = 0.47f,
+      swingCadenceTicks = 26f,
+      siphonShield = 6,
+      cleaveDeflectRadius = 0.46f,
+      defaultColorHex = 0xFFFF1744,
+      elementId = "bio",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_crucible_hellblade",
+      name = "Crucible Slayer Hellblade",
+      universeOrigin = "Hellbreaker / Doom",
+      summary = "Argent plasma greatsword cleaving wide thermal shockwaves through bosses.",
+      archetypeTag = "sword",
+      baseDamage = 19,
+      rangeRadius = 0.54f,
+      swingCadenceTicks = 34f,
+      siphonShield = 5,
+      cleaveDeflectRadius = 0.54f,
+      defaultColorHex = 0xFFFF3D71,
+      elementId = "thermal",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_empire_amp",
+      name = "Empire Conduit Lightning Amp",
+      universeOrigin = "inFAMOUS Cole McGrath",
+      summary = "Dual-pronged Zeke-crushing Amp discharging chain arc bolts on swing.",
+      archetypeTag = "amp",
+      baseDamage = 14,
+      rangeRadius = 0.49f,
+      swingCadenceTicks = 28f,
+      siphonShield = 4,
+      cleaveDeflectRadius = 0.49f,
+      defaultColorHex = 0xFF38BDF8,
+      elementId = "energy",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_leviathan_axe",
+      name = "Leviathan Glacial Frost Axe",
+      universeOrigin = "God of War",
+      summary = "Runic frost war-axe freezing surrounding enemies with heavy stagger.",
+      archetypeTag = "axe",
+      baseDamage = 17,
+      rangeRadius = 0.51f,
+      swingCadenceTicks = 33f,
+      siphonShield = 4,
+      cleaveDeflectRadius = 0.50f,
+      defaultColorHex = 0xFF40C4FF,
+      elementId = "cryo",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_blades_of_chaos",
+      name = "Blades of Chaos Twin Chains",
+      universeOrigin = "God of War",
+      summary = "Searing Spartan twin blades swinging wide thermal cyclones around the player.",
+      archetypeTag = "chains",
+      baseDamage = 16,
+      rangeRadius = 0.58f,
+      swingCadenceTicks = 30f,
+      siphonShield = 4,
+      cleaveDeflectRadius = 0.58f,
+      defaultColorHex = 0xFFFF6D00,
+      elementId = "thermal",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_kyber_starblade",
+      name = "Starblade Dual Kyber Sabers",
+      universeOrigin = "Aegis & Starblade",
+      summary = "Twin plasma kyber sabers deflecting projectiles in a full 360° arc.",
+      archetypeTag = "sword",
+      baseDamage = 17,
+      rangeRadius = 0.51f,
+      swingCadenceTicks = 23f,
+      siphonShield = 5,
+      cleaveDeflectRadius = 0.55f,
+      defaultColorHex = 0xFFE040FB,
+      elementId = "energy",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_katana_oni",
+      name = "Takeo's Path of Sorrows Katana",
+      universeOrigin = "BO3 / Shadows of Evil",
+      summary = "Aether-forged razor katana delivering ultra-fast multi-target phantom slashes.",
+      archetypeTag = "katana",
+      baseDamage = 16,
+      rangeRadius = 0.52f,
+      swingCadenceTicks = 22f,
+      siphonShield = 4,
+      cleaveDeflectRadius = 0.50f,
+      defaultColorHex = 0xFF7C4DFF,
+      elementId = "void",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_arkham_gauntlets",
+      name = "Arkham Shock Bat-Gauntlets",
+      universeOrigin = "Batman Arkham Origins",
+      summary = "Electrified WayneTech stun gauntlets breaking shields and staggering brutes.",
+      archetypeTag = "knuckles",
+      baseDamage = 14,
+      rangeRadius = 0.45f,
+      swingCadenceTicks = 25f,
+      siphonShield = 5,
+      cleaveDeflectRadius = 0.46f,
+      defaultColorHex = 0xFFFFD54F,
+      elementId = "energy",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_combat_tactical_knife",
+      name = "SHD Bowie Ballistic Knife",
+      universeOrigin = "Sector Zero / Zombies",
+      summary = "Lightning-fast tactical trench knife with near-instant strike recovery.",
+      archetypeTag = "knife",
+      baseDamage = 12,
+      rangeRadius = 0.43f,
+      swingCadenceTicks = 19f,
+      siphonShield = 3,
+      cleaveDeflectRadius = 0.42f,
+      defaultColorHex = 0xFF00E676,
+      elementId = "kinetic",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_rock_tectonic_maul",
+      name = "Tectonic Obsidian Maul",
+      universeOrigin = "Abyss / Sand & Rock",
+      summary = "Crushing seismic hammer unleashing rock & sand shockwaves on impact.",
+      archetypeTag = "axe",
+      baseDamage = 20,
+      rangeRadius = 0.54f,
+      swingCadenceTicks = 38f,
+      siphonShield = 4,
+      cleaveDeflectRadius = 0.54f,
+      defaultColorHex = 0xFFD7CCC8,
+      elementId = "rock",
+    ),
+    MeleeWeaponSpec(
+      id = "melee_creator_sketch_wrench",
+      name = "Blake's Welded 115 Maker Wrench",
+      universeOrigin = "Real-Life Maker Studio",
+      summary = "Custom shop-welded wrench infused with Element 115 coils for massive siphon.",
+      archetypeTag = "wrench",
+      baseDamage = 18,
+      rangeRadius = 0.50f,
+      swingCadenceTicks = 26f,
+      siphonShield = 7,
+      cleaveDeflectRadius = 0.52f,
+      defaultColorHex = 0xFF00E676,
+      elementId = "void",
+    ),
+  )
+
+  fun meleeById(id: String): MeleeWeaponSpec =
+    meleeWeapons.firstOrNull { it.id == id } ?: meleeWeapons.first()
+
+  val meleeEdges: List<Pair<String, String>> = listOf(
+    "edge_standard" to "Factory Honed Edge",
+    "edge_serrated_titanium" to "Serrated Titanium (+25% DMG & Armor Break)",
+    "edge_monomolecular" to "Monomolecular Razor (+20% Range & Speed)",
+    "edge_blacklight_tendril" to "Blacklight Viral Edge (+5 Shield Siphon)",
+    "edge_vibranium_deflector" to "Vibranium Counter Edge (+40% Deflect Radius)",
+  )
+
+  val meleeHilts: List<Pair<String, String>> = listOf(
+    "hilt_tactical" to "Tactical Ergonomic Grip",
+    "hilt_overclock_servo" to "Overclocked Servo (-25% Swing Cooldown)",
+    "hilt_arkham_counter" to "Arkham Counter-Wrap (+3 Shield on Hit)",
+    "hilt_spartan_chain" to "Spartan Chain Coupler (+18% Reach)",
+  )
+
+  val meleePommels: List<Pair<String, String>> = listOf(
+    "pommel_balanced" to "Balanced Counterweight",
+    "pommel_capacitor_115" to "Element 115 Capacitor (+30% Special Energy)",
+    "pommel_stagger_maul" to "Kinetic Stagger Core (2x Knockback & Stun)",
+    "pommel_vampiric_orb" to "Vampiric Bloodstone (+4 Siphon & Regen Burst)",
+  )
+
+  val meleeElements: List<Pair<String, String>> = listOf(
+    "melee_elem_none" to "Weapon Native Element",
+    "energy" to "Arc Chain Lightning (Stuns & Arcs)",
+    "thermal" to "Crucible Hellfire Burn (Solar DoT)",
+    "cryo" to "Leviathan Glacial Cryo (Freezes Swarms)",
+    "bio" to "Blacklight Bio-Venom (Siphon & Erode)",
+    "void" to "Dark Aether 115 Void (Pierces Armor)",
+    "rock" to "Tectonic Rock Shatter (Heavy Crush)",
+    "sand" to "Desert Sandstorm Abrasion (Armor Shred)",
+  )
+
+  val meleeFinishes: List<Pair<String, String>> = listOf(
+    "finish_titanium" to "Brushed Titanium",
+    "finish_pack_a_punch" to "Pack-a-Punch Molten",
+    "finish_dark_aether" to "Dark Aether Neon",
+    "finish_damascus_gold" to "Damascus Prime Gold",
+    "finish_sketchbook" to "Sep 2025 Ink Blueprint",
+  )
+
+  val abilityAmplifiers: List<Pair<String, String>> = listOf(
+    "ability_amp_standard" to "Standard Output Matrix",
+    "ability_amp_supernova" to "Supernova Overdrive (+45% Damage & +35% Radius)",
+    "ability_amp_twin_pulse" to "Twin Resonance Echo (Double Pulse & Chains)",
+    "ability_amp_vampiric" to "Siphon Conduit (+35 Shield Restore on Cast)",
+    "ability_amp_cataclysm" to "Omega Cataclysm (+60% Boss Stagger & Bolts)",
+  )
+
+  val abilityInfusions: List<Pair<String, String>> = listOf(
+    "ability_elem_none" to "Power Native Element",
+    "energy" to "Karmic Arc Overcharge (Chain Lightning)",
+    "cryo" to "Chrono-Cryo Stasis (Extended Freeze)",
+    "thermal" to "Helios Solar Nova (Blazing Burn)",
+    "bio" to "Blacklight Devastator (Tendril Siphon)",
+    "void" to "Apothicon Singularity (Void Pull & Crush)",
+    "rock" to "Tectonic Quake Surge (Earthquake Knockback)",
+  )
+
+  val abilityCores: List<Pair<String, String>> = listOf(
+    "ability_cd_standard" to "Standard Capacitor",
+    "ability_cd_chronos" to "Chrono-Flux Relay (-28% Ability Cooldown)",
+    "ability_cd_kinetic_feed" to "Kinetic Feedback (-18% Cooldown & +15% Move)",
+    "ability_cd_aether_battery" to "Element 115 Battery (+25% Magic & Power DMG)",
+  )
+
+  val abilityAuraShapes: List<Pair<String, String>> = listOf(
+    "aura_shockwave" to "Expanding Shockwave Ring",
+    "aura_mandala" to "Latverian Arcane Mandala",
+    "aura_nova_bolts" to "360° Homing Nova Volley",
+    "aura_tendril_web" to "Blacklight Tendril Net",
+  )
+
+  val specialEditions: List<SpecialEditionSpec> = listOf(
+    SpecialEditionSpec(
+      id = "standard",
+      name = "Standard Issue",
+      shortTag = "STD",
+      summary = "Factory baseline calibration (1.0x Base).",
+      accentHex = 0xFF94A3B8,
+      damageMult = 1.0f,
+      speedOrHasteMult = 1.0f,
+      shieldMult = 1.0f,
+      visualTrailTag = "standard",
+    ),
+    SpecialEditionSpec(
+      id = "prime_gold",
+      name = "Prime Gold Edition",
+      shortTag = "PRIME",
+      summary = "+22% Damage & Effect • +15% Speed/Haste • +12% Shield • Gilded Finish",
+      accentHex = 0xFFFFD54F,
+      damageMult = 1.22f,
+      speedOrHasteMult = 1.15f,
+      shieldMult = 1.12f,
+      visualTrailTag = "gold",
+    ),
+    SpecialEditionSpec(
+      id = "dark_aether",
+      name = "Dark Aether 115 Edition",
+      shortTag = "115 AETHER",
+      summary = "+32% Damage & Effect • +18% Haste • +18% Shield • Element 115 Aura",
+      accentHex = 0xFFE040FB,
+      damageMult = 1.32f,
+      speedOrHasteMult = 1.18f,
+      shieldMult = 1.18f,
+      visualTrailTag = "aether",
+    ),
+    SpecialEditionSpec(
+      id = "crucible_infernal",
+      name = "Crucible Hellfire Edition",
+      shortTag = "INFERNAL",
+      summary = "+40% Damage & Effect • +18% Haste • +20% Shield • Hellfire Embers",
+      accentHex = 0xFFFF3D71,
+      damageMult = 1.40f,
+      speedOrHasteMult = 1.18f,
+      shieldMult = 1.20f,
+      visualTrailTag = "infernal",
+    ),
+    SpecialEditionSpec(
+      id = "cosmic_starlight",
+      name = "Cosmic Starlight Edition",
+      shortTag = "COSMIC",
+      summary = "+35% Damage & Effect • +30% Haste • +16% Shield • Astral Prismatic",
+      accentHex = 0xFF7C4DFF,
+      damageMult = 1.35f,
+      speedOrHasteMult = 1.30f,
+      shieldMult = 1.16f,
+      visualTrailTag = "cosmic",
+    ),
+    SpecialEditionSpec(
+      id = "apex_omega",
+      name = "Apex Omega Ascendant",
+      shortTag = "OMEGA",
+      summary = "+45% Damage & Effect • +25% Speed/Haste • +25% Shield • Omega Halo",
+      accentHex = 0xFF00E5FF,
+      damageMult = 1.45f,
+      speedOrHasteMult = 1.25f,
+      shieldMult = 1.25f,
+      visualTrailTag = "omega",
+    ),
+    SpecialEditionSpec(
+      id = "creator_sketchbook",
+      name = "Creator Maker-Forge 115 Edition",
+      shortTag = "MAKER 115",
+      summary = "+50% All Combat Stats • +28% Speed & Shield • Welded 115 Blueprint",
+      accentHex = 0xFF00E676,
+      damageMult = 1.50f,
+      speedOrHasteMult = 1.28f,
+      shieldMult = 1.28f,
+      visualTrailTag = "maker",
+    ),
+  )
+
+  fun specialEditionById(id: String): SpecialEditionSpec =
+    specialEditions.firstOrNull { it.id == id } ?: specialEditions.first()
 
   val challenges: List<ChallengeSpec> = listOf(
     ChallengeSpec(
@@ -3222,6 +3624,8 @@ object UpgradeCosts {
   fun equipmentStar(stars: Int): Long = stars * 400L
   fun weaponTier(tier: Int): Long = tier * 450L
   fun weaponStar(stars: Int): Long = stars * 500L
+  fun meleeTier(tier: Int): Long = tier * 380L
+  fun meleeStar(stars: Int): Long = stars * 450L
   fun wonderTier(tier: Int): Long = tier * 500L
   fun wonderStar(stars: Int): Long = stars * 550L
   fun skillStar(stars: Int): Long = stars * 400L
