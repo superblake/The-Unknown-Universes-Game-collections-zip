@@ -312,14 +312,44 @@ class RigAndExportTest {
     composeRule.onNodeWithText("Round 1").assertIsDisplayed()
     composeRule.onNodeWithTag("arena_fire_btn").assertIsDisplayed().performClick()
     composeRule.mainClock.advanceTimeByFrame()
+    composeRule.onNodeWithTag("arena_magic_btn").assertIsDisplayed().performClick()
+    composeRule.mainClock.advanceTimeByFrame()
     composeRule.onNodeWithTag("arena_power_btn").assertIsDisplayed().performClick()
     composeRule.mainClock.advanceTimeByFrame()
     composeRule.onNodeWithTag("arena_interact_btn").assertIsDisplayed().performClick()
     composeRule.mainClock.advanceTimeByFrame()
-    composeRule.onNodeWithTag("arena_dash_btn").assertIsDisplayed().performClick()
-    composeRule.mainClock.advanceTimeByFrame()
     composeRule.onNodeWithTag("extract_exit_arena_btn").performClick()
     composeRule.mainClock.advanceTimeByFrame()
     assertTrue(exited)
+  }
+
+  @Test
+  fun portablePackageGenerator_fullOsInstallIncludesFullVersionPayloads() {
+    val profile = OperatorProfile(
+      userId = "u1",
+      callsign = "BlakePrime",
+      activeUniverseId = "brick_verse_nexus",
+      activeMode = "sandbox",
+      consolePreset = "linux_native",
+      totalEssence = 9999L,
+    )
+    val rig = RigAsset(id = "r1", userId = "u1", name = "Brick Builder", archetype = "operator")
+    val progression = com.example.data.model.OperatorProgressionState()
+
+    val shInstaller = PortablePackageGenerator.generateLinuxOsInstallerScript(profile, emptyList(), rig, progression, "high")
+    assertTrue(shInstaller.contains("FULL VERSION 4.2.0"))
+    assertTrue(shInstaller.contains("isFullVersion\": true"))
+    assertTrue(shInstaller.contains("full_version_manifest.json"))
+    assertTrue(shInstaller.contains("Mozilla Firefox"))
+
+    val isoManifest = PortablePackageGenerator.generateCustomOsIsoManifest(profile, emptyList(), rig, progression, "high")
+    assertTrue(isoManifest.contains("Full Version (Unrestricted Complete Release)"))
+    assertTrue(isoManifest.contains("fullVersionHtmlApp"))
+    assertTrue(isoManifest.contains("fullVersionSaveBundle"))
+    assertTrue(isoManifest.contains("legoBrickVerseNexusIncluded"))
+
+    val liveUsb = PortablePackageGenerator.generateLiveUsbCreatorScript(profile, "high")
+    assertTrue(liveUsb.contains("FULL VERSION 4.2.0"))
+    assertTrue(liveUsb.contains("UNKNOWNOS_FULL"))
   }
 }

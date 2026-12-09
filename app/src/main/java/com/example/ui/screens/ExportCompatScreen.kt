@@ -75,6 +75,12 @@ fun ExportCompatScreen(
   onStatusMessage: (String) -> Unit,
   progression: com.example.data.model.OperatorProgressionState = com.example.data.model.OperatorProgressionState(),
   onConfirmWorkshopImport: (com.example.export.SteamWorkshopImportPreview, Boolean, Boolean) -> Unit = { _, _, _ -> },
+  onSelectConsoleForGame: (String, String) -> Unit = { _, _ -> },
+  onImportCollectionGameFile: (com.example.data.model.ImportedCollectionGameFile) -> Unit = {},
+  onClearImportedGameFile: (String) -> Unit = {},
+  onLaunchCollectionGame: (String, String?) -> Unit = { _, _ -> },
+  onClaimGiftCardReward: (String, String, String) -> Unit = { _, _, _ -> },
+  onLoadGiftCardStockCode: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
   val context = LocalContext.current
   val activeRig = rigs.firstOrNull { it.id == profile.activeRigId } ?: rigs.firstOrNull()
@@ -122,6 +128,9 @@ fun ExportCompatScreen(
       "xbox_xml" -> PortablePackageGenerator.generateConsolePackageManifest(profile, progression, "xbox_series", graphicsTier)
       "pc_hta" -> PortablePackageGenerator.generatePcExecutableHta(profile, armory, activeRig, progression, graphicsTier)
       "json" -> PortablePackageGenerator.generatePortableJsonBundle(profile, armory, rigs)
+      "iso" -> PortablePackageGenerator.generateCustomOsIsoManifest(profile, armory, activeRig, progression, graphicsTier)
+      "sh" -> PortablePackageGenerator.generateLinuxOsInstallerScript(profile, armory, activeRig, progression, graphicsTier)
+      "usb" -> PortablePackageGenerator.generateLiveUsbCreatorScript(profile, graphicsTier)
       else -> PortablePackageGenerator.generatePlayableHtmlPackage(profile, armory, activeRig, progression, graphicsTier, profile.consolePreset)
     }
   }
@@ -254,6 +263,20 @@ fun ExportCompatScreen(
         onParseSaveJson = onParseSaveJson,
         onConfirmSaveImport = onConfirmSaveImport,
         onStatusMessage = onStatusMessage,
+      )
+
+      GameCollectionConsoleCard(
+        activeUniverseId = profile.activeUniverseId,
+        activeConsolePresetId = profile.consolePreset,
+        progression = progression,
+        onSelectConsolePreset = onSelectConsolePreset,
+        onSelectConsoleForGame = onSelectConsoleForGame,
+        onImportCollectionGameFile = onImportCollectionGameFile,
+        onClearImportedGameFile = onClearImportedGameFile,
+        onLaunchCollectionGame = onLaunchCollectionGame,
+        onStatusMessage = onStatusMessage,
+        onClaimGiftCardReward = onClaimGiftCardReward,
+        onLoadGiftCardStockCode = onLoadGiftCardStockCode,
       )
 
     // Console / iOS / PC Target Presets
@@ -438,32 +461,79 @@ fun ExportCompatScreen(
             Text("Import Prisma3D (.p3d / .prisma / .obj / .glb)", style = MaterialTheme.typography.labelLarge)
           }
 
-          Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(
+                onClick = {
+                  pendingFileBytes = null
+                  pendingFileContent = PortablePackageGenerator.generatePortableJsonBundle(profile, armory, rigs)
+                  launchCreateDoc("unknown_universes_bundle.json")
+                },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f).height(48.dp).testTag("download_json_btn"),
+              ) {
+                Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Save .JSON", style = MaterialTheme.typography.labelLarge)
+              }
+
+              OutlinedButton(
+                onClick = {
+                  pendingFileBytes = null
+                  pendingFileContent = PortablePackageGenerator.generateCustomOsIsoManifest(profile, armory, activeRig, progression, graphicsTier)
+                  previewKind = "iso"
+                  launchCreateDoc("UnknownOS_Full_v4.2.0.iso.json")
+                },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f).height(48.dp).testTag("download_unknown_os_iso_btn"),
+              ) {
+                Icon(AppIcons.Code, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Export Full OS ISO Image", style = MaterialTheme.typography.labelLarge)
+              }
+            }
+
             OutlinedButton(
               onClick = {
                 pendingFileBytes = null
-                pendingFileContent = PortablePackageGenerator.generatePortableJsonBundle(profile, armory, rigs)
-                launchCreateDoc("unknown_universes_bundle.json")
+                pendingFileContent = PortablePackageGenerator.generateLinuxOsInstallerScript(profile, armory, activeRig, progression, graphicsTier)
+                previewKind = "sh"
+                launchCreateDoc("install_unknownos_linux_full.sh")
               },
               shape = RoundedCornerShape(12.dp),
-              modifier = Modifier.weight(1f).height(48.dp).testTag("download_json_btn"),
+              modifier = Modifier.fillMaxWidth().height(48.dp).testTag("download_linux_installer_btn"),
             ) {
-              Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-              Spacer(Modifier.width(6.dp))
-              Text("Save .JSON", style = MaterialTheme.typography.labelLarge)
+              Icon(AppIcons.Code, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(Modifier.width(8.dp))
+              Text("Download Full Version Linux 1-Click Installer (.sh)", style = MaterialTheme.typography.labelLarge)
+            }
+
+            OutlinedButton(
+              onClick = {
+                pendingFileBytes = null
+                pendingFileContent = PortablePackageGenerator.generateLiveUsbCreatorScript(profile, graphicsTier)
+                previewKind = "usb"
+                launchCreateDoc("build_live_usb_image.sh")
+              },
+              shape = RoundedCornerShape(12.dp),
+              modifier = Modifier.fillMaxWidth().height(48.dp).testTag("download_live_usb_builder_btn"),
+            ) {
+              Icon(AppIcons.Code, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(Modifier.width(8.dp))
+              Text("Download Live USB & ISO Image Builder Script (.sh)", style = MaterialTheme.typography.labelLarge)
             }
 
             OutlinedButton(
               onClick = {
                 val shareText = PortablePackageGenerator.generatePortableJsonBundle(profile, armory, rigs)
                 shareBundleSafe(
-                  subject = "The Unknown Universes — Portable Bundle",
-                  chooserTitle = "Send to iOS / Console / PC",
+                  subject = "The Unknown Universes — Linux Game Collections Bundle",
+                  chooserTitle = "Send to Linux / iOS / Console / PC",
                   text = shareText,
                 )
               },
               shape = RoundedCornerShape(12.dp),
-              modifier = Modifier.weight(1f).height(48.dp).testTag("share_bundle_btn"),
+              modifier = Modifier.fillMaxWidth().height(48.dp).testTag("share_bundle_btn"),
             ) {
               Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(6.dp))
@@ -792,6 +862,9 @@ fun ExportCompatScreen(
               "gdt" to "BO3 .GDT",
               "bo3_py" to "CoD-Blender .PY",
               "json" to "Manifest .JSON",
+              "sh" to "Linux Full .SH Installer",
+              "iso" to "Full OS ISO Manifest",
+              "usb" to "Live USB & ISO Builder",
             ).forEach { (k, label) ->
               OutlinedButton(
                 onClick = { previewKind = k },

@@ -231,4 +231,61 @@ class UniverseRepositoryLocalTest {
     assertEquals("gotham_arkham", reloaded.activeUniverseId)
     assertEquals("hero_patrol", reloaded.activeMode)
   }
+
+  @Test
+  fun updateCallsign_preservesAllUserAndClanData_andRejectsTooShort() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val uid = "local_rename_test"
+    repo.ensureStarterData(uid, "BlakeOne").getOrThrow()
+
+    val itemId = repo.addArmoryItem(
+      userId = uid,
+      name = "Chrono Blade",
+      category = "power",
+      universeTag = "Chrono-Vault",
+      description = "Preserved across rename.",
+      cooldownSec = 5L,
+      powerValue = 400L,
+      accentColorHex = "#00E5FF",
+    ).getOrThrow()
+    val initialProfile = repo.observeProfile(uid).first()!!
+    repo.recordMatchResult(
+      userId = uid,
+      profile = initialProfile,
+      universeId = "gotham_arkham",
+      mode = "hero_patrol",
+      score = 4500L,
+      waveReached = 9L,
+      eliminations = 50L,
+      extracted = true,
+      durationSec = 180L,
+      essenceEarned = 1200L,
+    ).getOrThrow()
+
+    val store = ProgressionStore(context, uid)
+    store.createClan("Shadow Guard", "SHDG", "Stand strong", 0xFF00E5FF, "BlakeOne").getOrThrow()
+
+    // Invalid 1-character username must fail and NOT reset existing callsign to VanguardPrime
+    val invalidRes = repo.updateProfileSelection(userId = uid, callsign = " A ")
+    assertTrue(invalidRes.isFailure)
+    assertEquals("BlakeOne", repo.observeProfile(uid).first()!!.callsign)
+
+    // Valid rename must keep all Room + ProgressionStore data and rename clan entries
+    repo.updateProfileSelection(userId = uid, callsign = "  Shadow   Blake ").getOrThrow()
+    store.renameOperatorCallsign("BlakeOne", "Shadow Blake")
+
+    val updatedProfile = repo.observeProfile(uid).first()!!
+    assertEquals("Shadow Blake", updatedProfile.callsign)
+    assertEquals(4500L, updatedProfile.highScore)
+    assertEquals(9L, updatedProfile.highestWave)
+    assertEquals(initialProfile.totalEssence + 1200L, updatedProfile.totalEssence)
+    assertTrue(repo.observeArmoryItems(uid).first().any { it.id == itemId })
+    assertEquals("Shadow Blake", store.current.clan.leaderCallsign)
+    assertTrue(store.current.clan.members.any { it.callsign == "Shadow Blake" })
+
+    // Donations continue crediting the renamed member in Clan
+    val donateRes = store.donateToClan(100L, "Shadow Blake", updatedProfile.totalEssence)
+    assertTrue(donateRes.isSuccess)
+    assertEquals(100L, store.current.clan.members.first { it.callsign == "Shadow Blake" }.donatedEssence)
+  }
 }

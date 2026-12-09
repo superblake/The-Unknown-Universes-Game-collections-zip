@@ -561,7 +561,8 @@ fun SettingsDialog(
                 Spacer(Modifier.height(6.dp))
                 Text("Remappable Face & Shoulder Bindings (Tap to Cycle)", style = MaterialTheme.typography.titleMedium)
                 val actionCycle = listOf(
-                  "fire", "melee", "power", "magic", "spirit_heal",
+                  "fire", "jump", "fly", "glide", "spirit_form", "spirit_strike", "spirit_phase",
+                  "melee", "power", "magic", "spirit_heal",
                   "dash", "interact", "surge", "lethal", "tactical",
                   "wonder", "traps", "swap_wpn", "pack"
                 )

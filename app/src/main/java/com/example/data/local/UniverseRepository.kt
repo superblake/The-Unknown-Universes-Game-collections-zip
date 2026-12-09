@@ -126,8 +126,12 @@ class UniverseRepository(
         dao.upsertArmoryItems(starterArmoryItems(userId, now))
         dao.upsertRigs(starterRigs(userId, now))
       } else {
+        val isExistingPlaceholder = existing.callsign.isBlank() ||
+          existing.callsign == "VanguardPrime" ||
+          existing.callsign.startsWith("Operator") ||
+          existing.callsign.startsWith("Player")
         if (!displayName.isNullOrBlank() && displayName.trim().length >= 2 &&
-          (existing.callsign.isBlank() || existing.callsign == "VanguardPrime") &&
+          isExistingPlaceholder &&
           existing.callsign != displayName.trim().take(30)
         ) {
           val updated = existing.copy(
@@ -167,12 +171,21 @@ class UniverseRepository(
     return try {
       val existing = dao.getProfileOnce(userId)
         ?: return Result.failure(IllegalStateException("Operator profile not found"))
+      val resolvedCallsign = if (callsign != null) {
+        val cleaned = FirestoreSyncCodec.normalizeCallsignInput(callsign)
+        if (cleaned.length < 2) {
+          return Result.failure(IllegalArgumentException("Username must be at least 2 characters."))
+        }
+        cleaned
+      } else {
+        existing.callsign
+      }
       val updated = existing.copy(
         activeUniverseId = activeUniverseId?.trim()?.take(64)?.ifEmpty { existing.activeUniverseId } ?: existing.activeUniverseId,
         activeMode = activeMode?.let { FirestoreSyncCodec.sanitizeMode(it) } ?: existing.activeMode,
         activeRigId = activeRigId?.trim()?.take(64)?.ifEmpty { existing.activeRigId } ?: existing.activeRigId,
         consolePreset = consolePreset?.let { FirestoreSyncCodec.sanitizePreset(it) } ?: existing.consolePreset,
-        callsign = callsign?.let { FirestoreSyncCodec.sanitizeCallsign(it) } ?: existing.callsign,
+        callsign = resolvedCallsign,
         osWallpaperIndex = osWallpaperIndex?.coerceIn(0L, 10L) ?: existing.osWallpaperIndex,
         updatedAtMillis = System.currentTimeMillis(),
       )

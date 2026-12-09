@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -11,6 +12,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +88,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.data.local.AppSettings
@@ -187,7 +190,9 @@ fun ArenaScreen(
   } else {
     "cm_off"
   }
-  val simSessionKey = "${world.id}|${mode.id}|${progression.activeAreaId}|${progression.joinedMatch?.id ?: ""}|$customKeySuffix"
+  val collectionConsoleKey = progression.preferredConsoleForWorld(world.id, profile.consolePreset)
+  val collectionFileKey = progression.importedGameFiles[world.id]?.checksumHex ?: "gcol_builtin"
+  val simSessionKey = "${world.id}|${mode.id}|${progression.activeAreaId}|${progression.joinedMatch?.id ?: ""}|$customKeySuffix|$collectionConsoleKey|$collectionFileKey"
   val sim = remember(simSessionKey) {
     val factory = {
       ArenaSimState(
@@ -199,6 +204,7 @@ fun ArenaScreen(
         progression = progression,
         armoryItems = armory,
         initialBlueEssence = profile.totalEssence,
+        consolePresetId = profile.consolePreset,
       )
     }
     externalSimProvider?.invoke(simSessionKey, factory) ?: factory()
@@ -289,6 +295,7 @@ fun ArenaScreen(
   val backdropCache = remember { ArenaBackdropCache() }
   val capePathScratch = remember { Path() }
   val torsoPathScratch = remember { Path() }
+  val radarPolyPath = remember { Path() }
   val focusRequester = remember { FocusRequester() }
   val heldKeys = remember { mutableSetOf<Int>() }
   var thumbNormX by remember { mutableFloatStateOf(0f) }
@@ -300,11 +307,29 @@ fun ArenaScreen(
   var showQuickControllerDialog by remember { mutableStateOf(false) }
   var showFieldUpgradesDialog by remember { mutableStateOf(false) }
   var showScoreboardDialog by remember { mutableStateOf(false) }
+  var showSemiMap by remember { mutableStateOf(false) }
+  var semiMapZoomed by remember { mutableStateOf(false) }
+  var semiMapWaypoint by remember { mutableStateOf<Offset?>(null) }
+  var touchStickActive by remember { mutableStateOf(false) }
+  var touchAimStickActive by remember { mutableStateOf(false) }
+  var gamepadLeftActive by remember { mutableStateOf(false) }
+  var gamepadRightActive by remember { mutableStateOf(false) }
   val gamepad by GamepadInputBridge.state.collectAsStateWithLifecycle()
+
+  BackHandler(enabled = showSemiMap) { showSemiMap = false }
 
   fun executeControllerAction(actionId: String) {
     when (actionId) {
       "fire" -> sim.fireVolley(forceManual = true)
+      "jump" -> sim.triggerJump()
+      "fly" -> sim.toggleFly()
+      "fly_up" -> sim.ascendFlight()
+      "fly_down" -> sim.descendFlight()
+      "land" -> sim.landFromFlight()
+      "glide" -> sim.toggleGlide()
+      "spirit_form" -> sim.triggerSpiritForm()
+      "spirit_strike" -> sim.triggerSpiritStrike()
+      "spirit_phase" -> sim.triggerSpiritPhaseDash()
       "melee" -> sim.triggerMeleeStrike()
       "power" -> sim.triggerPower()
       "magic" -> sim.triggerMagicSpell()
@@ -322,71 +347,6 @@ fun ArenaScreen(
       "base_raid" -> sim.triggerBaseDefenseRaid()
       "spell_cycle" -> sim.cycleMagicSpell()
       else -> sim.fireVolley(forceManual = true)
-    }
-  }
-
-  LaunchedEffect(
-    gamepad.connected,
-    gamepad.leftX,
-    gamepad.leftY,
-    gamepad.rightX,
-    gamepad.rightY,
-    gamepad.r2Trigger,
-    gamepad.l2Trigger,
-  ) {
-    if (!gamepad.connected || isPausedForSettings || sim.hudRunEnded) return@LaunchedEffect
-    var lx = gamepad.leftX
-    var ly = gamepad.leftY
-    val lMagSq = lx * lx + ly * ly
-    if (lMagSq > 1f) {
-      val lMag = sqrt(lMagSq)
-      lx /= lMag
-      ly /= lMag
-    }
-    sim.joyDx = lx
-    sim.joyDy = ly
-    thumbNormX = lx
-    thumbNormY = ly
-
-    val rx = gamepad.rightX
-    val ry = gamepad.rightY
-    val rMagSq = rx * rx + ry * ry
-    if (sim.hudCameraPerspective != CameraPerspective.TOP_DOWN) {
-      if (rMagSq > 0.04f) {
-        sim.rightLookX = rx
-        sim.rightLookY = ry
-      } else {
-        sim.rightLookX = 0f
-        sim.rightLookY = 0f
-      }
-    } else {
-      sim.rightLookX = 0f
-      sim.rightLookY = 0f
-      if (rMagSq > 0.04f) {
-        val len = sqrt(rMagSq).coerceAtLeast(0.01f)
-        sim.aimX = rx / len
-        sim.aimY = ry / len
-        sim.fireVolley()
-      }
-    }
-    if (gamepad.r2Trigger > 0.35f) {
-      executeControllerAction(settings.controllerActionR2)
-    }
-    if (gamepad.l2Trigger > 0.40f) {
-      executeControllerAction(settings.controllerActionL2)
-    }
-  }
-
-  LaunchedEffect(gamepad.actionSeq) {
-    if (gamepad.actionSeq <= 0L || isPausedForSettings || sim.hudRunEnded) return@LaunchedEffect
-    when (gamepad.lastActionButtonCode) {
-      KeyEvent.KEYCODE_BUTTON_A -> executeControllerAction(settings.controllerActionA)
-      KeyEvent.KEYCODE_BUTTON_X -> executeControllerAction(settings.controllerActionX)
-      KeyEvent.KEYCODE_BUTTON_Y -> executeControllerAction(settings.controllerActionY)
-      KeyEvent.KEYCODE_BUTTON_B -> executeControllerAction(settings.controllerActionB)
-      KeyEvent.KEYCODE_BUTTON_L1 -> executeControllerAction(settings.controllerActionL1)
-      KeyEvent.KEYCODE_BUTTON_R1 -> executeControllerAction(settings.controllerActionR1)
-      KeyEvent.KEYCODE_BUTTON_THUMBR -> sim.triggerMeleeStrike()
     }
   }
 
@@ -409,7 +369,112 @@ fun ArenaScreen(
     thumbNormY = dy
   }
 
+  LaunchedEffect(gamepad.connected, gamepad.leftX, gamepad.leftY, isPausedForSettings, sim.hudRunEnded) {
+    if (!gamepad.connected || isPausedForSettings || sim.hudRunEnded) return@LaunchedEffect
+    var lx = gamepad.leftX
+    var ly = gamepad.leftY
+    val lMagSq = lx * lx + ly * ly
+    if (lMagSq > 0.001f) {
+      if (lMagSq > 1f) {
+        val lMag = sqrt(lMagSq)
+        lx /= lMag
+        ly /= lMag
+      }
+      gamepadLeftActive = true
+      sim.joyDx = lx
+      sim.joyDy = ly
+      thumbNormX = lx
+      thumbNormY = ly
+    } else if (gamepadLeftActive) {
+      gamepadLeftActive = false
+      if (!touchStickActive) {
+        syncKeyboardAxes()
+      }
+    }
+  }
+
+  LaunchedEffect(gamepad.connected, gamepad.rightX, gamepad.rightY, isPausedForSettings, sim.hudRunEnded) {
+    if (!gamepad.connected || isPausedForSettings || sim.hudRunEnded) return@LaunchedEffect
+    val rx = gamepad.rightX
+    val ry = gamepad.rightY
+    val rMagSq = rx * rx + ry * ry
+    if (rMagSq > 0.04f) {
+      gamepadRightActive = true
+      if (sim.hudCameraPerspective != CameraPerspective.TOP_DOWN) {
+        sim.rightLookX = rx
+        sim.rightLookY = ry
+      } else {
+        sim.rightLookX = 0f
+        sim.rightLookY = 0f
+        val len = sqrt(rMagSq).coerceAtLeast(0.01f)
+        sim.aimX = rx / len
+        sim.aimY = ry / len
+        sim.fireVolley()
+      }
+    } else if (gamepadRightActive) {
+      gamepadRightActive = false
+      if (!touchAimStickActive) {
+        sim.rightLookX = 0f
+        sim.rightLookY = 0f
+      }
+    }
+  }
+
+  LaunchedEffect(gamepad.connected, gamepad.r2Trigger, isPausedForSettings, sim.hudRunEnded) {
+    if (!gamepad.connected || isPausedForSettings || sim.hudRunEnded) return@LaunchedEffect
+    if (gamepad.r2Trigger > 0.35f) {
+      executeControllerAction(settings.controllerActionR2)
+    }
+  }
+
+  LaunchedEffect(gamepad.connected, gamepad.l2Trigger, isPausedForSettings, sim.hudRunEnded) {
+    if (!gamepad.connected || isPausedForSettings || sim.hudRunEnded) return@LaunchedEffect
+    if (gamepad.l2Trigger > 0.40f) {
+      executeControllerAction(settings.controllerActionL2)
+    }
+  }
+
+  LaunchedEffect(gamepad.actionSeq) {
+    if (gamepad.actionSeq <= 0L || isPausedForSettings || sim.hudRunEnded) return@LaunchedEffect
+    when (gamepad.lastActionButtonCode) {
+      KeyEvent.KEYCODE_BUTTON_A -> executeControllerAction(settings.controllerActionA)
+      KeyEvent.KEYCODE_BUTTON_X -> executeControllerAction(settings.controllerActionX)
+      KeyEvent.KEYCODE_BUTTON_Y -> executeControllerAction(settings.controllerActionY)
+      KeyEvent.KEYCODE_BUTTON_B -> executeControllerAction(settings.controllerActionB)
+      KeyEvent.KEYCODE_BUTTON_L1 -> executeControllerAction(settings.controllerActionL1)
+      KeyEvent.KEYCODE_BUTTON_R1 -> executeControllerAction(settings.controllerActionR1)
+      KeyEvent.KEYCODE_BUTTON_THUMBR -> sim.triggerMeleeStrike()
+    }
+  }
+
+  val anyOverlayOpen = isPausedForSettings ||
+    showMapSwitcherDialog ||
+    showFieldUpgradesDialog ||
+    sim.hudShowXpSelectionMenu ||
+    showScoreboardDialog ||
+    showCustomModeDialog ||
+    showQuickControllerDialog ||
+    showTacticalLiveChatDialog ||
+    sim.hudOpenComputerTerminal
+
+  LaunchedEffect(anyOverlayOpen) {
+    if (anyOverlayOpen) {
+      sim.joyDx = 0f
+      sim.joyDy = 0f
+      sim.rightLookX = 0f
+      sim.rightLookY = 0f
+      sim.setTouchAim(0f, 0f, active = false)
+      thumbNormX = 0f
+      thumbNormY = 0f
+      heldKeys.clear()
+    } else {
+      withFrameNanos { }
+      runCatching { focusRequester.requestFocus() }
+    }
+  }
+
   LaunchedEffect(sim, isPausedForSettings, showMapSwitcherDialog, settings.targetFpsCap, settings.showFpsCounter) {
+    withFrameNanos { }
     runCatching { focusRequester.requestFocus() }
     if (isPausedForSettings || showMapSwitcherDialog) return@LaunchedEffect
 
@@ -510,22 +575,59 @@ fun ArenaScreen(
               syncKeyboardAxes()
               true
             }
-            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_BUTTON_A -> { sim.fireVolley(forceManual = true); true }
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_J -> {
+              if (sim.isFlying) {
+                heldKeys.add(code)
+                sim.setFlightVerticalAxis(1f)
+              } else {
+                sim.triggerJump()
+              }
+              true
+            }
+            KeyEvent.KEYCODE_PAGE_UP -> {
+              if (sim.isFlying) {
+                heldKeys.add(code)
+                sim.setFlightVerticalAxis(1f)
+              } else {
+                sim.ascendFlight()
+              }
+              true
+            }
+            KeyEvent.KEYCODE_F -> { sim.toggleFly(); true }
+            KeyEvent.KEYCODE_G -> { sim.toggleGlide(); true }
+            KeyEvent.KEYCODE_K -> { sim.triggerSpiritForm(); true }
+            KeyEvent.KEYCODE_Y -> { sim.triggerSpiritStrike(); true }
+            KeyEvent.KEYCODE_BUTTON_A -> { executeControllerAction(settings.controllerActionA); true }
             KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_BUTTON_X -> { sim.interactNearestWorldObject(); true }
-            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_BUTTON_Y -> { sim.triggerConsumable(); true }
-            KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_BUTTON_L1 -> { sim.interactNearestWorldObject(); true }
+            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_BUTTON_Y -> { executeControllerAction(settings.controllerActionY); true }
+            KeyEvent.KEYCODE_BUTTON_L1 -> { executeControllerAction(settings.controllerActionL1); true }
+            KeyEvent.KEYCODE_BUTTON_R1 -> { executeControllerAction(settings.controllerActionR1); true }
             KeyEvent.KEYCODE_R -> { sim.cycleActiveWeapon(); true }
             KeyEvent.KEYCODE_T -> { sim.triggerAllTraps(); true }
             KeyEvent.KEYCODE_Z -> { sim.activateEquippedWonderSlot(); true }
             KeyEvent.KEYCODE_C -> { sim.triggerLethal(); true }
             KeyEvent.KEYCODE_V -> { sim.triggerTactical(); true }
-            KeyEvent.KEYCODE_G, KeyEvent.KEYCODE_BUTTON_THUMBR -> { sim.triggerMeleeStrike(); true }
-            KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT -> { sim.toggleStance(); true }
+            KeyEvent.KEYCODE_BUTTON_THUMBR -> { sim.triggerMeleeStrike(); true }
+            KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT -> {
+              if (sim.isFlying) {
+                heldKeys.add(code)
+                sim.setFlightVerticalAxis(-1f)
+              } else {
+                sim.toggleStance()
+              }
+              true
+            }
+            KeyEvent.KEYCODE_PAGE_DOWN -> {
+              if (sim.isFlying) {
+                heldKeys.add(code)
+                sim.setFlightVerticalAxis(-1f)
+                true
+              } else false
+            }
             KeyEvent.KEYCODE_L -> { sim.toggleLockOn(); true }
             KeyEvent.KEYCODE_P -> { sim.upgradePackAPunch(); true }
             KeyEvent.KEYCODE_M -> { sim.triggerMagicSpell(); true }
             KeyEvent.KEYCODE_H -> { sim.triggerSpiritThoughtHeal(); true }
-            KeyEvent.KEYCODE_K -> { sim.triggerAegisBarrier(); true }
             KeyEvent.KEYCODE_U -> {
               if (!showFieldUpgradesDialog) sim.openInGameXpMenu()
               showFieldUpgradesDialog = !showFieldUpgradesDialog
@@ -551,12 +653,26 @@ fun ArenaScreen(
             KeyEvent.KEYCODE_LEFT_BRACKET -> { sim.adjustCameraLook(-0.22f); true }
             KeyEvent.KEYCODE_RIGHT_BRACKET -> { sim.adjustCameraLook(0.22f); true }
             KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_BUTTON_B -> { sim.triggerDash(); true }
+            KeyEvent.KEYCODE_N -> { showSemiMap = !showSemiMap; true }
             KeyEvent.KEYCODE_TAB -> { showScoreboardDialog = !showScoreboardDialog; true }
             else -> false
           }
         } else if (keyEvent.type == KeyEventType.KeyUp) {
           if (heldKeys.remove(code)) {
             syncKeyboardAxes()
+            if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_J || code == KeyEvent.KEYCODE_PAGE_UP ||
+              code == KeyEvent.KEYCODE_CTRL_LEFT || code == KeyEvent.KEYCODE_CTRL_RIGHT || code == KeyEvent.KEYCODE_PAGE_DOWN
+            ) {
+              val upHeld = heldKeys.contains(KeyEvent.KEYCODE_SPACE) || heldKeys.contains(KeyEvent.KEYCODE_J) || heldKeys.contains(KeyEvent.KEYCODE_PAGE_UP)
+              val downHeld = heldKeys.contains(KeyEvent.KEYCODE_CTRL_LEFT) || heldKeys.contains(KeyEvent.KEYCODE_CTRL_RIGHT) || heldKeys.contains(KeyEvent.KEYCODE_PAGE_DOWN)
+              sim.setFlightVerticalAxis(
+                when {
+                  upHeld && !downHeld -> 1f
+                  downHeld && !upHeld -> -1f
+                  else -> 0f
+                }
+              )
+            }
             true
           } else false
         } else false
@@ -665,6 +781,15 @@ fun ArenaScreen(
                 color = Color(sim.loadout.activePassVersion.accentHex),
                 modifier = Modifier.testTag("arena_level_weapon_hud"),
                 maxLines = 1,
+              )
+              val fileTag = if (sim.hudCollectionIsUserFile) "USER FILE" else "COLLECTION FILE"
+              Text(
+                text = "${sim.hudCollectionConsoleLabel} • $fileTag • ${sim.hudCollectionMechanicTag}",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(sim.collectionLaunch.consoleProfile.accentHex),
+                modifier = Modifier.testTag("arena_collection_console_badge"),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
           }
@@ -834,6 +959,29 @@ fun ArenaScreen(
               Icon(AppIcons.CompassOps, contentDescription = "Places", tint = Color(0xFF69F0AE), modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
               Text(if (showPlacesBar) "Hide Places" else "Places", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+              onClick = {
+                triggerHaptic()
+                showSemiMap = !showSemiMap
+              },
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+              modifier = Modifier.height(48.dp).testTag("arena_semi_map_btn"),
+            ) {
+              Icon(
+                AppIcons.CompassOps,
+                contentDescription = "Semi Map",
+                tint = if (showSemiMap) Color(0xFFFFD54F) else Color(0xFF00E5FF),
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(Modifier.width(4.dp))
+              Text(
+                if (showSemiMap) "Hide Map" else "Semi Map",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (showSemiMap) Color(0xFFFFD54F) else Color(0xFF00E5FF),
+              )
             }
             OutlinedButton(
               onClick = { sim.hudOpenComputerTerminal = true },
@@ -1030,6 +1178,7 @@ fun ArenaScreen(
                   triggerHaptic()
                   sim.setCameraPerspective(persp)
                   onUpdateSettings?.invoke { it.copy(cameraPerspective = persp) }
+                  runCatching { focusRequester.requestFocus() }
                 },
                 label = { Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
                 modifier = Modifier.height(48.dp).testTag(tag),
@@ -1040,6 +1189,7 @@ fun ArenaScreen(
                 triggerHaptic()
                 sim.cycleMultiCameraPreset()
                 onUpdateSettings?.invoke { it.copy(multiCamPreset = sim.hudMultiCamPreset) }
+                runCatching { focusRequester.requestFocus() }
               },
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -1053,6 +1203,7 @@ fun ArenaScreen(
                 triggerHaptic()
                 sim.toggleMultiCamPip()
                 onUpdateSettings?.invoke { it.copy(multiCamPipEnabled = sim.hudMultiCamPipEnabled) }
+                runCatching { focusRequester.requestFocus() }
               },
               label = { Text("PiP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
               modifier = Modifier.height(48.dp).testTag("arena_multicam_pip_btn"),
@@ -1065,6 +1216,7 @@ fun ArenaScreen(
                 if (wasTopDown && sim.hudCameraPerspective == CameraPerspective.THIRD_PERSON) {
                   onUpdateSettings?.invoke { it.copy(cameraPerspective = CameraPerspective.THIRD_PERSON) }
                 }
+                runCatching { focusRequester.requestFocus() }
               },
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -1080,6 +1232,7 @@ fun ArenaScreen(
                 if (wasTopDown && sim.hudCameraPerspective == CameraPerspective.THIRD_PERSON) {
                   onUpdateSettings?.invoke { it.copy(cameraPerspective = CameraPerspective.THIRD_PERSON) }
                 }
+                runCatching { focusRequester.requestFocus() }
               },
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -1088,7 +1241,7 @@ fun ArenaScreen(
               Text("⟳", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
-              onClick = { triggerHaptic(); sim.adjustCameraZoom(0.12f) },
+              onClick = { triggerHaptic(); sim.adjustCameraZoom(0.12f); runCatching { focusRequester.requestFocus() } },
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
               modifier = Modifier.height(48.dp).testTag("arena_cam_zoom_in_btn"),
@@ -1096,7 +1249,7 @@ fun ArenaScreen(
               Text("＋", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
-              onClick = { triggerHaptic(); sim.adjustCameraZoom(-0.12f) },
+              onClick = { triggerHaptic(); sim.adjustCameraZoom(-0.12f); runCatching { focusRequester.requestFocus() } },
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
               modifier = Modifier.height(48.dp).testTag("arena_cam_zoom_out_btn"),
@@ -1109,12 +1262,13 @@ fun ArenaScreen(
                 triggerHaptic()
                 sim.toggleCameraLockToAim()
                 onUpdateSettings?.invoke { it.copy(cameraLockToAim = sim.hudCameraLockToAim) }
+                runCatching { focusRequester.requestFocus() }
               },
               label = { Text("LOCK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
               modifier = Modifier.height(48.dp).testTag("arena_cam_lock_btn"),
             )
             OutlinedButton(
-              onClick = { triggerHaptic(); sim.resetCameraRig() },
+              onClick = { triggerHaptic(); sim.resetCameraRig(); runCatching { focusRequester.requestFocus() } },
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
               modifier = Modifier.height(48.dp).testTag("arena_cam_reset_btn"),
@@ -1237,10 +1391,14 @@ fun ArenaScreen(
               )
             }
             !settings.simplifiedHud -> {
+              val altText = if (sim.hudFlying || sim.hudGliding || sim.hudJumping || sim.hudPlayerAltitude > 0.05f) {
+                " • ALT ${(sim.hudPlayerAltitude * 10f).toInt()}m"
+              } else ""
               Text(
-                text = "VAC ${sim.hudVacuumChargePct}% • SHARDS:${progression.blastShards + sim.blastShardsEarned}",
+                text = "VAC ${sim.hudVacuumChargePct}% • SHARDS:${progression.blastShards + sim.blastShardsEarned}$altText",
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.safeExfil,
+                modifier = Modifier.testTag("arena_altitude_badge"),
               )
             }
           }
@@ -1566,6 +1724,7 @@ fun ArenaScreen(
             val slideThreshSq = canvasSlideThreshPx * canvasSlideThreshPx
             awaitEachGesture {
               val down = awaitFirstDown(requireUnconsumed = false)
+              runCatching { focusRequester.requestFocus() }
               val w = size.width.toFloat().coerceAtLeast(1f)
               val h = size.height.toFloat().coerceAtLeast(1f)
               val downPos = down.position
@@ -1577,64 +1736,79 @@ fun ArenaScreen(
               var prevDragY = downPos.y
               var aimStarted = false
               var pinchUsed = false
-              while (true) {
-                val event = awaitPointerEvent()
-                val pressedChanges = event.changes.filter { it.pressed }
-                if (pressedChanges.size >= 2) {
-                  val zoomFactor = event.calculateZoom()
-                  if (zoomFactor.isFinite() && kotlin.math.abs(zoomFactor - 1f) > 0.004f) {
-                    sim.adjustCameraZoom((zoomFactor - 1f) * 1.15f)
-                    pinchUsed = true
-                  }
-                  event.changes.forEach { it.consume() }
-                  continue
-                }
-                val change = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
-                if (change == null || !change.pressed) {
-                  val elapsed = System.currentTimeMillis() - downMs
-                  val isTopDown = sim.hudCameraPerspective == CameraPerspective.TOP_DOWN
-                  if (!pinchUsed && isTopDown && maxDistSq >= slideThreshSq && elapsed <= 320L) {
-                    triggerHaptic()
-                    sim.triggerSlide(lastDx, lastDy)
-                  } else if (!pinchUsed && !aimStarted && maxDistSq < dragSlopSq && elapsed <= 280L) {
-                    triggerHaptic()
-                    val (wx0, wy0) = screenToWorldCoords(downPos.x, downPos.y, sim.cameraOriginX(), sim.cameraOriginY(), w, h)
-                    sim.handleWorldTap(wx0, wy0)
-                  }
-                  if (settings.touchCanvasAimEnabled) {
-                    sim.setTouchAim(0f, 0f, active = false)
-                  }
-                  break
-                }
-                val dx = change.position.x - downPos.x
-                val dy = change.position.y - downPos.y
-                lastDx = dx
-                lastDy = dy
-                val dSq = dx * dx + dy * dy
-                if (dSq > maxDistSq) maxDistSq = dSq
-                if (!pinchUsed && maxDistSq > dragSlopSq) {
-                  val stepDx = change.position.x - prevDragX
-                  val stepDy = change.position.y - prevDragY
-                  if (sim.hudCameraPerspective != CameraPerspective.TOP_DOWN) {
-                    sim.adjustCameraLook(stepDx * 0.0052f, -stepDy * 0.0028f)
-                    aimStarted = true
-                  } else if (settings.touchCanvasAimEnabled) {
-                    val cx = sim.cameraOriginX()
-                    val cy = sim.cameraOriginY()
-                    val (wx, wy) = screenToWorldCoords(change.position.x, change.position.y, cx, cy, w, h)
-                    sim.setTouchAim(wx, wy, active = true)
-                    if (!aimStarted) {
-                      sim.fireVolley(forceManual = true)
+              try {
+                while (true) {
+                  val event = awaitPointerEvent()
+                  val pressedChanges = event.changes.filter { it.pressed }
+                  if (pressedChanges.size >= 2) {
+                    val zoomFactor = event.calculateZoom()
+                    if (zoomFactor.isFinite() && kotlin.math.abs(zoomFactor - 1f) > 0.004f) {
+                      sim.adjustCameraZoom((zoomFactor - 1f) * 1.15f)
+                      pinchUsed = true
                     }
-                    aimStarted = true
-                  } else {
-                    sim.adjustCameraLook(stepDx * 0.0045f, -stepDy * 0.002f)
-                    aimStarted = true
+                    val track = event.changes.firstOrNull { it.id == down.id && it.pressed }
+                    if (track != null) {
+                      prevDragX = track.position.x
+                      prevDragY = track.position.y
+                    }
+                    event.changes.forEach { it.consume() }
+                    continue
                   }
+                  val change = event.changes.firstOrNull { it.id == down.id }
+                  if (change == null || !change.pressed) {
+                    val elapsed = System.currentTimeMillis() - downMs
+                    val isTopDown = sim.hudCameraPerspective == CameraPerspective.TOP_DOWN
+                    if (!pinchUsed && isTopDown && maxDistSq >= slideThreshSq && elapsed <= 320L) {
+                      triggerHaptic()
+                      sim.triggerSlide(lastDx, lastDy)
+                    } else if (!pinchUsed && !aimStarted && maxDistSq < dragSlopSq && elapsed <= 450L) {
+                      triggerHaptic()
+                      val camOx = sim.cameraOriginX()
+                      val camOy = sim.cameraOriginY()
+                      val (wx0, wy0) = screenToWorldCoords(downPos.x, downPos.y, camOx, camOy, w, h)
+                      val screenHit = findScreenTappedInteractiveTarget(downPos.x, downPos.y, sim, camOx, camOy, w, h)
+                      if (screenHit != null) {
+                        sim.handleScreenTapObject(screenHit.kind, screenHit.id, wx0, wy0)
+                      } else {
+                        sim.handleWorldTap(wx0, wy0)
+                      }
+                    }
+                    break
+                  }
+                  val dx = change.position.x - downPos.x
+                  val dy = change.position.y - downPos.y
+                  lastDx = dx
+                  lastDy = dy
+                  val dSq = dx * dx + dy * dy
+                  if (dSq > maxDistSq) maxDistSq = dSq
+                  if (!pinchUsed && maxDistSq > dragSlopSq) {
+                    val stepDx = change.position.x - prevDragX
+                    val stepDy = change.position.y - prevDragY
+                    if (sim.hudCameraPerspective != CameraPerspective.TOP_DOWN) {
+                      sim.adjustCameraLook(stepDx * 0.0052f, -stepDy * 0.0028f)
+                      aimStarted = true
+                    } else if (settings.touchCanvasAimEnabled) {
+                      val cx = sim.cameraOriginX()
+                      val cy = sim.cameraOriginY()
+                      val (wx, wy) = screenToWorldCoords(change.position.x, change.position.y, cx, cy, w, h)
+                      sim.setTouchAim(wx, wy, active = true)
+                      if (!aimStarted) {
+                        sim.fireVolley(forceManual = true)
+                      }
+                      aimStarted = true
+                    } else {
+                      sim.adjustCameraLook(stepDx * 0.0045f, -stepDy * 0.002f)
+                      aimStarted = true
+                    }
+                  }
+                  prevDragX = change.position.x
+                  prevDragY = change.position.y
+                  change.consume()
                 }
-                prevDragX = change.position.x
-                prevDragY = change.position.y
-                change.consume()
+              } finally {
+                if (settings.touchCanvasAimEnabled) {
+                  sim.setTouchAim(0f, 0f, active = false)
+                }
               }
             }
           }
@@ -1652,6 +1826,17 @@ fun ArenaScreen(
         activeCameraYawRad = sim.cameraYawRad
         activeCameraPitchBias = sim.cameraPitchBias
         activeCameraZoomMult = sim.hudCameraZoomMult
+        val layerBaseZ = when {
+          sim.isUnderground -> -0.65f
+          sim.isOnSkyPlatform -> 0.95f
+          else -> 0f
+        }
+        activeCameraBaseZ = layerBaseZ
+        activeFirstPersonEyeLiftZ = if (sim.hudCameraPerspective == CameraPerspective.FIRST_PERSON) {
+          (sim.playerZ - layerBaseZ).coerceAtLeast(-0.10f)
+        } else {
+          0f
+        }
         val resScale = canvasDensityScale(w, h)
         val worldAxis = worldAxisPx(w, h) * currentWorldViewZoom()
         val glowOn = settings.dynamicGlowEffects &&
@@ -1688,6 +1873,8 @@ fun ArenaScreen(
           ramGraphicsBudgetMb = settings.ramGraphicsBudgetMb,
           ramShaderCacheEnabled = settings.ramShaderCacheEnabled,
           animTimeTicks = sim.simTimeTicks,
+          isUnderground = sim.isUnderground,
+          consoleId = sim.collectionLaunch.consoleProfile.id,
         )
 
         drawSectionBiomesAndBorders(
@@ -1701,6 +1888,14 @@ fun ArenaScreen(
         )
 
         drawBuildingsAndTraps(
+          sim = sim,
+          camX = camX,
+          camY = camY,
+          glowOn = glowOn,
+          pulse = pulse,
+        )
+
+        drawSkyPlatforms(
           sim = sim,
           camX = camX,
           camY = camY,
@@ -1781,7 +1976,7 @@ fun ArenaScreen(
         for (i in 0 until sim.drops.size) {
           val d = sim.drops.getOrNull(i) ?: continue
           if (isBehindFirstPersonCamera(d.x, d.y, camX, camY)) continue
-          val pos = worldToPerspectiveScreen(d.x, d.y, camX, camY, w, h)
+          val pos = world3dToScreen(d.x, d.y, d.elevationZ, camX, camY, w, h)
           val dScale = perspectiveScaleForWorld(d.x, d.y, camX, camY, w, h)
           if (pos.x < -30f * resScale || pos.x > w + 30f * resScale || pos.y < -30f * resScale || pos.y > h + 30f * resScale) continue
           val dCol = when (d.kind) {
@@ -1830,7 +2025,7 @@ fun ArenaScreen(
         }
 
         if (sim.pulseRingRadius > 0f && !settings.reduceFlashes && sim.hudCameraPerspective != CameraPerspective.FIRST_PERSON) {
-          val pCenter = worldToPerspectiveScreen(sim.playerX, sim.playerY, camX, camY, w, h)
+          val pCenter = world3dToScreen(sim.playerX, sim.playerY, sim.playerZ, camX, camY, w, h)
           val pR = sim.pulseRingRadius * worldAxis * perspectiveScaleForWorld(sim.playerX, sim.playerY, camX, camY)
           if (pR.isFinite() && pR > 0f && pCenter.x.isFinite() && pCenter.y.isFinite()) {
             drawOval(
@@ -1861,7 +2056,7 @@ fun ArenaScreen(
           val bScale = perspectiveScaleForWorld(b.x, b.y, camX, camY, w, h)
           if (b.isEnemyShot) {
             if (isBehindFirstPersonCamera(b.x, b.y, camX, camY)) continue
-            val head = worldToPerspectiveScreen(b.x, b.y, camX, camY, w, h)
+            val head = world3dToScreen(b.x, b.y, b.elevationZ, camX, camY, w, h)
             if (head.x < -30f * resScale || head.x > w + 30f * resScale || head.y < -30f * resScale || head.y > h + 30f * resScale) continue
             val eShotCol = if (b.isMirroredElemental) b.damageType.color else palette.enemyShot
             if (glowOn) drawCircle(eShotCol.copy(alpha = 0.50f), radius = 11.5f * bScale, center = head)
@@ -1871,8 +2066,8 @@ fun ArenaScreen(
             }
           } else {
             val seg = clipSegmentToNearPlane(b.x - b.vx * 2.2f, b.y - b.vy * 2.2f, b.x, b.y, camX, camY) ?: continue
-            val tail = worldToPerspectiveScreen(seg.first.x, seg.first.y, camX, camY, w, h)
-            val head = worldToPerspectiveScreen(seg.second.x, seg.second.y, camX, camY, w, h)
+            val tail = world3dToScreen(seg.first.x, seg.first.y, b.elevationZ, camX, camY, w, h)
+            val head = world3dToScreen(seg.second.x, seg.second.y, b.elevationZ, camX, camY, w, h)
             if (head.x < -40f * resScale || head.x > w + 40f * resScale || head.y < -40f * resScale || head.y > h + 40f * resScale) continue
             val boltCol = if (settings.colorBlindMode == ColorBlindMode.NONE) b.color else palette.playerAccent
             if (glowOn) {
@@ -1905,7 +2100,7 @@ fun ArenaScreen(
         for (i in 0 until sim.hostiles.size) {
           val e = sim.hostiles.getOrNull(i) ?: continue
           if (isBehindFirstPersonCamera(e.x, e.y, camX, camY)) continue
-          val ePos = worldToPerspectiveScreen(e.x, e.y, camX, camY, w, h)
+          val ePos = world3dToScreen(e.x, e.y, e.elevationZ, camX, camY, w, h)
           if (ePos.x < -130f * resScale || ePos.x > w + 130f * resScale || ePos.y < -130f * resScale || ePos.y > h + 130f * resScale) continue
           val eScale = perspectiveScaleForWorld(e.x, e.y, camX, camY, w, h)
           drawArenaHostile(
@@ -1934,7 +2129,7 @@ fun ArenaScreen(
           val bot = sim.arenaBots.getOrNull(i) ?: continue
           if (bot.hp <= 0) continue
           if (isBehindFirstPersonCamera(bot.x, bot.y, camX, camY)) continue
-          val botOrigin = worldToPerspectiveScreen(bot.x, bot.y, camX, camY, w, h)
+          val botOrigin = world3dToScreen(bot.x, bot.y, bot.elevationZ, camX, camY, w, h)
           if (botOrigin.x < -50f * resScale || botOrigin.x > w + 50f * resScale || botOrigin.y < -50f * resScale || botOrigin.y > h + 50f * resScale) continue
           val botScale = perspectiveScaleForWorld(bot.x, bot.y, camX, camY, w, h)
           val botRingCol = if (bot.isAllied) palette.safeExfil else palette.dropBuff
@@ -2034,13 +2229,18 @@ fun ArenaScreen(
         val playerClip = when {
           settings.reduceMotion -> "idle"
           sim.hudInVehicle -> "idle"
+          sim.isClimbing || sim.climbAnimTicks > 0f -> "climb"
           sim.meleeCd > 22f || sim.hudSliding -> "lunge"
+          sim.isFlying -> "fly"
+          sim.isGliding -> "glide"
+          !sim.isGrounded -> "jump"
           sim.dashInvulnTicks > 12f -> "vault"
           sim.pulseRingRadius in 0.001f..0.22f || sim.magicWaveRadius in 0.001f..0.30f -> "slam"
-          isMoving -> "sprint"
-          else -> activeRig?.activeClip?.takeIf { it != "sprint" } ?: "idle"
+          sim.hudSprinting -> "sprint"
+          isMoving -> "run"
+          else -> activeRig?.activeClip?.takeIf { it !in setOf("sprint", "run", "climb", "fly", "glide", "jump") } ?: "idle"
         }
-        val rawPlayerScreen = worldToPerspectiveScreen(sim.playerX, sim.playerY, camX, camY, w, h)
+        val rawPlayerScreen = world3dToScreen(sim.playerX, sim.playerY, sim.playerZ, camX, camY, w, h)
         val playerPerspScale = perspectiveScaleForWorld(sim.playerX, sim.playerY, camX, camY, w, h)
         val playerScreen = when {
           sim.hudInVehicle -> Offset(rawPlayerScreen.x, rawPlayerScreen.y - 10f * playerPerspScale)
@@ -2211,15 +2411,17 @@ fun ArenaScreen(
               drawLine(lineCol, plotRadarUnbounded(0f, div), plotRadarUnbounded(ARENA_WORLD_SIZE, div), strokeWidth = lineW)
             }
 
-            for (bi in 0 until sim.buildings.size) {
-              val b = sim.buildings.getOrNull(bi) ?: continue
-              plotRadar(b.x + b.width * 0.5f, b.y + b.height * 0.5f)?.let { pt ->
-                drawCircle(if (b.explored) Color(0xFF00E676) else b.accentColor, radius = 2.5f * rScale, center = pt)
-              }
-            }
-            plotRadar(sim.baseX, sim.baseY)?.let { bPt ->
-              drawRect(color = Color(0xFF38BDF8), topLeft = Offset(bPt.x - 4f * rScale, bPt.y - 4f * rScale), size = Size(8f * rScale, 8f * rScale))
-            }
+            drawMiniRadarStructureBackground(
+              sim = sim,
+              radarCenter = radarCenter,
+              radarR = radarR,
+              radarScope = radarScope,
+              rScale = rScale,
+              radarPolyPath = radarPolyPath,
+              semiMapWaypoint = semiMapWaypoint,
+              plotUnbounded = ::plotRadarUnbounded,
+              plotBounded = ::plotRadar,
+            )
             val curActiveVehSpec = sim.activeVehicleSpec
             if (curActiveVehSpec != null && !sim.hudInVehicle) {
               plotRadar(sim.vehicleX, sim.vehicleY)?.let { vPt ->
@@ -2487,6 +2689,77 @@ fun ArenaScreen(
         }
       }
 
+      // Tap Mini-Radar in top-right corner to toggle the Translucent Semi Map
+      if (settings.showMiniRadar && !settings.simplifiedHud && !sim.hudRunEnded) {
+        Box(
+          modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(4.dp)
+            .size(92.dp)
+            .clip(CircleShape)
+            .clickable {
+              triggerHaptic()
+              showSemiMap = !showSemiMap
+            }
+            .testTag("arena_radar_tap_target"),
+        )
+      }
+
+      if (showSemiMap && !sim.hudRunEnded) {
+        ArenaSemiMapOverlay(
+          sim = sim,
+          accentColor = palette.playerAccent,
+          hostileColor = palette.hostile,
+          bossColor = palette.boss,
+          safeExfilColor = palette.safeExfil,
+          semiMapZoomed = semiMapZoomed,
+          waypoint = semiMapWaypoint,
+          onToggleZoom = {
+            triggerHaptic()
+            semiMapZoomed = !semiMapZoomed
+          },
+          onSetWaypoint = { wp ->
+            triggerHaptic()
+            semiMapWaypoint = wp
+          },
+          onClose = { showSemiMap = false },
+          modifier = Modifier.align(Alignment.Center),
+        )
+      }
+
+      val nearbyPrompt = sim.hudNearbyPrompt
+      if (nearbyPrompt != null && !sim.hudRunEnded) {
+        Surface(
+          onClick = {
+            triggerHaptic()
+            sim.interactNearestWorldObject()
+          },
+          shape = RoundedCornerShape(14.dp),
+          color = Color(0xE6FFD54F),
+          modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = if (mode.id == "sandbox") 64.dp else 10.dp)
+            .heightIn(min = 48.dp)
+            .border(1.5.dp, Color.Black.copy(alpha = 0.75f), RoundedCornerShape(14.dp))
+            .testTag("arena_context_interact_pill"),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Icon(AppIcons.Bolt, contentDescription = "Interact", tint = Color.Black, modifier = Modifier.size(18.dp))
+            Text(
+              text = "TAP: $nearbyPrompt",
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.ExtraBold,
+              color = Color.Black,
+              maxLines = 1,
+            )
+          }
+        }
+      }
+
       if (mode.id == "sandbox" && !sim.hudRunEnded && !settings.simplifiedHud) {
         Row(
           modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
@@ -2699,10 +2972,11 @@ fun ArenaScreen(
       modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
     ) {
       val cScale = settings.controllerScale.coerceIn(0.65f, 1.35f)
-      val stickDiameter = (58f * settings.joystickScale * cScale).coerceIn(50f, 92f).dp
-      val aimStickDiameter = (52f * settings.joystickScale * cScale).coerceIn(48f, 84f).dp
-      val puckDiameter = (22f * settings.joystickScale * cScale).coerceIn(18f, 34f).dp
-      val btnHeight = (48f * settings.buttonScale * cScale).coerceIn(48f, 56f).dp
+      val stickDiameter = (66f * settings.joystickScale * cScale).coerceIn(58f, 104f).dp
+      val aimStickDiameter = (60f * settings.joystickScale * cScale).coerceIn(54f, 96f).dp
+      val puckDiameter = (24f * settings.joystickScale * cScale).coerceIn(20f, 36f).dp
+      val btnHeight = (48f * settings.buttonScale * cScale).coerceIn(44f, 84f).dp
+      val btnMinWidth = (56f * settings.buttonScale * cScale).coerceIn(48f, 96f).dp
       val btnSpacing = settings.controllerSpacingDp.coerceIn(2, 10).dp
       val actionShape = when (settings.controllerButtonShape) {
         "gamepad_circle" -> CircleShape
@@ -2728,39 +3002,48 @@ fun ArenaScreen(
               shape = CircleShape,
             )
             .testTag("arena_joystick")
-            .pointerInput(sim, settings.joystickScale) {
+            .pointerInput(sim, settings.joystickScale, cScale) {
               awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
+                runCatching { focusRequester.requestFocus() }
                 fun updateStick(posX: Float, posY: Float) {
                   val cx = size.width / 2f
                   val cy = size.height / 2f
                   var nx = (posX - cx) / cx.coerceAtLeast(1f)
                   var ny = (posY - cy) / cy.coerceAtLeast(1f)
-                  val magSq = nx * nx + ny * ny
-                  if (magSq > 1f) {
-                    val mag = sqrt(magSq)
+                  val mag = sqrt(nx * nx + ny * ny)
+                  if (mag < 0.05f) {
+                    nx = 0f
+                    ny = 0f
+                  } else if (mag > 1f) {
                     nx /= mag
                     ny /= mag
+                  } else {
+                    val rescaled = ((mag - 0.05f) / 0.95f).coerceIn(0f, 1f)
+                    nx = (nx / mag) * rescaled
+                    ny = (ny / mag) * rescaled
                   }
                   sim.joyDx = nx
                   sim.joyDy = ny
                   thumbNormX = nx
                   thumbNormY = ny
                 }
-                down.consume()
-                updateStick(down.position.x, down.position.y)
-                while (true) {
-                  val event = awaitPointerEvent()
-                  val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
-                  if (ch == null || !ch.pressed) {
-                    sim.joyDx = 0f
-                    sim.joyDy = 0f
-                    thumbNormX = 0f
-                    thumbNormY = 0f
-                    break
+                touchStickActive = true
+                try {
+                  down.consume()
+                  updateStick(down.position.x, down.position.y)
+                  while (true) {
+                    val event = awaitPointerEvent()
+                    val ch = event.changes.firstOrNull { it.id == down.id }
+                    if (ch == null || !ch.pressed) {
+                      break
+                    }
+                    ch.consume()
+                    updateStick(ch.position.x, ch.position.y)
                   }
-                  ch.consume()
-                  updateStick(ch.position.x, ch.position.y)
+                } finally {
+                  touchStickActive = false
+                  syncKeyboardAxes()
                 }
               }
             },
@@ -2784,9 +3067,10 @@ fun ArenaScreen(
             .background(Color(0xFF1A1228).copy(alpha = settings.controllerOpacity.coerceIn(0.35f, 0.95f)))
             .border(1.4.dp, Color(0xFFFF3D71).copy(alpha = 0.85f), CircleShape)
             .testTag("arena_aim_joystick")
-            .pointerInput(sim, settings.joystickScale) {
+            .pointerInput(sim, settings.joystickScale, cScale) {
               awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
+                runCatching { focusRequester.requestFocus() }
                 fun updateAim(posX: Float, posY: Float) {
                   val cx = size.width / 2f
                   val cy = size.height / 2f
@@ -2818,24 +3102,29 @@ fun ArenaScreen(
                   aimNormX = nx
                   aimNormY = ny
                 }
-                down.consume()
-                updateAim(down.position.x, down.position.y)
-                if (sim.hudCameraPerspective == CameraPerspective.TOP_DOWN) {
-                  sim.fireVolley(forceManual = true)
-                }
-                while (true) {
-                  val event = awaitPointerEvent()
-                  val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
-                  if (ch == null || !ch.pressed) {
-                    sim.rightLookX = 0f
-                    sim.rightLookY = 0f
-                    sim.setTouchAim(0f, 0f, active = false)
-                    aimNormX = 0f
-                    aimNormY = 0f
-                    break
+                touchAimStickActive = true
+                try {
+                  down.consume()
+                  updateAim(down.position.x, down.position.y)
+                  if (sim.hudCameraPerspective == CameraPerspective.TOP_DOWN) {
+                    sim.fireVolley(forceManual = true)
                   }
-                  ch.consume()
-                  updateAim(ch.position.x, ch.position.y)
+                  while (true) {
+                    val event = awaitPointerEvent()
+                    val ch = event.changes.firstOrNull { it.id == down.id }
+                    if (ch == null || !ch.pressed) {
+                      break
+                    }
+                    ch.consume()
+                    updateAim(ch.position.x, ch.position.y)
+                  }
+                } finally {
+                  touchAimStickActive = false
+                  sim.rightLookX = 0f
+                  sim.rightLookY = 0f
+                  sim.setTouchAim(0f, 0f, active = false)
+                  aimNormX = 0f
+                  aimNormY = 0f
                 }
               }
             },
@@ -2901,7 +3190,7 @@ fun ArenaScreen(
             color = if (enabled) bgColor else bgColor.copy(alpha = 0.35f),
             modifier = Modifier
               .height(btnHeight.coerceAtLeast(48.dp))
-              .widthIn(min = 56.dp)
+              .widthIn(min = btnMinWidth.coerceAtLeast(48.dp))
               .clip(actionShape)
               .border(1.dp, fgColor.copy(alpha = 0.28f), actionShape)
               .combinedClickable(
@@ -2928,15 +3217,40 @@ fun ArenaScreen(
           }
         }
 
-        // Single Slim Row of Console/PC Multi-Action Buttons (Tap = Primary, Hold = Secondary)
+        // Streamlined Clean Row of 4 Core Action Buttons honoring user settings (A, B, X, Y)
+        fun actionLabel(action: String): Pair<String, String> = when (action) {
+          "fire" -> "ATK" to "FIRE"
+          "jump" -> "JUMP" to (if (sim.isGliding) "GLIDE" else if (!sim.isGrounded) "AIR" else "LEAP")
+          "fly" -> "FLY" to (if (sim.isFlying) "HOVER" else "WINGS")
+          "glide" -> "GLIDE" to (if (sim.isGliding) "FLOAT" else "WING")
+          "spirit_form" -> "SPIRIT" to (if (sim.isSpiritForm) "ACTIVE" else "FORM")
+          "spirit_strike" -> "ASTRAL" to "STRIKE"
+          "spirit_phase" -> "PHASE" to "BLINK"
+          "melee" -> "MELEE" to "STRIKE"
+          "power" -> "PWR" to "SPECIAL"
+          "magic" -> "SPELL" to activeSpellSpec.shortTag.take(4)
+          "spirit_heal" -> "HEAL" to "RESTORE"
+          "dash" -> "DASH" to "SLIDE"
+          "interact" -> (sim.hudNearbyPrompt?.take(7) ?: "USE") to "WPN"
+          "surge" -> "SURGE" to "BOOST"
+          "lethal" -> "LETHAL" to "EXPLODE"
+          "tactical" -> "TACT" to "SUPPORT"
+          "swap_wpn" -> "SWAP" to "WEAPON"
+          "pack" -> "PACK" to "PUNCH"
+          "aegis_ward" -> "AEGIS" to "BARRIER"
+          else -> action.take(5).uppercase() to "ACTION"
+        }
+
         Row(
-          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(btnSpacing),
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+          horizontalArrangement = Arrangement.SpaceEvenly,
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          // Button A (Default: Fire)
+          val (pA, sA) = actionLabel(settings.controllerActionA)
           ConsoleMultiButton(
-            primary = if (isConsolePad) "A:ATK" else "ATK",
-            secondary = if (sim.hudMeleeCdSec == 0) "MELEE" else "${sim.hudMeleeCdSec}s",
+            primary = if (isConsolePad) "A:$pA" else pA,
+            secondary = sA,
             bgColor = palette.playerAccent,
             fgColor = Color.Black,
             tag = "arena_fire_btn",
@@ -2944,16 +3258,19 @@ fun ArenaScreen(
               WeaponGlyphIcon(
                 weaponId = sim.loadout.weaponSpec.id,
                 accentColor = Color.Black,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
                 isWonder = sim.hudActiveWonder != null,
               )
             },
-            onTap = { sim.fireVolley(forceManual = true) },
+            onTap = { executeControllerAction(settings.controllerActionA) },
             onHold = { sim.triggerMeleeStrike() },
           )
+
+          // Button B (Default: Melee / Magic)
+          val (pB, sB) = actionLabel(settings.controllerActionB)
           ConsoleMultiButton(
-            primary = if (sim.hudMagicCdSec == 0) (if (isConsolePad) "RB:${activeSpellSpec.shortTag.take(3)}" else activeSpellSpec.shortTag.take(4)) else "${sim.hudMagicCdSec}s",
-            secondary = if (sim.hudCanSpiritHeal && sim.hudSpiritHealCdSec == 0) "HEAL" else "SPELL",
+            primary = if (isConsolePad) "B:$pB" else pB,
+            secondary = sB,
             bgColor = Color(activeSpellSpec.colorHex),
             fgColor = Color.Black,
             tag = "arena_magic_btn",
@@ -2961,16 +3278,10 @@ fun ArenaScreen(
               AbilityGlyphIcon(
                 abilityId = activeSpellSpec.id,
                 accentColor = Color.Black,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
               )
             },
-            onTap = {
-              if (sim.hudMana >= activeSpellSpec.manaCost && sim.hudMagicCdSec == 0) {
-                sim.triggerMagicSpell()
-              } else {
-                sim.cycleMagicSpell()
-              }
-            },
+            onTap = { executeControllerAction(settings.controllerActionB) },
             onHold = {
               if (sim.hudCanSpiritHeal && sim.hudShield < sim.effectiveMaxShield() * 0.75f && sim.hudSpiritHealCdSec == 0) {
                 sim.triggerSpiritThoughtHeal()
@@ -2979,9 +3290,12 @@ fun ArenaScreen(
               }
             },
           )
+
+          // Button X (Default: Interact / Power)
+          val (pX, sX) = actionLabel(settings.controllerActionX)
           ConsoleMultiButton(
-            primary = if (sim.hudPowerCdSec == 0) (if (isConsolePad) "X:PWR" else "PWR") else "${sim.hudPowerCdSec}s",
-            secondary = if (sim.hudLethalCdSec == 0 || sim.hudConsumableCdSec == 0) "SRG+LTH" else "CD",
+            primary = if (isConsolePad) "X:$pX" else pX,
+            secondary = sX,
             bgColor = Color(0xFF7C4DFF),
             fgColor = Color.White,
             tag = "arena_power_btn",
@@ -2989,196 +3303,316 @@ fun ArenaScreen(
               AbilityGlyphIcon(
                 abilityId = "power_nova",
                 accentColor = Color.White,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
               )
             },
-            onTap = { sim.triggerPower() },
-            onHold = {
-              sim.triggerConsumable()
-              if (sim.hudLethalCdSec == 0) sim.triggerLethal()
-              if (sim.hudTacticalCdSec == 0) sim.triggerTactical()
-            },
+            onTap = { executeControllerAction(settings.controllerActionX) },
+            onHold = { sim.triggerDash() },
           )
-          val lethalItem = sim.equippedLethalItem
+
+          // Button Y (Context Interact when near object, otherwise configured Y action)
+          val (pY, sY) = actionLabel(settings.controllerActionY)
+          val nearbyLabelY = sim.hudNearbyPrompt
           ConsoleMultiButton(
-            primary = if (sim.hudLethalCdSec == 0) sim.hudLethalName.take(6) else "${sim.hudLethalCdSec}s",
-            secondary = "LETHAL",
-            bgColor = Color(lethalItem.defaultColorHex),
-            fgColor = Color.Black,
-            tag = "arena_lethal_btn",
-            leadingIcon = {
-              EquipmentGlyphIcon(
-                equipmentId = lethalItem.id,
-                slotType = EquipmentSlotType.LETHAL,
-                accentColor = Color.Black,
-                modifier = Modifier.size(20.dp),
-              )
+            primary = if (nearbyLabelY != null) {
+              if (isConsolePad) "Y:${nearbyLabelY.take(7)}" else nearbyLabelY.take(9)
+            } else {
+              if (isConsolePad) "Y:$pY" else pY
             },
-            onTap = { sim.triggerLethal() },
-            onHold = { sim.triggerConsumable() },
-          )
-          val tacticalItem = sim.equippedTacticalItem
-          ConsoleMultiButton(
-            primary = if (sim.hudTacticalCdSec == 0) sim.hudTacticalName.take(6) else "${sim.hudTacticalCdSec}s",
-            secondary = "TACT",
-            bgColor = Color(tacticalItem.defaultColorHex),
-            fgColor = Color.Black,
-            tag = "arena_tactical_btn",
-            leadingIcon = {
-              EquipmentGlyphIcon(
-                equipmentId = tacticalItem.id,
-                slotType = EquipmentSlotType.TACTICAL,
-                accentColor = Color.Black,
-                modifier = Modifier.size(20.dp),
-              )
-            },
-            onTap = { sim.triggerTactical() },
-            onHold = { sim.triggerSpiritThoughtHeal() },
-          )
-          ConsoleMultiButton(
-            primary = sim.hudNearbyPrompt?.take(11) ?: "PK ${sim.hudPackTier}",
-            secondary = if (sim.hudNearbyPrompt != null) (if (isConsolePad) "Y:USE" else "TAP USE") else "WPN ${sim.activeWeaponIndex + 1}/${sim.equippedWeaponIds.size}",
-            bgColor = if (sim.hudNearbyPrompt != null) Color(0xFFFFD54F) else if (sim.hudPackTier >= com.example.data.model.PowerTier.MAX_TIER) Color(0xFF00E5FF) else Color(0xFFE040FB),
+            secondary = if (nearbyLabelY != null) "INTERACT" else sY,
+            bgColor = if (nearbyLabelY != null) Color(0xFFFFD54F) else Color(0xFF00E5FF),
             fgColor = Color.Black,
             tag = "arena_interact_btn",
             leadingIcon = {
-              if (sim.hudNearbyPrompt != null) {
-                Icon(AppIcons.Bolt, contentDescription = "Use", tint = Color.Black, modifier = Modifier.size(18.dp))
+              if (nearbyLabelY != null) {
+                Icon(AppIcons.Bolt, contentDescription = "Use", tint = Color.Black, modifier = Modifier.size(16.dp))
               } else {
-                PackAPunchGlyphIcon(accentColor = Color.Black, modifier = Modifier.size(18.dp))
+                PackAPunchGlyphIcon(accentColor = Color.Black, modifier = Modifier.size(16.dp))
               }
             },
             onTap = {
-              if (sim.hudNearbyPrompt != null) {
+              if (sim.hudNearbyPrompt != null || settings.controllerActionY == "interact") {
                 sim.interactNearestWorldObject()
               } else {
-                sim.upgradePackAPunch()
+                executeControllerAction(settings.controllerActionY)
               }
             },
             onHold = {
               sim.cycleActiveWeapon()
-              sim.triggerAllTraps()
-            },
-          )
-          ConsoleMultiButton(
-            primary = if (sim.hudSliding) "SLIDE!" else if (sim.hudSlideReady) "SLIDE" else "CD",
-            secondary = if (sim.hudCrouching) "CRCH" else "GLIDE",
-            bgColor = Color(0xFF00E5FF),
-            fgColor = Color.Black,
-            tag = "arena_slide_btn",
-            leadingIcon = {
-              AbilityGlyphIcon(
-                abilityId = "slide_glider",
-                accentColor = Color.Black,
-                modifier = Modifier.size(20.dp),
-              )
-            },
-            onTap = { sim.triggerSlide() },
-            onHold = { sim.toggleStance() },
-          )
-          ConsoleMultiButton(
-            primary = if (sim.hudDashReady) (if (isConsolePad) "B:DSH" else LocalGameStrings.current.dashLabel.take(4)) else "CD",
-            secondary = if (sim.hudBaseRaidActive) "RAID" else "WNDR",
-            bgColor = Color(0xFF00E676),
-            fgColor = Color.Black,
-            tag = "arena_dash_btn",
-            leadingIcon = {
-              AbilityGlyphIcon(
-                abilityId = "kyber_dash",
-                accentColor = Color.Black,
-                modifier = Modifier.size(20.dp),
-              )
-            },
-            onTap = { sim.triggerDash() },
-            onHold = {
-              if (!sim.hudBaseRaidActive) sim.triggerBaseDefenseRaid() else sim.activateEquippedWonderSlot()
-            },
-          )
-          ConsoleMultiButton(
-            primary = if (sim.hudAegisDomeActive) "DOME!" else if (sim.hudAegisDomeCdSec == 0) "AEGIS" else "${sim.hudAegisDomeCdSec}s",
-            secondary = "UPG",
-            bgColor = Color(0xFF38BDF8),
-            fgColor = Color.Black,
-            tag = "arena_aegis_btn",
-            leadingIcon = {
-              AbilityGlyphIcon(
-                abilityId = "soul_heal",
-                accentColor = Color.Black,
-                modifier = Modifier.size(20.dp),
-              )
-            },
-            onTap = { sim.triggerAegisBarrier() },
-            onHold = {
-              sim.openInGameXpMenu()
-              showFieldUpgradesDialog = true
-            },
-          )
-          ConsoleMultiButton(
-            primary = sim.hudActiveDamageType.shortTag,
-            secondary = if (sim.hudAutoFire) "AUTO" else "MAN",
-            bgColor = Color(0xFF172036),
-            fgColor = sim.hudActiveDamageType.color,
-            tag = "arena_prism_cycle_btn",
-            leadingIcon = {
-              ElementalPrismGlyphIcon(
-                accentColor = sim.hudActiveDamageType.color,
-                modifier = Modifier.size(18.dp),
-              )
-            },
-            onTap = { sim.cycleElementalPrism() },
-            onHold = { sim.hudAutoFire = !sim.hudAutoFire },
-          )
-          val vdx = sim.vehicleX - sim.playerX
-          val vdy = sim.vehicleY - sim.playerY
-          val nearVeh = (vdx * vdx + vdy * vdy) <= 0.32f * 0.32f
-          ConsoleMultiButton(
-            primary = if (sim.hudInVehicle) "EXIT" else if (nearVeh) "DRIVE" else "CALL",
-            secondary = "VEH",
-            bgColor = if (sim.hudInVehicle) Color(0xFFFF9100) else Color(sim.activeVehicleSpec?.accentHex ?: 0xFF38BDF8),
-            fgColor = Color.Black,
-            enabled = sim.activeVehicleSpec != null,
-            tag = "arena_vehicle_btn",
-            leadingIcon = {
-              Icon(AppIcons.VehicleFleet, contentDescription = "Vehicle", tint = Color.Black, modifier = Modifier.size(18.dp))
-            },
-            onTap = { sim.toggleOrCallVehicle() },
-            onHold = { sim.toggleOrCallVehicle() },
-          )
-          ConsoleMultiButton(
-            primary = "PAD",
-            secondary = if (sim.hudCrouching) "CRCH" else if (sim.gtaLockOnEnabled) "LOCK" else "FREE",
-            bgColor = Color(0xFF141C2E),
-            fgColor = Color(0xFFE2E8F0),
-            tag = "arena_pad_tune_btn",
-            leadingIcon = {
-              Icon(AppIcons.Gamepad, contentDescription = "Controller Pad", tint = Color(0xFFE2E8F0), modifier = Modifier.size(18.dp))
-            },
-            onTap = {
-              if (onUpdateSettings != null) showQuickControllerDialog = true else onOpenSettings()
-            },
-            onHold = {
-              sim.toggleLockOn()
-              sim.toggleStance()
+              sim.triggerSlide()
             },
           )
         }
       }
 
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp).testTag("arena_controls_deck"),
-        horizontalArrangement = Arrangement.spacedBy(btnSpacing),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        if (settings.leftHandedDeck) {
-          aimStickWidget()
-          Box(modifier = Modifier.weight(1f)) { actionsWidget() }
-          if (settings.controllerShowDpad) dpadWidget()
-          stickWidget()
-        } else {
-          stickWidget()
-          if (settings.controllerShowDpad) dpadWidget()
-          Box(modifier = Modifier.weight(1f)) { actionsWidget() }
-          aimStickWidget()
+      Column(modifier = Modifier.fillMaxWidth()) {
+        // Dedicated Quick Mobility & Spiritual Deck (Normal Jump, Free Flight, Glider, Spirit Form & Phase Blink)
+        @OptIn(ExperimentalFoundationApi::class)
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .testTag("arena_mobility_deck"),
+          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          // 1. Normal Jump Button
+          val jumpBg = if (!sim.isGrounded || sim.jumpOffsetZ > 0.05f) Color(0xFF00E5FF) else Color(0xFF263859)
+          val jumpText = when {
+            sim.isGliding -> "GLIDING"
+            sim.isFlying -> "ASC+"
+            !sim.isGrounded -> "DOUBLE"
+            else -> "JUMP"
+          }
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = jumpBg.copy(alpha = if (!sim.isGrounded) 0.92f else 0.78f),
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, if (!sim.isGrounded) Color.White else Color(0xFF4FC3F7)),
+            modifier = Modifier
+              .height(48.dp)
+              .widthIn(min = 58.dp)
+              .clip(RoundedCornerShape(8.dp))
+              .combinedClickable(
+                onClick = {
+                  triggerHaptic()
+                  sim.triggerJump()
+                },
+                onLongClick = {
+                  triggerHaptic()
+                  sim.toggleGlide()
+                },
+              )
+              .testTag("arena_jump_btn"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text("⬆", style = MaterialTheme.typography.titleSmall, color = if (!sim.isGrounded) Color.Black else Color.White)
+              Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(jumpText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (!sim.isGrounded) Color.Black else Color.White)
+                Text(if (sim.isGliding) "FLOAT" else "LEAP", style = MaterialTheme.typography.labelSmall, color = if (!sim.isGrounded) Color.Black.copy(alpha = 0.7f) else Color(0xFFB0BEC5))
+              }
+            }
+          }
+
+          // 2. Free Flight Toggle Button (shows live Altitude; long-press lands)
+          val flyActive = sim.isFlying
+          val altMeters = (sim.hudPlayerAltitude * 10f).toInt()
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = if (flyActive) Color(0xFFFFD54F) else Color(0xFF1E283E).copy(alpha = 0.78f),
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, if (flyActive) Color.White else Color(0xFFFFB74D)),
+            modifier = Modifier
+              .height(48.dp)
+              .widthIn(min = 58.dp)
+              .clip(RoundedCornerShape(8.dp))
+              .combinedClickable(
+                onClick = {
+                  triggerHaptic()
+                  sim.toggleFly()
+                },
+                onLongClick = {
+                  triggerHaptic()
+                  if (sim.isFlying) sim.landFromFlight() else sim.toggleFly()
+                },
+              )
+              .testTag("arena_fly_btn"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text("🦅", style = MaterialTheme.typography.titleSmall)
+              Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (flyActive) "HOVER" else "FLY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (flyActive) Color.Black else Color.White)
+                Text(if (flyActive) "${altMeters}m" else "OFF", style = MaterialTheme.typography.labelSmall, color = if (flyActive) Color.Black.copy(alpha = 0.75f) else Color(0xFFFFB74D))
+              }
+            }
+          }
+
+          // 2b. Hold-to-Ascend & Hold-to-Descend Flight Altitude Thrusters (visible during Free Flight)
+          if (flyActive) {
+            Surface(
+              shape = RoundedCornerShape(8.dp),
+              color = if (sim.flyVerticalInput > 0.1f) Color(0xFF00E5FF) else Color(0xFF1A3A52).copy(alpha = 0.88f),
+              border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF00E5FF)),
+              modifier = Modifier
+                .height(48.dp)
+                .widthIn(min = 54.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .pointerInput(sim) {
+                  detectTapGestures(
+                    onPress = {
+                      triggerHaptic()
+                      sim.setFlightVerticalAxis(1f)
+                      try {
+                        tryAwaitRelease()
+                      } finally {
+                        sim.setFlightVerticalAxis(0f)
+                      }
+                    },
+                  )
+                }
+                .testTag("arena_fly_ascend_btn"),
+            ) {
+              Column(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+              ) {
+                Text("UP ↑", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (sim.flyVerticalInput > 0.1f) Color.Black else Color(0xFF80D8FF))
+                Text("RISE", style = MaterialTheme.typography.labelSmall, color = if (sim.flyVerticalInput > 0.1f) Color.Black.copy(alpha = 0.75f) else Color.White)
+              }
+            }
+
+            Surface(
+              shape = RoundedCornerShape(8.dp),
+              color = if (sim.flyVerticalInput < -0.1f) Color(0xFFFFAB40) else Color(0xFF2B2438).copy(alpha = 0.88f),
+              border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFFFFAB40)),
+              modifier = Modifier
+                .height(48.dp)
+                .widthIn(min = 54.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .pointerInput(sim) {
+                  detectTapGestures(
+                    onPress = {
+                      triggerHaptic()
+                      sim.setFlightVerticalAxis(-1f)
+                      try {
+                        tryAwaitRelease()
+                      } finally {
+                        sim.setFlightVerticalAxis(0f)
+                      }
+                    },
+                  )
+                }
+                .testTag("arena_fly_descend_btn"),
+            ) {
+              Column(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+              ) {
+                Text("DN ↓", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (sim.flyVerticalInput < -0.1f) Color.Black else Color(0xFFFFD54F))
+                Text("LAND", style = MaterialTheme.typography.labelSmall, color = if (sim.flyVerticalInput < -0.1f) Color.Black.copy(alpha = 0.75f) else Color.White)
+              }
+            }
+          }
+
+          // 3. Glider Deploy / Stow Button
+          val glideActive = sim.isGliding
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = if (glideActive) Color(0xFF80D8FF) else Color(0xFF1B2B38).copy(alpha = 0.78f),
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, if (glideActive) Color.White else Color(0xFF80DEEA)),
+            modifier = Modifier
+              .height(48.dp)
+              .widthIn(min = 58.dp)
+              .clip(RoundedCornerShape(8.dp))
+              .clickable {
+                triggerHaptic()
+                sim.toggleGlide()
+              }
+              .testTag("arena_glide_btn"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text("🪂", style = MaterialTheme.typography.titleSmall)
+              Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("GLIDE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (glideActive) Color.Black else Color.White)
+                Text(if (glideActive) "ACTIVE" else "FLOAT", style = MaterialTheme.typography.labelSmall, color = if (glideActive) Color.Black.copy(alpha = 0.7f) else Color(0xFF80DEEA))
+              }
+            }
+          }
+
+          // 4. Spiritual Form Toggle / Long Click for Astral Strike
+          val spiritActive = sim.isSpiritForm
+          val spiritCdSec = (sim.spiritFormCd / 60f).toInt()
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = if (spiritActive) Color(0xFFE040FB) else Color(0xFF2C1E3C).copy(alpha = 0.78f),
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, if (spiritActive) Color.White else Color(0xFFCE93D8)),
+            modifier = Modifier
+              .height(48.dp)
+              .widthIn(min = 60.dp)
+              .clip(RoundedCornerShape(8.dp))
+              .combinedClickable(
+                onClick = {
+                  triggerHaptic()
+                  sim.triggerSpiritForm()
+                },
+                onLongClick = {
+                  triggerHaptic()
+                  sim.triggerSpiritStrike()
+                },
+              )
+              .testTag("arena_spirit_btn"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text("✨", style = MaterialTheme.typography.titleSmall)
+              Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (spiritActive) "SPIRIT" else "ASTRAL", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (spiritActive) Color.Black else Color.White)
+                Text(if (spiritActive) "ACTIVE" else if (spiritCdSec > 0) "${spiritCdSec}s" else "FORM", style = MaterialTheme.typography.labelSmall, color = if (spiritActive) Color.Black.copy(alpha = 0.7f) else Color(0xFFCE93D8))
+              }
+            }
+          }
+
+          // 5. Spirit Phase Blink Dash Button
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = Color(0xFF1A237E).copy(alpha = 0.78f),
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF536DFE)),
+            modifier = Modifier
+              .height(48.dp)
+              .widthIn(min = 58.dp)
+              .clip(RoundedCornerShape(8.dp))
+              .clickable {
+                triggerHaptic()
+                sim.triggerSpiritPhaseDash()
+              }
+              .testTag("arena_spirit_phase_btn"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text("⚡", style = MaterialTheme.typography.titleSmall, color = Color(0xFF00E5FF))
+              Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("PHASE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("BLINK", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8C9EFF))
+              }
+            }
+          }
+        }
+
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp).testTag("arena_controls_deck"),
+          horizontalArrangement = Arrangement.spacedBy(btnSpacing),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          if (settings.leftHandedDeck) {
+            aimStickWidget()
+            Box(modifier = Modifier.weight(1f)) { actionsWidget() }
+            if (settings.controllerShowDpad) dpadWidget()
+            stickWidget()
+          } else {
+            stickWidget()
+            if (settings.controllerShowDpad) dpadWidget()
+            Box(modifier = Modifier.weight(1f)) { actionsWidget() }
+            aimStickWidget()
+          }
         }
       }
     }
@@ -3186,7 +3620,11 @@ fun ArenaScreen(
     if (showQuickControllerDialog && onUpdateSettings != null) {
       val styleChoices = listOf("console_gamepad" to "Console Gamepad", "codm_tactical" to "CoDM Tactical", "floating_classic" to "Floating Classic")
       val shapeChoices = listOf("gamepad_circle" to "Circle", "tactical_hex" to "Hex", "pill" to "Pill")
-      val actionChoices = listOf("fire", "melee", "power", "aegis_ward", "magic", "spirit_heal", "dash", "interact", "surge", "lethal", "tactical", "wonder", "traps", "swap_wpn", "pack", "base_raid")
+      val actionChoices = listOf(
+        "fire", "jump", "fly", "glide", "spirit_form", "spirit_strike", "spirit_phase",
+        "melee", "power", "aegis_ward", "magic", "spirit_heal", "dash", "interact",
+        "surge", "lethal", "tactical", "wonder", "traps", "swap_wpn", "pack", "base_raid"
+      )
       AlertDialog(
         onDismissRequest = { showQuickControllerDialog = false },
         title = { Text("CUSTOMIZE CONTROLLER DECK", fontWeight = FontWeight.Bold) },

@@ -34,4 +34,16 @@
     <string name="export_prisma_scene_btn">Export Prisma3D Scene (.PRISMA)</string>
     <string name="export_prisma_bundle_btn">Export Prisma3D Package (.P3D)</string>
     <string name="export_prisma_obj_btn">Export 3D Wavefront Mesh (.OBJ)</string>
+    <string name="collections_deck_title">GAME COLLECTIONS &amp; REBUILT CONSOLES DECK</string>
+    <string name="collections_deck_subtitle">Mount your own game files (.iso, .pkg, .nsp, .xex, .ff, .vdf, .gcol) or play with built-in Game Collections files across rebuilt console environments.</string>
+    <string name="collections_import_any_btn">Import Game File (Auto-Detect)</string>
+    <string name="collections_import_file_btn">Import File</string>
+    <string name="collections_use_builtin_btn">Use Collection File</string>
+    <string name="collections_export_gcol_btn">Export .GCOL</string>
+    <string name="collections_play_btn">Play</string>
+    <string name="cd_collections_console_card">Select rebuilt hardware console environment</string>
+    <string name="collections_rewards_title">MULTI-PLATFORM GIFT CARDS (STEAM, PLAYSTATION, XBOX, AMAZON &amp; MORE)</string>
+    <string name="collections_rewards_subtitle">Complete challenging Game Collections tasks to unlock gift cards usable on Steam, PlayStation, Xbox, Amazon, Nintendo eShop, Google Play, Apple, Best Buy, GameStop, Walmart &amp; Target in Small ($25–$75), Normal ($100–$200), and Big ($310–$350) amounts.</string>
+    <string name="collections_rewards_disclaimer">Note: Offline devices cannot generate live third-party currency balances for free. Rewards without a creator-loaded platform code dispense a local preview certificate; load real purchased gift card codes in the Stock Manager below to dispense live codes upon challenge completion.</string>
+    <string name="cd_collections_rewards_vault">Multi-platform gift card rewards section</string>
 </resources>

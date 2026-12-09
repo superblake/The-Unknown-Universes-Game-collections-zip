@@ -54,8 +54,15 @@ object FirestoreSyncCodec {
     return if (cleaned.isNotEmpty() && validDocIdRegex.matches(cleaned)) cleaned else "${fallbackPrefix}_item"
   }
 
+  fun normalizeCallsignInput(raw: String?): String =
+    raw.orEmpty()
+      .replace(Regex("[\\p{Cntrl}]"), "")
+      .replace(Regex("\\s+"), " ")
+      .trim()
+      .take(30)
+
   fun sanitizeCallsign(raw: String?): String {
-    val trimmed = raw?.trim().orEmpty().take(30)
+    val trimmed = normalizeCallsignInput(raw)
     return if (trimmed.length >= 2) trimmed else "VanguardPrime"
   }
 

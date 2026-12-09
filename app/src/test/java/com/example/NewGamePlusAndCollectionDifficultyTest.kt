@@ -458,8 +458,8 @@ class NewGamePlusAndCollectionDifficultyTest {
     composeRule.onNodeWithTag("arena_place_bld_0").performTouchInput { longClick() }
     composeRule.waitForIdle()
 
-    // Cycle Elemental Prism button from AUTO to KINETIC -> ENERGY
-    composeRule.onNodeWithTag("arena_prism_cycle_btn").assertIsDisplayed().performClick()
+    // Cycle Elemental Prism chip from AUTO to KINETIC -> ENERGY
+    composeRule.onNodeWithTag("arena_hud_prism_chip").assertIsDisplayed().performClick()
     composeRule.waitForIdle()
     composeRule.onNodeWithText("PRISM:", substring = true).assertIsDisplayed()
   }

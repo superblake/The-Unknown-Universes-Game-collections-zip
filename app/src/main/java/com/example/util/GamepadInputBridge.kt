@@ -42,14 +42,6 @@ object GamepadInputBridge {
       (src and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
     if (!isPad || event.action != MotionEvent.ACTION_MOVE) return false
 
-    val lx = applyDeadzone(event.getAxisValue(MotionEvent.AXIS_X))
-    val ly = applyDeadzone(event.getAxisValue(MotionEvent.AXIS_Y))
-    val hatX = applyDeadzone(event.getAxisValue(MotionEvent.AXIS_HAT_X))
-    val hatY = applyDeadzone(event.getAxisValue(MotionEvent.AXIS_HAT_Y))
-
-    val effLx = if (lx != 0f || ly != 0f) lx else hatX
-    val effLy = if (lx != 0f || ly != 0f) ly else hatY
-
     val rz = event.getAxisValue(MotionEvent.AXIS_Z)
     val rrz = event.getAxisValue(MotionEvent.AXIS_RZ)
     val rrx = event.getAxisValue(MotionEvent.AXIS_RX)
@@ -61,23 +53,69 @@ object GamepadInputBridge {
     val l2 = maxOf(
       event.getAxisValue(MotionEvent.AXIS_LTRIGGER),
       event.getAxisValue(MotionEvent.AXIS_BRAKE),
-    ).coerceIn(0f, 1f)
+    )
     val r2 = maxOf(
       event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
       event.getAxisValue(MotionEvent.AXIS_GAS),
-    ).coerceIn(0f, 1f)
+    )
 
-    _state.value = _state.value.copy(
+    return applyMotionAxes(
+      rawLx = event.getAxisValue(MotionEvent.AXIS_X),
+      rawLy = event.getAxisValue(MotionEvent.AXIS_Y),
+      rawHatX = event.getAxisValue(MotionEvent.AXIS_HAT_X),
+      rawHatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y),
+      rawRx = rawRx,
+      rawRy = rawRy,
+      rawL2 = l2,
+      rawR2 = r2,
+      deviceName = event.device?.name,
+    )
+  }
+
+  internal fun applyMotionAxes(
+    rawLx: Float,
+    rawLy: Float,
+    rawHatX: Float = 0f,
+    rawHatY: Float = 0f,
+    rawRx: Float = 0f,
+    rawRy: Float = 0f,
+    rawL2: Float = 0f,
+    rawR2: Float = 0f,
+    deviceName: String? = null,
+  ): Boolean {
+    val lx = applyDeadzone(rawLx)
+    val ly = applyDeadzone(rawLy)
+    val hatX = applyDeadzone(rawHatX)
+    val hatY = applyDeadzone(rawHatY)
+
+    val effLx = (if (lx != 0f || ly != 0f) lx else hatX).coerceIn(-1f, 1f)
+    val effLy = (if (lx != 0f || ly != 0f) ly else hatY).coerceIn(-1f, 1f)
+    val rx = applyDeadzone(rawRx).coerceIn(-1f, 1f)
+    val ry = applyDeadzone(rawRy).coerceIn(-1f, 1f)
+    val l2 = rawL2.coerceIn(0f, 1f)
+    val r2 = rawR2.coerceIn(0f, 1f)
+
+    val hasActiveInput = effLx != 0f || effLy != 0f || rx != 0f || ry != 0f || l2 > 0.05f || r2 > 0.05f
+    val cur = _state.value
+    if (!cur.connected && !hasActiveInput) {
+      return false
+    }
+
+    _state.value = cur.copy(
       connected = true,
-      deviceName = event.device?.name ?: "Controller",
-      leftX = effLx.coerceIn(-1f, 1f),
-      leftY = effLy.coerceIn(-1f, 1f),
-      rightX = applyDeadzone(rawRx).coerceIn(-1f, 1f),
-      rightY = applyDeadzone(rawRy).coerceIn(-1f, 1f),
+      deviceName = deviceName ?: cur.deviceName.ifBlank { "Controller" },
+      leftX = effLx,
+      leftY = effLy,
+      rightX = rx,
+      rightY = ry,
       l2Trigger = l2,
       r2Trigger = r2,
     )
-    return true
+    return hasActiveInput || cur.connected
+  }
+
+  fun resetStateForTesting() {
+    _state.value = GamepadState()
   }
 
   fun onKeyEvent(event: KeyEvent): Boolean {

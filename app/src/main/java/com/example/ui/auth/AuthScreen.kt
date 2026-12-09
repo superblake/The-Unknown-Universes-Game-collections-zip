@@ -68,6 +68,7 @@ fun AuthScreen(
   selectedLanguageCode: String = AppLanguage.ENGLISH.code,
   onSelectLanguage: (String) -> Unit = {},
   onBootLocalOperator: (callsign: String) -> Unit,
+  onExplicitCallsignBoot: ((callsign: String) -> Unit)? = null,
 ) {
   val strings = LocalGameStrings.current
   val activeLang = AppLanguage.fromCode(selectedLanguageCode)
@@ -82,9 +83,18 @@ fun AuthScreen(
 
   val handleGoogleSignInSuccess: (String?) -> Unit = { googleName ->
     isGoogleSigningIn = false
-    val resolved = googleName?.trim()?.takeIf { it.length >= 2 }?.take(30)
-      ?: callsign.trim().takeIf { it.length >= 2 }
-      ?: "VanguardPrime"
+    val typed = com.example.data.remote.FirestoreSyncCodec.normalizeCallsignInput(callsign)
+    val typedCustom = typed.length >= 2 &&
+      !typed.equals(initialCallsign.trim(), ignoreCase = false) &&
+      !typed.equals("VanguardPrime", ignoreCase = true)
+    val resolved = if (typedCustom) {
+      onExplicitCallsignBoot?.invoke(typed)
+      typed
+    } else {
+      googleName?.trim()?.takeIf { it.length >= 2 }?.take(30)
+        ?: typed.takeIf { it.length >= 2 }
+        ?: "VanguardPrime"
+    }
     onBootLocalOperator(resolved)
   }
 
@@ -347,11 +357,12 @@ fun AuthScreen(
 
             Button(
               onClick = {
-                val trimmed = callsign.trim()
+                val trimmed = com.example.data.remote.FirestoreSyncCodec.normalizeCallsignInput(callsign)
                 if (trimmed.length < 2) {
                   authNotice = null
                   validationError = "Enter a callsign with at least 2 characters."
                 } else {
+                  onExplicitCallsignBoot?.invoke(trimmed)
                   onBootLocalOperator(trimmed)
                 }
               },

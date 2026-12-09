@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -164,6 +167,13 @@ fun OsDesktopScreen(
   appSettings: AppSettings = AppSettings(),
   onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {},
   onSelectLanguage: (String) -> Unit = {},
+  onSelectConsolePreset: (String) -> Unit = {},
+  onSelectConsoleForGame: (String, String) -> Unit = { _, _ -> },
+  onImportCollectionGameFile: (com.example.data.model.ImportedCollectionGameFile) -> Unit = {},
+  onClearImportedGameFile: (String) -> Unit = {},
+  onLaunchCollectionGame: (String, String?) -> Unit = { wid, _ -> onSelectUniverse(wid); onLaunchArena() },
+  onClaimGiftCardReward: (String, String, String) -> Unit = { _, _, _ -> },
+  onLoadGiftCardStockCode: (String, String, String) -> Unit = { _, _, _ -> },
   onSignOut: () -> Unit,
 ) {
   val gameStrings = LocalGameStrings.current
@@ -178,6 +188,8 @@ fun OsDesktopScreen(
   var showCodesDialog by remember { mutableStateOf(false) }
   var showCustomModeDialog by remember { mutableStateOf(false) }
   var showLanguageDialog by remember { mutableStateOf(false) }
+  var showOsBrowserDialog by remember { mutableStateOf(false) }
+  var showOsCustomizationDialog by remember { mutableStateOf(false) }
   var callsignDraft by remember(profile.callsign) { mutableStateOf(profile.callsign) }
   val claimableAchievements = achievements.count { it.unlocked && !it.claimed }
   val haptic = LocalHapticFeedback.current
@@ -187,11 +199,17 @@ fun OsDesktopScreen(
     activeWallpaperPath,
     maxDim = activeResMode.bitmapMaxDim.coerceIn(720, 1440),
   )
-  val wallpaperGradient = when (profile.osWallpaperIndex.toInt() % 4) {
-    1 -> listOf(Color(0xFF0A0718), Color(0xFF1A0F36), Color(0xFF070A12))
-    2 -> listOf(Color(0xFF14070D), Color(0xFF280D1B), Color(0xFF070A12))
-    3 -> listOf(Color(0xFF071418), Color(0xFF0E2933), Color(0xFF070A12))
-    else -> listOf(Color(0xFF070A12), Color(0xFF0F1A33), Color(0xFF070A12))
+  val wallpaperGradient = when (appSettings.osDesktopTheme) {
+    "cyber_neon" -> listOf(Color(0xFF031614), Color(0xFF092925), Color(0xFF030A0A))
+    "stealth_black" -> listOf(Color(0xFF000000), Color(0xFF080808), Color(0xFF000000))
+    "retro_plasma" -> listOf(Color(0xFF160322), Color(0xFF2C0B40), Color(0xFF0C0214))
+    "desert_camo" -> listOf(Color(0xFF17130B), Color(0xFF2E2616), Color(0xFF0E0C06))
+    else -> when (profile.osWallpaperIndex.toInt() % 4) {
+      1 -> listOf(Color(0xFF0A0718), Color(0xFF1A0F36), Color(0xFF070A12))
+      2 -> listOf(Color(0xFF14070D), Color(0xFF280D1B), Color(0xFF070A12))
+      3 -> listOf(Color(0xFF071418), Color(0xFF0E2933), Color(0xFF070A12))
+      else -> listOf(Color(0xFF070A12), Color(0xFF0F1A33), Color(0xFF070A12))
+    }
   }
 
   BoxWithConstraints(
@@ -272,14 +290,17 @@ fun OsDesktopScreen(
                   modifier = Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF00E676))
                 )
                 Text(
-                  text = "UNKNOWNOS // ${profile.callsign.uppercase()}",
+                  text = "UNKNOWNOS // ${profile.callsign.uppercase()} • ${appSettings.osDesktopTheme.replace('_', ' ').uppercase()} • ${appSettings.osPreferredBrowser.uppercase()}",
                   style = MaterialTheme.typography.labelSmall,
                   color = MaterialTheme.colorScheme.onSurface,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
                 IconButton(
-                  onClick = { showCallsignDialog = true },
+                  onClick = {
+                    callsignDraft = profile.callsign
+                    showCallsignDialog = true
+                  },
                   modifier = Modifier.size(48.dp).testTag("edit_callsign_btn"),
                 ) {
                   Icon(
@@ -413,6 +434,22 @@ fun OsDesktopScreen(
               subtitle = "Stargate Ops",
               accent = Color(0xFF00E676),
               onClick = onOpenMissions,
+            )
+            OsDockChip(
+              modifier = Modifier.widthIn(min = 76.dp).testTag("os_dock_browsers"),
+              icon = AppIcons.Public,
+              label = "BROWSERS",
+              subtitle = "Free / Web",
+              accent = Color(0xFF00E5FF),
+              onClick = { showOsBrowserDialog = true },
+            )
+            OsDockChip(
+              modifier = Modifier.widthIn(min = 76.dp).testTag("os_dock_themes"),
+              icon = AppIcons.Palette,
+              label = "OS THEMES",
+              subtitle = "Desktop UI",
+              accent = Color(0xFFE040FB),
+              onClick = { showOsCustomizationDialog = true },
             )
             OsDockChip(
               modifier = Modifier.widthIn(min = 72.dp),
@@ -685,6 +722,23 @@ fun OsDesktopScreen(
           accent = Color(0xFF00E676),
         )
       }
+    }
+
+    // Rebuilt Game Collections, Hardware Consoles, Console Environments & File Importer Deck
+    item {
+      GameCollectionConsoleCard(
+        activeUniverseId = profile.activeUniverseId,
+        activeConsolePresetId = profile.consolePreset,
+        progression = progression,
+        onSelectConsolePreset = onSelectConsolePreset,
+        onSelectConsoleForGame = onSelectConsoleForGame,
+        onImportCollectionGameFile = onImportCollectionGameFile,
+        onClearImportedGameFile = onClearImportedGameFile,
+        onLaunchCollectionGame = onLaunchCollectionGame,
+        onStatusMessage = onStatusMessage,
+        onClaimGiftCardReward = onClaimGiftCardReward,
+        onLoadGiftCardStockCode = onLoadGiftCardStockCode,
+      )
     }
 
     // Playable Original, Batman, Spider-Man & Crossover Characters Quick-Swap Strip
@@ -1820,31 +1874,50 @@ fun OsDesktopScreen(
   }
 
   if (showCallsignDialog) {
+    val normalizedDraft = com.example.data.remote.FirestoreSyncCodec.normalizeCallsignInput(callsignDraft)
+    val isValidDraft = normalizedDraft.length >= 2
     AlertDialog(
       onDismissRequest = { showCallsignDialog = false },
-      title = { Text("Update Operator Callsign") },
+      title = { Text("Change Player Username") },
       text = {
         val callsignScroll = rememberScrollState()
         ScrollbarColumnContainer(scrollState = callsignScroll, modifier = Modifier.fillMaxWidth()) {
-          Column(modifier = Modifier.fillMaxWidth().verticalScroll(callsignScroll)) {
+          Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(callsignScroll),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = "All your saved data (Blue Essence, Level, Stars, Weapons, Rigs, Custom Maps, Outfits, Clan & Save Vault) stays intact.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             OutlinedTextField(
               value = callsignDraft,
               onValueChange = { callsignDraft = it.take(30) },
-              label = { Text("Callsign") },
+              label = { Text("Username / Callsign") },
+              supportingText = {
+                Text(
+                  if (isValidDraft) "2–30 characters • Ready to save"
+                  else "Enter at least 2 characters",
+                )
+              },
+              isError = !isValidDraft,
               singleLine = true,
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier.fillMaxWidth().testTag("edit_callsign_input"),
             )
           }
         }
       },
       confirmButton = {
         Button(
+          enabled = isValidDraft,
           onClick = {
-            if (callsignDraft.trim().length >= 2) {
-              onUpdateCallsign(callsignDraft)
+            if (isValidDraft) {
+              onUpdateCallsign(normalizedDraft)
               showCallsignDialog = false
             }
-          }
+          },
+          modifier = Modifier.testTag("save_callsign_btn"),
         ) { Text("Save") }
       },
       dismissButton = {
@@ -1953,6 +2026,468 @@ fun OsDesktopScreen(
       },
     )
   }
+
+  if (showOsBrowserDialog) {
+    OsBrowsersDialog(
+      currentBrowserId = appSettings.osPreferredBrowser,
+      onSelectBrowser = { browserId ->
+        onUpdateSettings { it.copy(osPreferredBrowser = browserId) }
+      },
+      onStatusMessage = onStatusMessage,
+      onDismiss = { showOsBrowserDialog = false },
+    )
+  }
+
+  if (showOsCustomizationDialog) {
+    OsCustomizationDialog(
+      settings = appSettings,
+      onUpdateSettings = onUpdateSettings,
+      onOpenExport = onOpenExport,
+      onDismiss = { showOsCustomizationDialog = false },
+    )
+  }
+}
+
+@Composable
+fun OsBrowsersDialog(
+  currentBrowserId: String,
+  onSelectBrowser: (String) -> Unit,
+  onStatusMessage: (String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val clipboardManager = LocalClipboardManager.current
+  val browsers = UniverseCatalog.freeBrowsers
+  val selectedBrowser = browsers.firstOrNull { it.id == currentBrowserId } ?: browsers.first()
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Icon(AppIcons.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+          Text("Free Supported Browsers", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        }
+        Text(
+          text = "Open-source, free Linux web browsers for UnknownOS game streaming, HTML5 canvas, & WebAudio",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    },
+    text = {
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val maxH = if (maxHeight.value.isFinite()) (maxHeight * 0.88f).coerceIn(160.dp, 440.dp) else 400.dp
+        MenuLazyColumn(
+          modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp, max = maxH),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          item {
+            Surface(
+              shape = RoundedCornerShape(12.dp),
+              color = Color(selectedBrowser.accentHex).copy(alpha = 0.12f),
+              modifier = Modifier.fillMaxWidth().border(1.dp, Color(selectedBrowser.accentHex).copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
+            ) {
+              Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                  Text(
+                    text = "ACTIVE DEFAULT: ${selectedBrowser.name.uppercase()}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(selectedBrowser.accentHex),
+                  )
+                  Text(
+                    text = selectedBrowser.engine,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+                Text(
+                  text = selectedBrowser.description,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                  text = "License: ${selectedBrowser.license}",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = Color(0xFF00E676),
+                )
+              }
+            }
+          }
+
+          items(browsers, key = { it.id }) { browser ->
+            val isSelected = browser.id == currentBrowserId
+            val accent = Color(browser.accentHex)
+            Surface(
+              onClick = {
+                onSelectBrowser(browser.id)
+                onStatusMessage("Set default browser to ${browser.name}")
+              },
+              shape = RoundedCornerShape(12.dp),
+              color = if (isSelected) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+              modifier = Modifier
+                .fillMaxWidth()
+                .border(
+                  width = if (isSelected) 1.5.dp else 1.dp,
+                  color = if (isSelected) accent else MaterialTheme.colorScheme.outline,
+                  shape = RoundedCornerShape(12.dp),
+                )
+                .testTag("browser_item_${browser.id}"),
+            ) {
+              Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                      text = browser.name,
+                      style = MaterialTheme.typography.titleSmall,
+                      fontWeight = FontWeight.Bold,
+                    )
+                    if (browser.isRecommended) {
+                      Surface(shape = RoundedCornerShape(4.dp), color = Color(0xFF00E676).copy(alpha = 0.2f)) {
+                        Text(
+                          text = "FREE / OPEN SOURCE",
+                          style = MaterialTheme.typography.labelSmall,
+                          color = Color(0xFF00E676),
+                          fontWeight = FontWeight.Bold,
+                          modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
+                      }
+                    }
+                  }
+                  if (isSelected) {
+                    Text(
+                      text = "DEFAULT",
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = accent,
+                    )
+                  }
+                }
+
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Text(
+                    text = "Engine: ${browser.engine}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                  Text(
+                    text = browser.license,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+
+                Text(
+                  text = browser.description,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+
+                Surface(
+                  shape = RoundedCornerShape(8.dp),
+                  color = Color(0xFF0B101D),
+                  modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1E293B), RoundedCornerShape(8.dp)),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                  ) {
+                    Text(
+                      text = "$ ${browser.packageCommand}",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = Color(0xFF8BE9FD),
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                      modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    OutlinedButton(
+                      onClick = {
+                        clipboardManager.setText(AnnotatedString(browser.packageCommand))
+                        onStatusMessage("Copied install command for ${browser.name}!")
+                      },
+                      shape = RoundedCornerShape(6.dp),
+                      contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                      modifier = Modifier.height(28.dp).testTag("copy_browser_cmd_${browser.id}"),
+                    ) {
+                      Text("Copy", style = MaterialTheme.typography.labelSmall)
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    confirmButton = {
+      Button(onClick = onDismiss, modifier = Modifier.testTag("os_browsers_confirm_btn")) {
+        Text("Done")
+      }
+    },
+  )
+}
+
+@Composable
+fun OsCustomizationDialog(
+  settings: AppSettings,
+  onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+  onOpenExport: () -> Unit = {},
+  onDismiss: () -> Unit,
+) {
+  val themeOptions = listOf(
+    "tactical_noir" to "Tactical Noir (Dark Stealth)",
+    "cyber_neon" to "Cyber Neon (Matrix Cyan)",
+    "stealth_black" to "Stealth OLED (Pure Black)",
+    "retro_plasma" to "Retro Plasma (Vaporwave Purple)",
+    "desert_camo" to "Desert Spec-Ops (Military Tan)",
+  )
+  val dockOptions = listOf(
+    "bottom" to "Bottom Dock",
+    "top" to "Top Bar (GNOME)",
+    "left" to "Left Launcher (SteamOS)",
+    "floating" to "Floating Dock (macOS)",
+  )
+  val soundOptions = listOf(
+    "tactical" to "Tactical Comms",
+    "cyber_sci_fi" to "Cyber Sci-Fi",
+    "classic_console" to "16-Bit Console",
+    "silent" to "Mute SFX",
+  )
+  val scaleOptions = listOf(
+    0.85f to "85% (Compact)",
+    1.0f to "100% (Standard)",
+    1.15f to "115% (Handheld)",
+    1.30f to "130% (4K TV)",
+  )
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Icon(AppIcons.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+          Text("UnknownOS Desktop Customization", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        }
+        Text("Customize Linux gaming environment themes, dock layouts, blur, and scaling", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    },
+    text = {
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val maxH = if (maxHeight.value.isFinite()) (maxHeight * 0.88f).coerceIn(160.dp, 440.dp) else 400.dp
+        MenuLazyColumn(
+          modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp, max = maxH),
+          verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+          // 1. Desktop UI Theme
+          item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Text("Desktop UI Theme", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                themeOptions.forEach { (themeId, label) ->
+                  val isSelected = settings.osDesktopTheme == themeId
+                  Surface(
+                    onClick = { onUpdateSettings { it.copy(osDesktopTheme = themeId) } },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .border(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(10.dp),
+                      )
+                      .testTag("os_theme_opt_$themeId"),
+                  ) {
+                    Row(
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                      Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                      if (isSelected) {
+                        Text("ACTIVE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          // 2. Dock Alignment
+          item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Text("Dock Position", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+              Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                dockOptions.forEach { (dockId, label) ->
+                  FilterChip(
+                    selected = settings.osDockPosition == dockId,
+                    onClick = { onUpdateSettings { it.copy(osDockPosition = dockId) } },
+                    label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.testTag("os_dock_pos_$dockId"),
+                  )
+                }
+              }
+            }
+          }
+
+          // 3. Blur & Compositor
+          item {
+            Surface(
+              shape = RoundedCornerShape(10.dp),
+              color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+              modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text("Glass Window Blur Effects", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                  Text("Compositor transparency on dialogs and overlays", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(
+                  checked = settings.osWindowBlur,
+                  onCheckedChange = { onUpdateSettings { s -> s.copy(osWindowBlur = it) } },
+                  modifier = Modifier.testTag("os_blur_switch"),
+                )
+              }
+            }
+          }
+
+          // 4. Clock 24h
+          item {
+            Surface(
+              shape = RoundedCornerShape(10.dp),
+              color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+              modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text("24-Hour Military Clock Format", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                  Text(if (settings.osClock24H) "Displaying 24:00 time format" else "Displaying 12-hour AM/PM format", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(
+                  checked = settings.osClock24H,
+                  onCheckedChange = { onUpdateSettings { s -> s.copy(osClock24H = it) } },
+                  modifier = Modifier.testTag("os_clock_switch"),
+                )
+              }
+            }
+          }
+
+          // 5. Sound Scheme
+          item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Text("Desktop Audio Scheme", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+              Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                soundOptions.forEach { (schemeId, label) ->
+                  FilterChip(
+                    selected = settings.osSoundScheme == schemeId,
+                    onClick = { onUpdateSettings { it.copy(osSoundScheme = schemeId) } },
+                    label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.testTag("os_sound_scheme_$schemeId"),
+                  )
+                }
+              }
+            }
+          }
+
+          // 6. Display Scaling
+          item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Text("Desktop & UI Scaling", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+              Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                scaleOptions.forEach { (scale, label) ->
+                  FilterChip(
+                    selected = kotlin.math.abs(settings.osDisplayScaling - scale) < 0.05f,
+                    onClick = { onUpdateSettings { it.copy(osDisplayScaling = scale) } },
+                    label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.testTag("os_scale_${(scale * 100).toInt()}"),
+                  )
+                }
+              }
+            }
+          }
+
+          // 7. Full Version OS Image & Live USB Installer
+          item {
+            Surface(
+              shape = RoundedCornerShape(12.dp),
+              color = Color(0xFF00E5FF).copy(alpha = 0.12f),
+              modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF00E5FF).copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+            ) {
+              Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                  Text(
+                    text = "FULL VERSION LINUX OS IMAGE (v4.2.0)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF00E5FF),
+                  )
+                  Surface(shape = RoundedCornerShape(4.dp), color = Color(0xFF00E676).copy(alpha = 0.2f)) {
+                    Text(
+                      text = "FULL VERSION",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = Color(0xFF00E676),
+                      fontWeight = FontWeight.Bold,
+                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                  }
+                }
+                Text(
+                  text = "Install UnknownOS directly on Steam Deck, Ubuntu, Debian, Fedora, Arch Linux, or build a bootable Live USB. Includes all 10 game collections, CoD spiritual remakes, Lego Brick-Verse Nexus, and 8 free browsers.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Button(
+                  onClick = {
+                    onDismiss()
+                    onOpenExport()
+                  },
+                  colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF0A0F1A)),
+                  shape = RoundedCornerShape(8.dp),
+                  modifier = Modifier.fillMaxWidth().height(42.dp).testTag("os_dialog_open_export_btn"),
+                ) {
+                  Icon(AppIcons.Gamepad, contentDescription = null, modifier = Modifier.size(16.dp))
+                  Spacer(Modifier.width(6.dp))
+                  Text("Download Full OS Image & Installers", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    confirmButton = {
+      Button(onClick = onDismiss, modifier = Modifier.testTag("os_customization_confirm_btn")) {
+        Text("Done")
+      }
+    },
+  )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

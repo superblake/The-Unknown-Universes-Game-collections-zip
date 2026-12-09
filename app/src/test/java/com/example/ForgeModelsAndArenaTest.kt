@@ -733,5 +733,908 @@ class ForgeModelsAndArenaTest {
       com.example.ui.screens.activeCameraZoomMult = 1.0f
     }
   }
+
+  @Test
+  fun testSmoothCollisionSeparationAndSafeRespawns() {
+    val prog = OperatorProgressionState()
+    val world = com.example.data.model.UniverseCatalog.worldById("mr_crossover_nexus")
+    val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      prog,
+      10_000L,
+    )
+    val sim = com.example.ui.screens.ArenaSimState(
+      world = world,
+      modeId = "hero_patrol",
+      loadout = loadout,
+      hasConsumableEquipped = false,
+      initialSettings = com.example.data.local.AppSettings(
+        cameraPerspective = com.example.data.local.CameraPerspective.TOP_DOWN,
+      ),
+      progression = prog,
+      initialBlueEssence = 10_000L,
+    )
+
+    // 1. Even when cornered against top-left outer wall, wave + boss spawns must NEVER clamp onto player
+    sim.playerX = 0.25f
+    sim.playerY = 0.25f
+    sim.hostiles.clear()
+    sim.spawnWave(3L)
+    assertTrue("Wave 3 must spawn enemies + boss", sim.hostiles.isNotEmpty())
+    val minHostileDist = sim.hostiles.minOf { h ->
+      kotlin.math.hypot(h.x - sim.playerX, h.y - sim.playerY)
+    }
+    assertTrue("No enemy or boss should ever spawn on top of player (minDist=$minHostileDist)", minHostileDist >= 0.45f)
+
+    // 2. Hostile standoff & pairwise separation keep characters from overlapping on one spot
+    sim.playerX = 12.0f
+    sim.playerY = 12.0f
+    sim.hostiles.clear()
+    val h1 = com.example.ui.screens.ArenaHostile(x = 12.01f, y = 12.0f, hp = 50, maxHp = 50, speed = 0.003f)
+    val h2 = com.example.ui.screens.ArenaHostile(x = 12.015f, y = 12.005f, hp = 50, maxHp = 50, speed = 0.003f)
+    sim.hostiles.add(h1)
+    sim.hostiles.add(h2)
+    repeat(8) { sim.stepFrame(0.016f) }
+    val d1 = kotlin.math.hypot(h1.x - sim.playerX, h1.y - sim.playerY)
+    val d2 = kotlin.math.hypot(h2.x - sim.playerX, h2.y - sim.playerY)
+    val pairDist = kotlin.math.hypot(h1.x - h2.x, h1.y - h2.y)
+    assertTrue("Hostiles must maintain standoff from player (d1=$d1, d2=$d2)", d1 >= 0.015f && d2 >= 0.015f)
+    assertTrue("Overlapping hostiles must separate instead of stacking (pairDist=$pairDist)", pairDist > 0.01f)
+
+    // 3. Gateway corner-bevel slide glides smoothly through doorway rather than getting snagged
+    sim.hostiles.clear()
+    sim.playerX = 7.90f
+    sim.playerY = 4.0f + com.example.ui.screens.ARENA_BORDER_HALF_GATE + 0.04f
+    sim.playerVelX = 0f
+    sim.playerVelY = 0f
+    sim.joyDx = 1.0f
+    sim.joyDy = 0.0f
+    repeat(40) { sim.stepFrame(0.016f) }
+    assertTrue("Corner-bevel slide should glide cleanly past wall into gateway (playerX=${sim.playerX})", sim.playerX > 8.05f)
+  }
+
+  @Test
+  fun testFullOsImageExportFreeBrowsersLegoOutfitsAndPlatforms() {
+    // 1. Verify free open-source browsers and extended platform presets
+    val browsers = com.example.data.model.UniverseCatalog.freeBrowsers
+    assertTrue("Should include at least 8 free browsers", browsers.size >= 8)
+    assertTrue(browsers.any { it.id == "firefox" })
+    assertTrue(browsers.any { it.id == "chromium" })
+    assertTrue(browsers.any { it.id == "brave" })
+    assertTrue(browsers.any { it.id == "librewolf" })
+
+    val platforms = com.example.data.model.UniverseCatalog.consoleTargets
+    listOf("steam_deck", "linux_native", "raspberry_pi", "macos_bsd", "android_waydroid").forEach { id ->
+      assertTrue("Missing platform preset $id", platforms.any { it.id == id })
+    }
+
+    // 2. Verify Lego-inspired outfits and Brick-Verse world
+    assertEquals("brick_verse_nexus", com.example.data.model.UniverseCatalog.worldById("brick_verse_nexus").id)
+    val editions = ProgressionCatalog.specialEditions
+    listOf("lego_brick_minifig", "lego_stud_armored", "lego_master_builder").forEach { id ->
+      assertTrue("Missing Lego outfit $id", editions.any { it.id == id })
+    }
+
+    // 3. Verify Full Version OS Install, ISO Manifest, and Live USB Builder
+    val profile = com.example.data.model.OperatorProfile(
+      userId = "u1",
+      callsign = "BlakePrime",
+      activeUniverseId = "brick_verse_nexus",
+      activeMode = "sandbox",
+      consolePreset = "linux_native",
+      totalEssence = 9999L,
+    )
+    val rig = RigAsset(id = "r1", userId = "u1", name = "Brick Builder", archetype = "operator")
+    assertEquals("Brick Builder", rig.name)
+    val liveUsb = com.example.export.PortablePackageGenerator.generateLiveUsbCreatorScript(profile, "high")
+    assertTrue(liveUsb.contains("FULL VERSION 4.2.0"))
+    assertTrue(liveUsb.contains("UNKNOWNOS_FULL"))
+    assertTrue(liveUsb.contains("${'$'}{DEVICE}1"))
+  }
+
+  @Test
+  fun testDrawingAndGameWorldEnvironmentsDistinctSectionsPropsAndWater() {
+    val prog = OperatorProgressionState()
+    val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      prog,
+      5_000L,
+    )
+
+    fun simFor(worldId: String): com.example.ui.screens.ArenaSimState {
+      val areaId = com.example.data.model.UniverseCatalog.primaryAreaIdForWorld(worldId)
+      val worldProg = prog.copy(activeAreaId = areaId)
+      return com.example.ui.screens.ArenaSimState(
+        world = com.example.data.model.UniverseCatalog.worldById(worldId),
+        modeId = "hero_patrol",
+        loadout = loadout,
+        hasConsumableEquipped = false,
+        initialSettings = com.example.data.local.AppSettings(
+          cameraPerspective = com.example.data.local.CameraPerspective.THIRD_PERSON,
+        ),
+        progression = worldProg,
+        initialBlueEssence = 5_000L,
+      )
+    }
+
+    // 1. Primary area mapping aligns each game/drawing universe to its distinct themed area
+    assertEquals("area_mended_convergence", com.example.data.model.UniverseCatalog.primaryAreaIdForWorld("brick_verse_nexus"))
+    assertEquals("area_col_custom_cod_mw_warzone", com.example.data.model.UniverseCatalog.primaryAreaIdForWorld("cod_mw"))
+    assertEquals("area_gotham_blackgate", com.example.data.model.UniverseCatalog.primaryAreaIdForWorld("gotham_arkham"))
+    assertEquals("area_blacklight_hive", com.example.data.model.UniverseCatalog.primaryAreaIdForWorld("blacklight_conduit"))
+    assertEquals("area_destiny_tower", com.example.data.model.UniverseCatalog.primaryAreaIdForWorld("destiny_guardians"))
+    assertEquals("area_just_cause_medici", com.example.data.model.UniverseCatalog.primaryAreaIdForWorld("just_cause_mobile"))
+
+    // 2. Lego Brick-Verse Nexus includes stud lagoon, brick stacks & distinct sections
+    val brickSim = simFor("brick_verse_nexus")
+    assertTrue("Brick-Verse should have Brick/Stud sections", brickSim.mapSections.any { it.name.contains("Brick", ignoreCase = true) || it.name.contains("Stud", ignoreCase = true) })
+    assertTrue("Brick-Verse should spawn LEGO_BRICK_STACK props", brickSim.structureProps.any { it.kind == com.example.ui.screens.StructurePropKind.LEGO_BRICK_STACK })
+    assertTrue("Brick-Verse should include stud lagoon water zone", brickSim.waterZones.any { it.id == "wat_brick_stud_lagoon" })
+
+    // 3. Gotham Arkham includes harbor bay, glide channel & Blackgate fence props
+    val gothamSim = simFor("gotham_arkham")
+    assertTrue("Gotham Arkham should have Blackgate/Gotham sections", gothamSim.mapSections.any { it.name.contains("Blackgate", ignoreCase = true) || it.name.contains("Gotham", ignoreCase = true) })
+    assertTrue("Gotham Arkham should include Harbor Bay & Glide Channel water zones", gothamSim.waterZones.any { it.id == "wat_arkham_harbor_bay" } && gothamSim.waterZones.any { it.id == "wat_arkham_glide_channel" })
+    assertTrue("Gotham Arkham should spawn BLACKGATE_FENCE & WATER_HYDRA_BASIN props", gothamSim.structureProps.any { it.kind == com.example.ui.screens.StructurePropKind.BLACKGATE_FENCE } && gothamSim.structureProps.any { it.kind == com.example.ui.screens.StructurePropKind.WATER_HYDRA_BASIN })
+
+    // 4. Blacklight Conduit includes Gentek tendril pylons & spiked Water Hydra channel
+    val blacklightSim = simFor("blacklight_conduit")
+    assertTrue("Blacklight should have Gentek/Blackwatch sections", blacklightSim.mapSections.any { it.name.contains("Gentek", ignoreCase = true) || it.name.contains("Blackwatch", ignoreCase = true) })
+    assertTrue("Blacklight should spawn GENTEK_TENDRIL_PYLON props", blacklightSim.structureProps.any { it.kind == com.example.ui.screens.StructurePropKind.GENTEK_TENDRIL_PYLON })
+    assertTrue("Blacklight should include Water Hydra channel", blacklightSim.waterZones.any { it.id == "wat_blacklight_hydra_channel" })
+
+    // 5. Call of Duty MW / Zombies includes Warzone/Verdansk/Kino sections & boarded zombie windows
+    val codSim = simFor("cod_mw")
+    assertTrue("CoD MW should have Verdansk/Nuketown/Kino sections", codSim.mapSections.any { it.name.contains("Verdansk", ignoreCase = true) || it.name.contains("Nuketown", ignoreCase = true) || it.name.contains("Kino", ignoreCase = true) })
+    assertTrue("CoD MW should spawn ZOMBIE_WINDOW_BARRICADE props", codSim.structureProps.any { it.kind == com.example.ui.screens.StructurePropKind.ZOMBIE_WINDOW_BARRICADE })
+
+    // 6. Destiny & Just Cause feature tailored worlds & cove/tower zones
+    val destinySim = simFor("destiny_guardians")
+    assertTrue("Destiny should have Traveler/Tower sections", destinySim.mapSections.any { it.name.contains("Traveler", ignoreCase = true) || it.name.contains("Tower", ignoreCase = true) })
+    val jcSim = simFor("just_cause_mobile")
+    assertTrue("Just Cause should have Medici/Sirocco sections", jcSim.mapSections.any { it.name.contains("Medici", ignoreCase = true) || it.name.contains("Sirocco", ignoreCase = true) })
+    assertTrue("Just Cause should include Medici Cove water zone", jcSim.waterZones.any { it.id == "wat_medici_cove" })
+  }
+
+  @Test
+  fun testCallsignNormalizationAndSanitization() {
+    assertEquals(
+      "Shadow Wolf",
+      com.example.data.remote.FirestoreSyncCodec.normalizeCallsignInput("  Shadow\n   Wolf  "),
+    )
+    assertEquals(
+      "X",
+      com.example.data.remote.FirestoreSyncCodec.normalizeCallsignInput(" X "),
+    )
+    assertEquals(
+      "VanguardPrime",
+      com.example.data.remote.FirestoreSyncCodec.sanitizeCallsign(" X "),
+    )
+    assertEquals(
+      "SuperBlake",
+      com.example.data.remote.FirestoreSyncCodec.sanitizeCallsign("SuperBlake"),
+    )
+  }
+
+  @Test
+  fun testEnvironmentMovementRegistrationAcrossCamerasAndZones() {
+    val prog = OperatorProgressionState(activeAreaId = "area_gotham_blackgate")
+    val world = com.example.data.model.UniverseCatalog.worldById("gotham_arkham")
+    val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      prog,
+      10_000L,
+    )
+
+    // 1. TOP_DOWN: +X / -Y joystick directly moves player East / North and updates camera origin + renderNonce
+    val topSim = com.example.ui.screens.ArenaSimState(
+      world = world,
+      modeId = "hero_patrol",
+      loadout = loadout,
+      hasConsumableEquipped = false,
+      initialSettings = com.example.data.local.AppSettings(
+        cameraPerspective = com.example.data.local.CameraPerspective.TOP_DOWN,
+      ),
+      progression = prog,
+      initialBlueEssence = 10_000L,
+    )
+    topSim.hostiles.clear()
+    topSim.playerX = 12.0f
+    topSim.playerY = 12.0f
+    val startCamX = topSim.camX
+    val nonceBefore = topSim.renderNonce
+    topSim.joyDx = 1.0f
+    topSim.joyDy = 0.0f
+    repeat(20) { topSim.stepFrame(0.016f) }
+    assertTrue("TOP_DOWN East input must advance playerX cleanly (x=${topSim.playerX})", topSim.playerX > 12.14f)
+    assertTrue("TOP_DOWN camera origin must track player movement (camX=${topSim.camX}, start=$startCamX)", topSim.camX > startCamX + 0.08f)
+    assertTrue("renderNonce must advance while moving", topSim.renderNonce > nonceBefore)
+
+    // 2. THIRD_PERSON rotated East (yaw = 0 rad): pushing stick forward (joyDy = -1f) moves player +X
+    val tpSim = com.example.ui.screens.ArenaSimState(
+      world = world,
+      modeId = "hero_patrol",
+      loadout = loadout,
+      hasConsumableEquipped = false,
+      initialSettings = com.example.data.local.AppSettings(
+        cameraPerspective = com.example.data.local.CameraPerspective.THIRD_PERSON,
+      ),
+      progression = prog,
+      initialBlueEssence = 10_000L,
+    )
+    tpSim.hostiles.clear()
+    tpSim.playerX = 12.0f
+    tpSim.playerY = 12.0f
+    tpSim.cameraYawRad = 0f // facing East (+X)
+    tpSim.joyDx = 0f
+    tpSim.joyDy = -1.0f // forward stick
+    repeat(20) { tpSim.stepFrame(0.016f) }
+    assertTrue("THIRD_PERSON forward stick facing East must move player +X (x=${tpSim.playerX})", tpSim.playerX > 12.14f)
+    assertTrue("THIRD_PERSON forward stick facing East should keep minimal Y drift (y=${tpSim.playerY})", kotlin.math.abs(tpSim.playerY - 12.0f) < 0.05f)
+
+    // 3. FIRST_PERSON facing South (+Y): strafe right (joyDx = +1f) moves player West (-X)
+    tpSim.setCameraPerspective(com.example.data.local.CameraPerspective.FIRST_PERSON)
+    tpSim.playerX = 12.0f
+    tpSim.playerY = 12.0f
+    tpSim.playerVelX = 0f
+    tpSim.playerVelY = 0f
+    tpSim.cameraYawRad = kotlin.math.PI.toFloat() * 0.5f // facing South (+Y)
+    tpSim.joyDx = 1.0f
+    tpSim.joyDy = 0f
+    repeat(20) { tpSim.stepFrame(0.016f) }
+    assertTrue("FIRST_PERSON right strafe facing South must move player West (-X, x=${tpSim.playerX})", tpSim.playerX < 11.88f)
+
+    // 4. Environment zone registration: section transitions, water wading, rest camps, and outer frontier
+    val waterZone = topSim.waterZones.first()
+    topSim.playerX = waterZone.x
+    topSim.playerY = waterZone.y
+    topSim.joyDx = 0.2f
+    topSim.joyDy = 0f
+    topSim.stepFrame(0.016f)
+    assertTrue("Entering water zone must register hudInWater", topSim.hudInWater)
+
+    val camp = topSim.restCamps.first()
+    topSim.playerX = camp.x
+    topSim.playerY = camp.y
+    topSim.stepFrame(0.016f)
+    assertTrue("Entering rest camp must register hudInRestCamp", topSim.hudInRestCamp)
+
+    topSim.playerX = 0.6f
+    topSim.playerY = 0.6f
+    topSim.stepFrame(0.016f)
+    assertTrue("Entering border edge must register hudInOuterFrontier", topSim.hudInOuterFrontier)
+    assertTrue("Section HUD name must match current coordinates", topSim.hudCurrentSectionName.isNotBlank())
+  }
+
+  @Test
+  fun testGamepadBridgeIgnoresIdleZeroAxesAndAcceptsActiveMotion() {
+    com.example.util.GamepadInputBridge.resetStateForTesting()
+    try {
+      assertFalse(com.example.util.GamepadInputBridge.state.value.connected)
+      // Sub-deadzone / zero motion packet must not connect controller or clobber touch/keyboard
+      assertFalse(com.example.util.GamepadInputBridge.applyMotionAxes(0.02f, -0.05f, deviceName = "VirtualPad"))
+      assertFalse(com.example.util.GamepadInputBridge.state.value.connected)
+
+      // Real stick deflection connects and exposes rescaled axes
+      assertTrue(com.example.util.GamepadInputBridge.applyMotionAxes(0.85f, -0.50f, deviceName = "DualSense"))
+      assertTrue(com.example.util.GamepadInputBridge.state.value.connected)
+      assertEquals("DualSense", com.example.util.GamepadInputBridge.state.value.deviceName)
+      assertTrue(com.example.util.GamepadInputBridge.state.value.leftX > 0.7f)
+      assertTrue(com.example.util.GamepadInputBridge.state.value.leftY < -0.3f)
+
+      // Releasing an already connected stick returns axes cleanly to 0f
+      assertTrue(com.example.util.GamepadInputBridge.applyMotionAxes(0f, 0f, deviceName = "DualSense"))
+      assertEquals(0f, com.example.util.GamepadInputBridge.state.value.leftX, 0.001f)
+      assertEquals(0f, com.example.util.GamepadInputBridge.state.value.leftY, 0.001f)
+    } finally {
+      com.example.util.GamepadInputBridge.resetStateForTesting()
+    }
+  }
+
+  @Test
+  fun testRooftopsLaddersUndergroundBunkerAndTerrainIndentations() {
+    val prog = OperatorProgressionState()
+    val world = com.example.data.model.UniverseCatalog.worldById("sector_zero")
+    val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      prog,
+      1000L,
+    )
+    val sim = com.example.ui.screens.ArenaSimState(
+      world = world,
+      modeId = "hero_patrol",
+      loadout = loadout,
+      hasConsumableEquipped = false,
+      initialSettings = com.example.data.local.AppSettings(),
+    )
+
+    // 1. Terrain Indentations Verification (center spawn plaza stays flush at 0.0f)
+    assertEquals(0.0f, sim.terrainElevationAt(12f, 12f), 0.01f)
+    assertEquals(-0.45f, sim.terrainElevationAt(12f, 12f + 4.5f), 0.01f) // Outer sunken promenade ring
+    assertEquals(-0.6f, sim.terrainElevationAt(12f, 3.0f), 0.01f) // North trench
+    assertEquals(-0.5f, sim.terrainElevationAt(3.0f, 12.0f), 0.01f) // West trench
+    assertEquals(0.0f, sim.terrainElevationAt(1.0f, 1.0f), 0.01f) // Regular ground surface
+
+    // 2. Subterranean Entrances, Tunnels & Multi-Sector Exits
+    assertTrue("Expected at least 5 underground entrances/exits", sim.undergroundPortals.size >= 5)
+    assertTrue(
+      "Place destinations should expose UNDERGROUND portals",
+      sim.placeDestinations().count { it.kind == "UNDERGROUND" } >= 5,
+    )
+
+    val hubPortal = sim.undergroundPortals.first { it.id == "ug_crater_hub" }
+    assertEquals(0.0f, hubPortal.surfaceZ, 0.01f)
+    sim.playerX = hubPortal.x
+    sim.playerY = hubPortal.y
+    assertTrue("Near central plaza hatch must trigger underground bunker entry", sim.interactNearestWorldObject())
+    assertTrue("Player should now be underground", sim.isUnderground)
+    assertEquals(-0.65f, sim.playerZ, 0.01f)
+    assertTrue("Climbing animation flag should be active during transition", sim.isClimbing)
+    assertTrue("Climbing ticks should be positive", sim.climbAnimTicks > 0f)
+
+    // Climbing back to surface
+    assertTrue("Interacting underground should surface via hatch", sim.interactNearestWorldObject())
+    assertFalse("Player should no longer be underground", sim.isUnderground)
+
+    // Enter via North Trench Stairwell, move mid-tunnel (exit blocked), then exit at East Boulevard Subway Stairs
+    sim.playerX = 12.0f
+    sim.playerY = 2.85f
+    sim.stepFrame(1f)
+    assertEquals("ENTER BUNKER", sim.hudNearbyPrompt)
+    assertTrue("North trench stairwell should enter underground", sim.interactNearestWorldObject())
+    assertTrue("Player should be underground after North trench entry", sim.isUnderground)
+
+    sim.playerX = 12.0f
+    sim.playerY = 7.5f
+    sim.stepFrame(1f)
+    assertEquals("FOLLOW TUNNEL TO EXIT", sim.hudNearbyPrompt)
+    assertFalse("Mid-tunnel away from an exit must not surface", sim.interactNearestWorldObject())
+    assertTrue("Player must remain underground away from exits", sim.isUnderground)
+
+    sim.playerX = 20.8f
+    sim.playerY = 12.0f
+    sim.stepFrame(1f)
+    assertEquals("EXIT SURFACE ↑", sim.hudNearbyPrompt)
+    assertTrue("East subway stairwell exit must allow surfacing", sim.interactNearestWorldObject())
+    assertFalse("Player should be back on the surface", sim.isUnderground)
+
+    // 3. Building Rooftop Ladder & Vantage Point
+    val targetBld = sim.buildings.first()
+    // Move to ladder side of building (away from direct doorway)
+    sim.playerX = targetBld.x + targetBld.width * 0.85f
+    sim.playerY = targetBld.y + targetBld.height + 0.12f
+    assertTrue("Interacting near building ladder should climb to rooftop", sim.interactNearestWorldObject())
+    assertTrue("Player should now be on rooftop", sim.isOnRooftop)
+    assertEquals(targetBld.id, sim.rooftopBuildingId)
+    assertEquals(0.38f, sim.playerZ, 0.01f)
+    assertTrue("Climbing animation flag should be active during ladder ascent", sim.isClimbing)
+
+    // Climbing down from rooftop
+    assertTrue("Interacting on rooftop should descend ladder to street", sim.interactNearestWorldObject())
+    assertFalse("Player should no longer be on rooftop", sim.isOnRooftop)
+
+    // Back-side ladder also allows climbing onto rooftop from opposite side
+    sim.playerX = targetBld.x + targetBld.width * 0.84f
+    sim.playerY = targetBld.y - 0.06f
+    sim.stepFrame(1f)
+    assertEquals("CLIMB LADDER", sim.hudNearbyPrompt)
+    assertTrue("Back-side building ladder should also climb to rooftop", sim.interactNearestWorldObject())
+    assertTrue("Player should be on rooftop via back ladder", sim.isOnRooftop)
+    assertTrue("Descend back down to street", sim.interactNearestWorldObject())
+    assertFalse("Player should be back at street level", sim.isOnRooftop)
+
+    // 4. Kinematics Skeletal Rig Evaluation for Run and Climb
+    val origin = androidx.compose.ui.geometry.Offset(200f, 300f)
+    val pose = com.example.data.model.UniverseCatalog.defaultPoseMap()
+    val runSkel = RigEvaluator.evaluate(origin, 120f, pose, "run", frame = 10f, ikEnabled = true)
+    val climbSkel = RigEvaluator.evaluate(origin, 120f, pose, "climb", frame = 15f, ikEnabled = true)
+    assertTrue("Run head should be finite", runSkel.head.x.isFinite() && runSkel.head.y.isFinite())
+    assertTrue("Climb head should be finite", climbSkel.head.x.isFinite() && climbSkel.head.y.isFinite())
+    assertTrue("Climb hand should be finite", climbSkel.rHand.x.isFinite() && climbSkel.rHand.y.isFinite())
+  }
+
+  @Test
+  fun testComprehensiveEnvironmentInteractionsAnd3DScreenTap() {
+    val settings = com.example.data.local.AppSettings()
+    assertEquals("interact", settings.controllerActionY)
+    assertEquals("power", settings.controllerActionX)
+
+    val prog = OperatorProgressionState()
+    val world = com.example.data.model.UniverseCatalog.worldById("sector_zero")
+    val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      prog,
+      5000L,
+    )
+    val sim = com.example.ui.screens.ArenaSimState(
+      world = world,
+      modeId = "hero_patrol",
+      loadout = loadout,
+      hasConsumableEquipped = false,
+      initialSettings = settings,
+    )
+
+    // 1. Bidirectional Zipline (board from destination end x2, y2 and ride back toward x1, y1)
+    val zip = sim.zipLines.first()
+    sim.playerX = zip.x2
+    sim.playerY = zip.y2
+    sim.stepFrame(1f)
+    assertEquals("ZIPLINE", sim.hudNearbyPrompt)
+    assertTrue(sim.interactNearestWorldObject())
+    assertTrue(sim.hudOnZipline)
+    assertTrue(sim.activeZipReverse)
+    sim.stepFrame(1f)
+    sim.activeZipLine = null
+    sim.activeZipReverse = false
+    sim.hudOnZipline = false
+
+    // 2. Traps & Structure Props are interactable and show prompts
+    val trap = sim.traps.first { it.id == "trap_b_4" }
+    sim.playerX = trap.x
+    sim.playerY = trap.y
+    sim.stepFrame(1f)
+    assertTrue("Prompt should offer trap arming, got ${sim.hudNearbyPrompt}", sim.hudNearbyPrompt?.contains("TRAP") == true)
+    assertTrue(sim.interactNearestWorldObject())
+    assertTrue("Trap cooldown should engage after arming", trap.cooldownTicks > 0f)
+
+    val prop = sim.structureProps.first { it.kind == com.example.ui.screens.StructurePropKind.WATCHTOWER }
+    val scoreBeforeProp = sim.hudScore
+    sim.playerX = prop.x
+    sim.playerY = prop.y
+    sim.stepFrame(1f)
+    assertTrue("Structure prop should surface an action prompt, got ${sim.hudNearbyPrompt}", sim.hudNearbyPrompt != null)
+    assertTrue(sim.interactNearestWorldObject())
+    assertTrue("Structure prop interaction should grant score/cooldown", prop.interactCdTicks > 0f || sim.hudScore >= scoreBeforeProp)
+
+    // 3. Explored Building Interior Cache + Exit Door
+    val bld = sim.buildings.first()
+    bld.explored = true
+    sim.playerX = bld.x + bld.width * 0.5f
+    sim.playerY = bld.y + bld.height * 0.78f
+    sim.stepFrame(1f)
+    assertEquals("INTERIOR CACHE", sim.hudNearbyPrompt)
+    assertTrue(sim.interactNearestWorldObject())
+    sim.stepFrame(1f)
+    assertEquals("EXIT BUILDING", sim.hudNearbyPrompt)
+    assertTrue(sim.interactNearestWorldObject())
+    assertTrue("Player should exit south onto street", sim.playerY > bld.y + bld.height)
+
+    // 4. Rooftop edge auto-landing when stepping off roof
+    sim.playerX = bld.x + bld.width * 0.84f
+    sim.playerY = bld.y + bld.height + 0.04f
+    assertTrue(sim.interactNearestWorldObject())
+    assertTrue(sim.isOnRooftop)
+    sim.climbAnimTicks = 0f
+    sim.playerX = bld.x + bld.width + 0.85f
+    sim.playerY = bld.y - 1.5f
+    sim.stepFrame(1f)
+    assertFalse("Stepping past rooftop perimeter must drop player safely to street", sim.isOnRooftop)
+
+    // 5. 3D Screen-Space Tap Picking in THIRD_PERSON hits elevated exterior ladder
+    com.example.ui.screens.activeCameraPerspective = com.example.data.local.CameraPerspective.THIRD_PERSON
+    com.example.ui.screens.activeCameraYawRad = (-kotlin.math.PI * 0.5).toFloat()
+    sim.playerX = bld.x + bld.width * 0.84f
+    sim.playerY = bld.y + bld.height + 0.14f
+    sim.camX = sim.playerX - 0.5f
+    sim.camY = sim.playerY - 0.5f
+    val ladderScreen = com.example.ui.screens.world3dToScreen(
+      wx = bld.x + bld.width * 0.84f,
+      wy = bld.y + bld.height + 0.055f,
+      wz = 0.25f,
+      camX = sim.cameraOriginX(),
+      camY = sim.cameraOriginY(),
+      w = 1080f,
+      h = 1920f,
+    )
+    val hit = com.example.ui.screens.findScreenTappedInteractiveTarget(
+      px = ladderScreen.x,
+      py = ladderScreen.y,
+      sim = sim,
+      camX = sim.cameraOriginX(),
+      camY = sim.cameraOriginY(),
+      w = 1080f,
+      h = 1920f,
+    )
+    assertTrue("Expected 3D screen tap on ladder to hit ladder target, got ${hit?.kind}", hit?.kind == "ladder")
+    assertTrue(sim.handleScreenTapObject(hit!!.kind, hit.id, hit.wx, hit.wy))
+    assertTrue("Tapping ladder in 3D view must climb onto rooftop", sim.isOnRooftop)
+  }
+
+  @Test
+  fun testSemiMapCoordinateMappingAndRadarBuildingStructures() {
+    val fullView = com.example.ui.screens.semiMapViewBounds(12f, 12f, zoomed = false)
+    assertEquals(0f, fullView.left, 0.001f)
+    assertEquals(0f, fullView.top, 0.001f)
+    assertEquals(com.example.ui.screens.ARENA_WORLD_SIZE, fullView.width, 0.001f)
+    assertEquals(com.example.ui.screens.ARENA_WORLD_SIZE, fullView.height, 0.001f)
+
+    // Near corner edge, zoomed view stays clamped inside [0..24]
+    val edgeView = com.example.ui.screens.semiMapViewBounds(0.5f, 23.5f, zoomed = true)
+    assertTrue(edgeView.left >= 0f && edgeView.top >= 0f)
+    assertTrue(edgeView.right <= com.example.ui.screens.ARENA_WORLD_SIZE + 0.001f)
+    assertTrue(edgeView.bottom <= com.example.ui.screens.ARENA_WORLD_SIZE + 0.001f)
+
+    // World <-> screen round-trip stays accurate
+    val pxPt = com.example.ui.screens.semiMapWorldToScreen(13.25f, 9.75f, fullView, 480f, 480f)
+    val backWorld = com.example.ui.screens.semiMapScreenToWorld(pxPt.x, pxPt.y, fullView, 480f, 480f)
+    assertEquals(13.25f, backWorld.x, 0.02f)
+    assertEquals(9.75f, backWorld.y, 0.02f)
+
+    // All buildings, water zones, underground portals, and ziplines have valid finite coordinates
+    val prog = OperatorProgressionState()
+    val world = com.example.data.model.UniverseCatalog.worldById("sector_zero")
+    val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      prog,
+      5000L,
+    )
+    val sim = com.example.ui.screens.ArenaSimState(
+      world = world,
+      modeId = "hero_patrol",
+      loadout = loadout,
+      hasConsumableEquipped = false,
+    )
+    assertEquals(9, sim.mapSections.size)
+    assertTrue("Expected buildings for radar structure footprints", sim.buildings.size >= 25)
+    assertTrue(sim.buildings.all { b -> b.x.isFinite() && b.y.isFinite() && b.width > 0f && b.height > 0f })
+    assertTrue(sim.undergroundPortals.size >= 5)
+    assertTrue(sim.waterZones.isNotEmpty())
+  }
+
+  @Test
+  fun testSkyPlatformsAndUndergroundSeparation() {
+    val prog = OperatorProgressionState()
+    val world = com.example.data.model.UniverseCatalog.worldById("sector_zero")
+    val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      prog,
+      5000L,
+    )
+    val sim = com.example.ui.screens.ArenaSimState(
+      world = world,
+      modeId = "survival",
+      loadout = loadout,
+      hasConsumableEquipped = false,
+    )
+
+    // Verify Sky Platforms & Ladders populated
+    assertTrue("Expected Sky Platforms network", sim.skyPlatforms.size >= 5)
+    assertTrue("Expected High-Altitude Sky Ladders", sim.skyLadders.size >= 4)
+    assertTrue("Sky ladders must reach from surface 0f to sky platforms 0.95f", sim.skyLadders.all { it.bottomZ == 0.0f && it.topZ >= 0.90f })
+
+    // Verify Elevation separation: Ground vs Underground vs Rooftop vs Sky Platform
+    sim.isUnderground = false
+    sim.isOnRooftop = false
+    sim.isOnSkyPlatform = false
+    assertEquals(0.0f, sim.playerZ, 0.01f)
+
+    sim.isUnderground = true
+    assertEquals(-0.65f, sim.playerZ, 0.01f)
+
+    sim.isUnderground = false
+    sim.isOnRooftop = true
+    assertEquals(0.38f, sim.playerZ, 0.01f)
+
+    sim.isOnRooftop = false
+    sim.isOnSkyPlatform = true
+    assertEquals(0.95f, sim.playerZ, 0.01f)
+
+    // Verify isCoordOnSkyPlatform helper identifies platforms and catwalks
+    val centralPlat = sim.isCoordOnSkyPlatform(12.0f, 12.0f)
+    assertTrue("Center must be on Central Sky Aerodrome", centralPlat != null && centralPlat.id == "sky_central")
+    val northBridge = sim.isCoordOnSkyPlatform(12.0f, 8.5f)
+    assertTrue("Must be on North Skybridge", northBridge != null && northBridge.isBridge)
+  }
+
+  @Test
+  fun testEmptyMapFixProjectionBoundsAcrossAllPerspectivesAndLayers() {
+    val prevPersp = com.example.ui.screens.activeCameraPerspective
+    val prevYaw = com.example.ui.screens.activeCameraYawRad
+    val prevBaseZ = com.example.ui.screens.activeCameraBaseZ
+    val prevZoom = com.example.ui.screens.activeCameraZoomMult
+    try {
+      val prog = OperatorProgressionState()
+      val world = com.example.data.model.UniverseCatalog.worldById("sector_zero")
+      val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+        emptyList(),
+        androidx.compose.ui.graphics.Color.Cyan,
+        prog,
+        5000L,
+      )
+      val sim = com.example.ui.screens.ArenaSimState(
+        world = world,
+        modeId = "hero_patrol",
+        loadout = loadout,
+        hasConsumableEquipped = false,
+      )
+      com.example.ui.screens.activeCameraZoomMult = 1.0f
+      com.example.ui.screens.activeCameraYawRad = (-kotlin.math.PI * 0.5).toFloat()
+
+      val perspectives = listOf(
+        com.example.data.local.CameraPerspective.TOP_DOWN,
+        com.example.data.local.CameraPerspective.THIRD_PERSON,
+        com.example.data.local.CameraPerspective.FIRST_PERSON,
+      )
+      val baseZs = floatArrayOf(0.0f, -0.65f, 0.95f)
+      for (persp in perspectives) {
+        com.example.ui.screens.activeCameraPerspective = persp
+        for (bz in baseZs) {
+          com.example.ui.screens.activeCameraBaseZ = bz
+          for (sp in sim.skyPlatforms) {
+            val pt = com.example.ui.screens.world3dToScreen(
+              wx = sp.x + sp.width * 0.5f,
+              wy = sp.y + sp.height * 0.5f,
+              wz = sp.elevationZ,
+              camX = sim.cameraOriginX(),
+              camY = sim.cameraOriginY(),
+              w = 1080f,
+              h = 1920f,
+            )
+            assertTrue("Expected finite screen coord for ${sp.id} in $persp", pt.x.isFinite() && pt.y.isFinite())
+            assertTrue(
+              "Expected bounded screen coord (no near-plane blowup) for ${sp.id} in $persp at baseZ=$bz, got $pt",
+              kotlin.math.abs(pt.x) < 20000f && kotlin.math.abs(pt.y) < 20000f,
+            )
+          }
+        }
+      }
+
+      // 3D Screen Tap Picking hits full-height Sky Ladder from widened distance
+      com.example.ui.screens.activeCameraPerspective = com.example.data.local.CameraPerspective.THIRD_PERSON
+      com.example.ui.screens.activeCameraBaseZ = 0f
+      val sl = sim.skyLadders.first { it.id == "sl_center" }
+      sim.playerX = sl.x + 0.60f
+      sim.playerY = sl.y + 0.25f
+      sim.camX = sim.playerX - 0.5f
+      sim.camY = sim.playerY - 0.5f
+      val slScr = com.example.ui.screens.world3dToScreen(
+        wx = sl.x,
+        wy = sl.y,
+        wz = 0.72f,
+        camX = sim.cameraOriginX(),
+        camY = sim.cameraOriginY(),
+        w = 1080f,
+        h = 1920f,
+      )
+      val hitSky = com.example.ui.screens.findScreenTappedInteractiveTarget(
+        px = slScr.x,
+        py = slScr.y,
+        sim = sim,
+        camX = sim.cameraOriginX(),
+        camY = sim.cameraOriginY(),
+        w = 1080f,
+        h = 1920f,
+      )
+      assertTrue("Expected tap along sky ladder height to pick sky_ladder, got ${hitSky?.kind}", hitSky?.kind == "sky_ladder")
+
+      // Underground screen tap hits underground exit hatch when underground
+      sim.isUnderground = true
+      com.example.ui.screens.activeCameraBaseZ = -0.65f
+      val ug = sim.undergroundPortals.first { it.id == "ug_crater_hub" }
+      sim.playerX = ug.x + 0.20f
+      sim.playerY = ug.y + 0.40f
+      sim.camX = sim.playerX - 0.5f
+      sim.camY = sim.playerY - 0.5f
+      val ugScr = com.example.ui.screens.world3dToScreen(
+        wx = ug.x,
+        wy = ug.y,
+        wz = -0.60f,
+        camX = sim.cameraOriginX(),
+        camY = sim.cameraOriginY(),
+        w = 1080f,
+        h = 1920f,
+      )
+      val hitUg = com.example.ui.screens.findScreenTappedInteractiveTarget(
+        px = ugScr.x,
+        py = ugScr.y,
+        sim = sim,
+        camX = sim.cameraOriginX(),
+        camY = sim.cameraOriginY(),
+        w = 1080f,
+        h = 1920f,
+      )
+      assertTrue("Expected underground exit hatch tap hit, got ${hitUg?.kind}", hitUg?.kind == "underground")
+    } finally {
+      com.example.ui.screens.activeCameraPerspective = prevPersp
+      com.example.ui.screens.activeCameraYawRad = prevYaw
+      com.example.ui.screens.activeCameraBaseZ = prevBaseZ
+      com.example.ui.screens.activeCameraZoomMult = prevZoom
+    }
+  }
+
+  @Test
+  fun testSkyLadderAndBuildingLadderReachRetentionAndUndergroundIsolation() {
+    val prog = OperatorProgressionState()
+    val world = com.example.data.model.UniverseCatalog.worldById("sector_zero")
+    val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+      emptyList(),
+      androidx.compose.ui.graphics.Color.Cyan,
+      prog,
+      5000L,
+    )
+    val sim = com.example.ui.screens.ArenaSimState(
+      world = world,
+      modeId = "hero_patrol",
+      loadout = loadout,
+      hasConsumableEquipped = false,
+    )
+
+    // 1. Sky ladder widened climb trigger reach (0.72f away) & stable platform retention
+    val southLadder = sim.skyLadders.first { it.id == "sl_south" }
+    sim.playerX = southLadder.x + 0.65f
+    sim.playerY = southLadder.y + 0.25f
+    sim.stepFrame(1f)
+    assertEquals("CLIMB TO SKY PLATFORM ↑", sim.hudNearbyPrompt)
+    assertTrue("Climbing sky ladder from widened reach must succeed", sim.interactNearestWorldObject())
+    assertTrue("Player must be on Sky Platform", sim.isOnSkyPlatform)
+    sim.climbAnimTicks = 0f
+    sim.stepFrame(1f)
+    assertTrue("Player must stay supported on Sky Platform deck after climb settles", sim.isOnSkyPlatform)
+
+    // Descend back to ground
+    assertTrue(sim.interactNearestWorldObject())
+    assertFalse(sim.isOnSkyPlatform)
+
+    // 2. Side Grav Pad (West Grav Lift at 4.5, 12.0) also launches onto West Sky Platform
+    sim.playerX = 4.5f
+    sim.playerY = 12.0f
+    sim.stepFrame(1f)
+    assertEquals("GRAV-LAUNCH TO SKY ↑", sim.hudNearbyPrompt)
+    assertTrue("West Grav Lift must launch to Sky Platform", sim.interactNearestWorldObject())
+    assertTrue("Player should land on West Sky Platform", sim.isOnSkyPlatform)
+    sim.interactNearestWorldObject()
+    assertFalse(sim.isOnSkyPlatform)
+
+    // 3. Building rooftop ladder climb from widened reach (0.48f) guides player onto roof & stays supported
+    val bld = sim.buildings.first()
+    sim.playerX = bld.x + bld.width * 0.84f
+    sim.playerY = bld.y + bld.height + 0.48f
+    assertTrue("Climbing building ladder from widened distance must succeed", sim.interactNearestWorldObject())
+    assertTrue("Player must be on rooftop", sim.isOnRooftop)
+    sim.climbAnimTicks = 0f
+    sim.stepFrame(1f)
+    assertTrue("Player must remain supported on rooftop after climb finishes", sim.isOnRooftop)
+    sim.interactNearestWorldObject()
+    assertFalse(sim.isOnRooftop)
+
+    // 4. Underground isolation: surface water/camps/hazards must NEVER bleed into Underground state
+    sim.playerX = 12.0f
+    sim.playerY = 12.0f
+    sim.isUnderground = true
+    sim.stepFrame(1f)
+    assertFalse("Underground player must not trigger surface Rest Camp", sim.hudInRestCamp)
+    assertFalse("Underground player must not trigger surface Water", sim.hudInWater)
+    assertTrue("Underground player must not trigger surface hazards", sim.hudActiveHazardLabel == null)
+    assertEquals("ACCESS MAINFRAME", sim.hudNearbyPrompt)
+
+    val wz = sim.waterZones.first()
+    sim.playerX = wz.x
+    sim.playerY = wz.y
+    sim.stepFrame(1f)
+    assertFalse("Underground player above/below canal must not report hudInWater", sim.hudInWater)
+
+    // 5. Fast travel to Sky Platform destination activates Sky Realm state
+    val skyDest = sim.placeDestinations().first { it.kind == "SKY" }
+    assertTrue(sim.travelToPlace(skyDest.id))
+    assertTrue("Fast traveling to SKY destination must activate isOnSkyPlatform", sim.isOnSkyPlatform)
+    assertFalse("Fast traveling to SKY destination must keep isUnderground false", sim.isUnderground)
+  }
+
+  @Test
+  fun testFreeFlightAltitudeControlMultiSurfaceLandingsAnd3DElevation() {
+    val prevPersp = com.example.ui.screens.activeCameraPerspective
+    val prevYaw = com.example.ui.screens.activeCameraYawRad
+    val prevBaseZ = com.example.ui.screens.activeCameraBaseZ
+    val prevEyeLift = com.example.ui.screens.activeFirstPersonEyeLiftZ
+    try {
+      val prog = OperatorProgressionState()
+      val world = com.example.data.model.UniverseCatalog.worldById("sector_zero")
+      val loadout = com.example.ui.screens.ArenaLoadoutStats.fromArmory(
+        emptyList(),
+        androidx.compose.ui.graphics.Color.Cyan,
+        prog,
+        5000L,
+      )
+      val sim = com.example.ui.screens.ArenaSimState(
+        world = world,
+        modeId = "hero_patrol",
+        loadout = loadout,
+        hasConsumableEquipped = false,
+      )
+
+      // 1. Engage Free Flight from ground & ascend smoothly past rooftop height (0.38f) to Sky Platform height (>= 0.95f)
+      sim.playerX = 12.0f
+      sim.playerY = 12.0f
+      assertTrue("toggleFly must engage Free Flight", sim.toggleFly())
+      assertTrue(sim.isFlying)
+      assertTrue(sim.hudFlying)
+      assertFalse(sim.isGrounded)
+      assertTrue("Takeoff altitude should be airborne (> 0.25f)", sim.playerZ > 0.25f)
+
+      sim.setFlightVerticalAxis(1f)
+      repeat(45) { sim.stepFrame(1f) }
+      sim.setFlightVerticalAxis(0f)
+      assertTrue("Ascending flight must reach Sky Platform altitude >= 0.95f, got ${sim.playerZ}", sim.playerZ >= 0.95f)
+      assertTrue("hudPlayerAltitude must stay synced with playerZ", kotlin.math.abs(sim.hudPlayerAltitude - sim.playerZ) < 0.05f)
+
+      // 2. Descend over Central Sky Aerodrome (12, 12) lands cleanly on Sky Platform
+      sim.setFlightVerticalAxis(-1f)
+      var safety = 0
+      while (sim.isFlying && safety < 80) {
+        sim.stepFrame(1f)
+        safety++
+      }
+      sim.setFlightVerticalAxis(0f)
+      assertFalse("Descending onto Sky Platform must auto-land cleanly", sim.isFlying)
+      assertTrue("Landing near z=0.95f over sky_central must attach to Sky Platform", sim.isOnSkyPlatform)
+      assertEquals(0.95f, sim.playerZ, 0.02f)
+
+      // 3. Engaging flight from Sky Platform preserves high altitude (>= 0.95f) and does NOT drop to 0f when flying off platform edge
+      assertTrue(sim.toggleFly())
+      assertFalse("Flight takeoff detaches Sky Platform support cleanly", sim.isOnSkyPlatform)
+      assertTrue("Takeoff from Sky Platform must remain above 0.95f", sim.playerZ >= 0.95f)
+      sim.playerX = 12.0f
+      sim.playerY = 0.8f // outside any sky platform or building
+      sim.stepFrame(1f)
+      assertTrue("Flying off sky platform edge must keep flying at altitude >= 0.90f", sim.isFlying && sim.playerZ >= 0.90f)
+
+      // 4. Descending onto a building rooftop lands on rooftop (0.38f)
+      val bld = sim.buildings.first()
+      sim.playerX = bld.x + bld.width * 0.5f
+      sim.playerY = bld.y + bld.height * 0.5f
+      sim.flyTargetZ = 0.50f
+      sim.jumpOffsetZ = 0.50f
+      assertTrue(sim.descendFlight(0.20f))
+      assertFalse("Descending to roof level must finish flight", sim.isFlying)
+      assertTrue("Landing above building must place player on rooftop", sim.isOnRooftop)
+      assertEquals(0.38f, sim.playerZ, 0.02f)
+
+      // 5. Underground flight respects ceiling cap (< -0.05f) and keeps player underground
+      sim.landFromFlight()
+      sim.isUnderground = true
+      sim.isOnRooftop = false
+      sim.isOnSkyPlatform = false
+      assertTrue(sim.toggleFly())
+      sim.setFlightVerticalAxis(1f)
+      repeat(50) { sim.stepFrame(1f) }
+      sim.setFlightVerticalAxis(0f)
+      assertTrue("Underground flight ceiling must remain below -0.05f, got ${sim.playerZ}", sim.playerZ <= -0.05f)
+
+      // 6. 3D Visual Separation: with activeCameraBaseZ=0f, rising playerZ draws higher on screen (smaller y) than ground shadow
+      sim.isUnderground = false
+      com.example.ui.screens.activeCameraPerspective = com.example.data.local.CameraPerspective.THIRD_PERSON
+      com.example.ui.screens.activeCameraYawRad = (-kotlin.math.PI * 0.5).toFloat()
+      com.example.ui.screens.activeCameraBaseZ = 0f
+      com.example.ui.screens.activeFirstPersonEyeLiftZ = 0f
+      sim.playerX = 12.0f
+      sim.playerY = 12.0f
+      sim.camX = sim.playerX - 0.5f
+      sim.camY = sim.playerY - 0.5f
+      val shadowPt = com.example.ui.screens.world3dToScreen(sim.playerX, sim.playerY, 0.0f, sim.cameraOriginX(), sim.cameraOriginY(), 1080f, 1920f)
+      val flyPt = com.example.ui.screens.world3dToScreen(sim.playerX, sim.playerY, 1.0f, sim.cameraOriginX(), sim.cameraOriginY(), 1080f, 1920f)
+      assertTrue("Flying player screen Y (${flyPt.y}) must be visually higher (< Y) than ground shadow (${shadowPt.y})", flyPt.y < shadowPt.y - 20f)
+
+      // 7. Aerial Rig Clips ("fly", "glide", "jump") evaluate finite skeletons
+      val origin = androidx.compose.ui.geometry.Offset(400f, 500f)
+      val pose = com.example.data.model.UniverseCatalog.defaultPoseMap()
+      for (clip in listOf("fly", "glide", "jump")) {
+        val skel = RigEvaluator.evaluate(origin, 120f, pose, clip, frame = 12f, ikEnabled = true)
+        assertTrue("$clip clip head must be finite", skel.head.x.isFinite() && skel.head.y.isFinite())
+      }
+    } finally {
+      com.example.ui.screens.activeCameraPerspective = prevPersp
+      com.example.ui.screens.activeCameraYawRad = prevYaw
+      com.example.ui.screens.activeCameraBaseZ = prevBaseZ
+      com.example.ui.screens.activeFirstPersonEyeLiftZ = prevEyeLift
+    }
+  }
 }
+
 

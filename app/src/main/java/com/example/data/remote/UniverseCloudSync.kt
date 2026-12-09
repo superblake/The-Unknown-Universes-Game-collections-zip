@@ -125,9 +125,18 @@ class UniverseCloudSync(
           )
         }
         remoteProfile != null -> {
+          val resolvedCallsign = if (
+            (remoteProfile.callsign.isBlank() || remoteProfile.callsign == "VanguardPrime") &&
+            guestProfile != null && guestProfile.callsign.isNotBlank() && guestProfile.callsign != "VanguardPrime"
+          ) {
+            FirestoreSyncCodec.sanitizeCallsign(guestProfile.callsign)
+          } else {
+            remoteProfile.callsign
+          }
           remoteProfile.copy(
             id = userId,
             userId = userId,
+            callsign = resolvedCallsign,
             highScore = maxOf(remoteProfile.highScore, guestProfile?.highScore ?: 0L),
             highestWave = maxOf(remoteProfile.highestWave, guestProfile?.highestWave ?: 0L),
           )

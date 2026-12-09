@@ -98,6 +98,40 @@ object HealingCatCatalog {
       photoAssetPath = "companions/20260830_020718_1a31b68d.jpg",
     ),
     HealingCatCompanionSpec(
+      id = "cat_tom_twin",
+      name = "Tom's Twin",
+      title = "Tom's Nearly Identical Twin Cat Friend",
+      coatDescription = "Nearly identical twin of Tom with the same white, black, and warm brown mackerel tabby stripes and white chin & paws, wearing a sky-blue twin tag.",
+      healingSpecialty = "Twin Purr-Harmonic: restores Shield, repairs Citadel Base HP, and triggers Twin Synergy Bonus alongside Tom.",
+      primaryHex = 0xFF795548L,
+      secondaryHex = 0xFF1A1B20L,
+      accentHex = 0xFF38BDF8L,
+      whiteChestAndPaws = true,
+      hasTabbyStripes = true,
+      hasLongFluffyHair = false,
+      hasShortTail = false,
+      baseHealPerPulse = 25,
+      pulseIntervalSec = 3.1f,
+      photoAssetPath = "companions/20260830_020718_1a31b68d.jpg",
+    ),
+    HealingCatCompanionSpec(
+      id = "cat_zeena_orange",
+      name = "Zeena",
+      title = "Orange Tabby Cat (Drawing-Inspired)",
+      coatDescription = "Vibrant warm orange coat with dark marmalade tabby stripes, cream-white chin & paws, bright rose-amber eyes, and a radiant star medallion — distinct from Tom & Tom's Twin.",
+      healingSpecialty = "Zeena's Sunny Orange Purr-Wave: restores Shield & Armor Plates while triggering Overdrive Haste Surge every pulse.",
+      primaryHex = 0xFFFF8F00L,
+      secondaryHex = 0xFFBF360CL,
+      accentHex = 0xFFFF4081L,
+      whiteChestAndPaws = true,
+      hasTabbyStripes = true,
+      hasLongFluffyHair = false,
+      hasShortTail = false,
+      baseHealPerPulse = 26,
+      pulseIntervalSec = 3.0f,
+      photoAssetPath = null,
+    ),
+    HealingCatCompanionSpec(
       id = "cat_felix_tuxedo",
       name = "Felix",
       title = "Fluffy Tuxedo Sanctuary Cat",
@@ -133,7 +167,13 @@ object HealingCatCatalog {
     ),
   )
 
-  fun byId(id: String): HealingCatCompanionSpec? = cats.firstOrNull { it.id == id }
+  fun normalizeId(id: String): String =
+    if (id == "cat_zeena_tabby") "cat_zeena_orange" else id
+
+  fun byId(id: String): HealingCatCompanionSpec? {
+    val normalized = normalizeId(id)
+    return cats.firstOrNull { it.id == normalized }
+  }
 }
 
 @Immutable
@@ -262,6 +302,30 @@ object StuffedAnimalCatalog {
       damagePctPerLevel = 0.10f,
       moveSpeedPctPerLevel = 0.06f,
     ),
+    StuffedAnimalSpec(
+      id = "plush_tom_twin",
+      name = "Tom's Twin Tabby Plushie",
+      subtitle = "Nearly Identical Twin Tabby Relic",
+      bonusDescription = "+30 Max Shield & +10% All Damage per plush level",
+      primaryHex = 0xFF795548L,
+      secondaryHex = 0xFF1A1B20L,
+      accentHex = 0xFF38BDF8L,
+      maxShieldPerLevel = 30,
+      damagePctPerLevel = 0.10f,
+      photoAssetPath = "companions/20250305_040941_0f676c97.jpg",
+    ),
+    StuffedAnimalSpec(
+      id = "plush_zeena",
+      name = "Zeena Orange Cat Plushie",
+      subtitle = "Vibrant Orange Tabby Companion Relic",
+      bonusDescription = "+40 Max Shield & +12% Cooldown Haste per plush level",
+      primaryHex = 0xFFFF8F00L,
+      secondaryHex = 0xFFBF360CL,
+      accentHex = 0xFFFF4081L,
+      maxShieldPerLevel = 40,
+      cooldownHastePctPerLevel = 12f,
+      photoAssetPath = null,
+    ),
   )
 
   fun byId(id: String): StuffedAnimalSpec? = plushies.firstOrNull { it.id == id }
@@ -315,6 +379,8 @@ object VoiceActingCatalog {
     VoiceCueSlotSpec("enemy_boss", "Boss: Arrival / Enrage", "Plays when a boss enters or enrages.", VoiceTargetGroup.ENEMY, 0xFFFF1744),
     VoiceCueSlotSpec("enemy_defeat", "Enemy: Defeated Cry", "Plays occasionally when eliminating elites/bosses.", VoiceTargetGroup.ENEMY, 0xFFFF9100),
     VoiceCueSlotSpec("comp_tom", "Tom (Tabby Cat): Purr & Heal", "Plays when Tom heals you or when tapped/petted.", VoiceTargetGroup.COMPANION, 0xFF00E676),
+    VoiceCueSlotSpec("comp_tom_twin", "Tom's Twin (Identical Twin Cat): Purr & Repair", "Plays when Tom's Twin heals/repairs Citadel Base or is petted.", VoiceTargetGroup.COMPANION, 0xFF38BDF8),
+    VoiceCueSlotSpec("comp_zeena", "Zeena (Orange Tabby Cat): Sunny Purr & Surge", "Plays when Zeena pulses shield + overdrive surge or is petted.", VoiceTargetGroup.COMPANION, 0xFFFF4081),
     VoiceCueSlotSpec("comp_felix", "Felix (Fluffy Tuxedo): Meow & Heal", "Plays when Felix casts Sanctuary Heal or is petted.", VoiceTargetGroup.COMPANION, 0xFF00E5FF),
     VoiceCueSlotSpec("comp_jeffery", "Jeffery (Bobtail Tuxedo): Heal Chirp", "Plays when Jeffery cleanses/heals or is petted.", VoiceTargetGroup.COMPANION, 0xFFFFD54F),
     VoiceCueSlotSpec("comp_rocxie", "Rocxie (White Dog): Bark & Guard", "Plays when Rocxie emits guardian bark, shields operator, or is petted.", VoiceTargetGroup.COMPANION, 0xFF00E5FF),

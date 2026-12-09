@@ -79,6 +79,40 @@ object RigEvaluator {
     var weaponOff = 0f
 
     when (clip) {
+      "run" -> {
+        val st = sin(t)
+        val ct = cos(t)
+        val st2 = sin(t * 2f)
+        bobYOff = -kotlin.math.abs(st2) * 0.03f
+        torsoOff = 10f + st2 * 3f
+        headOff = -4f + ct * 2f
+        lUpperOff = st * 32f
+        lForeOff = -28f + ct * 14f
+        rUpperOff = -st * 32f
+        rForeOff = 28f - ct * 14f
+        lThighOff = -st * 30f
+        lShinOff = 20f + maxOf(0f, st) * 28f
+        rThighOff = st * 30f
+        rShinOff = -20f - maxOf(0f, -st) * 28f
+        weaponOff = st * 12f
+      }
+      "climb" -> {
+        val st = sin(t)
+        val ct = cos(t)
+        val st2 = sin(t * 2f)
+        bobYOff = -kotlin.math.abs(st2) * 0.035f
+        torsoOff = -4f
+        headOff = -16f + ct * 4f
+        lUpperOff = -85f + st * 45f
+        lForeOff = -30f + ct * 22f
+        rUpperOff = -85f - st * 45f
+        rForeOff = -30f - ct * 22f
+        lThighOff = -32f - st * 28f
+        lShinOff = 48f + st * 20f
+        rThighOff = -32f + st * 28f
+        rShinOff = 48f - st * 20f
+        weaponOff = -40f
+      }
       "sprint" -> {
         val st = sin(t)
         val ct = cos(t)
@@ -128,6 +162,51 @@ object RigEvaluator {
         lThighOff = -48f * jump
         lShinOff = 55f * jump
         rThighOff = -38f * jump
+      }
+      "fly" -> {
+        val st = sin(t)
+        val ct = cos(t)
+        bobYOff = -0.05f + st * 0.025f
+        torsoOff = 22f + st * 4f
+        headOff = -14f + ct * 3f
+        lUpperOff = -128f + st * 10f
+        lForeOff = -18f + ct * 8f
+        rUpperOff = 38f - st * 8f
+        rForeOff = 14f + ct * 6f
+        lThighOff = 18f + st * 8f
+        lShinOff = 26f - ct * 6f
+        rThighOff = 28f - st * 8f
+        rShinOff = 18f + ct * 6f
+        weaponOff = -16f
+      }
+      "glide" -> {
+        val st = sin(t)
+        val ct = cos(t)
+        bobYOff = -0.04f + st * 0.02f
+        torsoOff = 16f
+        headOff = -10f
+        lUpperOff = -78f + st * 6f
+        lForeOff = -22f
+        rUpperOff = -78f - st * 6f
+        rForeOff = 22f
+        lThighOff = -18f + ct * 6f
+        lShinOff = 42f
+        rThighOff = 14f - ct * 6f
+        rShinOff = 34f
+      }
+      "jump" -> {
+        val st = sin(t)
+        bobYOff = -0.08f + st * 0.02f
+        torsoOff = 8f
+        headOff = -6f
+        lUpperOff = -65f
+        lForeOff = -32f
+        rUpperOff = 24f
+        rForeOff = -18f
+        lThighOff = -38f
+        lShinOff = 54f
+        rThighOff = 20f
+        rShinOff = 26f
       }
       "inspect" -> {
         val st = sin(t)

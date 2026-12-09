@@ -201,7 +201,7 @@ fun CatsPlushiesAndVoiceDialog(
           Tab(
             selected = selectedTab == 0,
             onClick = { selectedTab = 0 },
-            text = { Text("Cats (${progression.activeHealingCatIds.size}/3)", maxLines = 1) },
+            text = { Text("Cats (${progression.activeHealingCatIds.size}/${HealingCatCatalog.cats.size})", maxLines = 1) },
             modifier = Modifier.testTag("tab_healing_cats"),
           )
           Tab(
@@ -251,7 +251,7 @@ fun CatsPlushiesAndVoiceDialog(
                   ) {
                     Icon(Icons.Filled.Favorite, contentDescription = null, tint = Color(0xFF00E676))
                     Text(
-                      "Tom, Felix & Jeffery patrol beside you in the Arena and heal Shields, Armor Plates, Allied Bots & Citadel Base HP every few seconds (x${String.format(Locale.US, "%.2f", healMult)} with plushies). Tap any cat in-game to pet them for an instant Super Heal!",
+                      "Tom, Tom's Twin Friend (identical twin), Zeena (Orange Tabby), Felix & Jeffery patrol beside you in the Arena and heal Shields, Armor Plates, Allied Bots & Citadel Base HP every few seconds (x${String.format(Locale.US, "%.2f", healMult)} with plushies). Tap any cat in-game to pet them for an instant Super Heal!",
                       style = MaterialTheme.typography.bodySmall,
                       color = Color(0xFFD1FAE5),
                     )
@@ -267,6 +267,8 @@ fun CatsPlushiesAndVoiceDialog(
                 val upgradeCost = 220L * level
                 val voiceSlot = when (cat.id) {
                   "cat_tom_tabby" -> "comp_tom"
+                  "cat_tom_twin" -> "comp_tom_twin"
+                  "cat_zeena_orange", "cat_zeena_tabby" -> "comp_zeena"
                   "cat_felix_tuxedo" -> "comp_felix"
                   else -> "comp_jeffery"
                 }

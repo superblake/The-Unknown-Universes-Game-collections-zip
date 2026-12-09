@@ -163,20 +163,17 @@ class UniverseViewModel(
       )
 
   private var cloudListenerJob: Job? = null
-
-  init {
-    viewModelScope.launch {
-      val initRes = repository.ensureStarterData(currentUserId, defaultDisplayName)
-      if (initRes.isFailure) {
-        _statusBanner.value = initRes.exceptionOrNull()?.localizedMessage ?: "Local storage warning"
+  private val initJob: Job = viewModelScope.launch {
+    val initRes = repository.ensureStarterData(currentUserId, defaultDisplayName)
+    if (initRes.isFailure) {
+      _statusBanner.value = initRes.exceptionOrNull()?.localizedMessage ?: "Local storage warning"
+    }
+    if (repository.isCloudSyncAvailableFor(currentUserId)) {
+      val syncRes = repository.syncWithCloud(currentUserId, defaultDisplayName)
+      if (syncRes.isFailure) {
+        Log.w(TAG, "Initial cloud sync failed", syncRes.exceptionOrNull())
       }
-      if (repository.isCloudSyncAvailableFor(currentUserId)) {
-        val syncRes = repository.syncWithCloud(currentUserId, defaultDisplayName)
-        if (syncRes.isFailure) {
-          Log.w(TAG, "Initial cloud sync failed", syncRes.exceptionOrNull())
-        }
-        startCloudListener()
-      }
+      startCloudListener()
     }
   }
 
@@ -450,9 +447,40 @@ class UniverseViewModel(
   }
 
   fun updateCallsign(callsign: String) {
+    val cleaned = com.example.data.remote.FirestoreSyncCodec.normalizeCallsignInput(callsign)
+    if (cleaned.length < 2) {
+      _statusBanner.value = "Username must be at least 2 characters."
+      return
+    }
+    val previousCallsign = (uiState.value as? UniverseUiState.Ready)?.profile?.callsign
     viewModelScope.launch {
-      val res = repository.updateProfileSelection(userId = currentUserId, callsign = callsign)
-      if (res.isSuccess) _statusBanner.value = "Callsign updated"
+      val res = repository.updateProfileSelection(userId = currentUserId, callsign = cleaned)
+      if (res.isSuccess) {
+        progressionStore?.renameOperatorCallsign(previousCallsign, cleaned)
+        _statusBanner.value = "Username updated to $cleaned (all save data preserved)"
+      } else {
+        _statusBanner.value = res.exceptionOrNull()?.localizedMessage ?: "Could not update username"
+      }
+    }
+  }
+
+  fun applyExplicitBootCallsign(bootCallsign: String) {
+    val cleaned = com.example.data.remote.FirestoreSyncCodec.normalizeCallsignInput(bootCallsign)
+    if (cleaned.length < 2) return
+    viewModelScope.launch {
+      initJob.join()
+      val existingProfile = (uiState.value as? UniverseUiState.Ready)?.profile
+      val existingCallsign = existingProfile?.callsign
+      val isPlaceholder = existingCallsign.isNullOrBlank() ||
+        existingCallsign == "VanguardPrime" ||
+        existingCallsign.startsWith("Operator") ||
+        existingCallsign.startsWith("Player")
+      if (isPlaceholder && existingCallsign != cleaned) {
+        val res = repository.updateProfileSelection(userId = currentUserId, callsign = cleaned)
+        if (res.isSuccess) {
+          progressionStore?.renameOperatorCallsign(existingCallsign, cleaned)
+        }
+      }
     }
   }
 
@@ -1977,6 +2005,98 @@ class UniverseViewModel(
   fun clearVoiceActingBinding(slotId: String) {
     progressionStore?.clearVoiceActingBinding(slotId)
     _statusBanner.value = "Cleared custom voice clip."
+  }
+
+  fun importCollectionGameFile(file: com.example.data.model.ImportedCollectionGameFile) {
+    val store = progressionStore ?: return
+    store.importCollectionGameFile(file)
+    val game = com.example.data.model.GameCollectionConsoleCatalog.forWorld(file.gameId)
+    val console = com.example.data.model.GameCollectionConsoleCatalog.consoleById(file.consoleId)
+    viewModelScope.launch {
+      repository.updateProfileSelection(userId = currentUserId, consolePreset = console.id)
+    }
+    _statusBanner.value = "Mounted '${file.fileName}' (${file.fileFormat}, ${file.formattedSize()}) for ${game.title} on ${console.shortTag}!"
+  }
+
+  fun clearImportedCollectionGameFile(gameId: String) {
+    val store = progressionStore ?: return
+    val game = com.example.data.model.GameCollectionConsoleCatalog.forWorld(gameId)
+    store.clearImportedCollectionGameFile(game.gameId)
+    _statusBanner.value = "${game.title}: switched back to built-in Game Collections file (${game.defaultFileName})."
+  }
+
+  fun selectConsoleForGame(gameId: String, consoleId: String) {
+    val store = progressionStore ?: return
+    val game = com.example.data.model.GameCollectionConsoleCatalog.forWorld(gameId)
+    val console = com.example.data.model.GameCollectionConsoleCatalog.consoleById(consoleId)
+    store.selectConsoleForGame(game.gameId, console.id)
+    viewModelScope.launch {
+      repository.updateProfileSelection(userId = currentUserId, consolePreset = console.id)
+    }
+    _statusBanner.value = "${game.title}: linked to ${console.name} (${console.environment.overlayStyleTag} Environment)."
+  }
+
+  fun claimCollectionGiftCardReward(
+    rewardId: String,
+    placeId: String,
+    redeemSizeId: String,
+  ) {
+    val store = progressionStore ?: return
+    val res = store.claimCollectionGiftCardReward(rewardId, placeId, redeemSizeId)
+    _statusBanner.value = res.fold(
+      onSuccess = { rec ->
+        val placeName = com.example.data.model.GiftCardPlace.fromId(rec.placeId).displayName
+        val tierTag = com.example.data.model.RedeemAmountTier.fromId(rec.redeemSizeId).shortTag
+        "CLAIMED $${rec.amountUsd} ($tierTag) $placeName Gift Card! Code: ${rec.claimCode}"
+      },
+      onFailure = { err -> err.message ?: "Reward is NOT AVAILABLE yet." },
+    )
+  }
+
+  fun saveStockedGiftCardCode(
+    placeId: String,
+    redeemSizeId: String,
+    rawCode: String,
+  ) {
+    val store = progressionStore ?: return
+    val res = store.saveStockedGiftCardCode(placeId, redeemSizeId, rawCode)
+    _statusBanner.value = res.fold(
+      onSuccess = {
+        val placeName = com.example.data.model.GiftCardPlace.fromId(placeId).displayName
+        val tierTag = com.example.data.model.RedeemAmountTier.fromId(redeemSizeId).label
+        "Loaded $placeName ($tierTag) gift card code into Rewards Stock!"
+      },
+      onFailure = { err -> err.message ?: "Could not save gift card code." },
+    )
+  }
+
+  fun launchCollectionGame(worldId: String, consoleIdOverride: String? = null) {
+    val store = progressionStore ?: return
+    val world = UniverseCatalog.worldById(worldId)
+    val resolvedConsoleId = consoleIdOverride
+      ?: store.current.preferredConsoleForWorld(world.id, (uiState.value as? UniverseUiState.Ready)?.profile?.consolePreset ?: "universal_web")
+    val console = com.example.data.model.GameCollectionConsoleCatalog.consoleById(resolvedConsoleId)
+    store.selectConsoleForGame(world.id, console.id)
+
+    val matchingArea = store.current.allPlayableAreas().firstOrNull {
+      it.linkedWorldId == world.id
+    }
+    if (matchingArea != null) {
+      store.selectArea(matchingArea.id)
+    }
+    val modeId = world.defaultModeId.ifBlank { "zombies" }
+    _optimisticSelection.value = Pair(world.id, modeId)
+    viewModelScope.launch {
+      repository.updateProfileSelection(
+        userId = currentUserId,
+        activeUniverseId = world.id,
+        activeMode = modeId,
+        consolePreset = console.id,
+      )
+    }
+    val launchCfg = com.example.data.model.GameCollectionConsoleCatalog.resolveLaunchConfig(world.id, console.id, store.current)
+    _statusBanner.value = "Launching ${launchCfg.gameProfile.title} on ${console.shortTag} [${launchCfg.hudSourceTag}: ${launchCfg.activeFileName}]"
+    selectTab(OsWorkspaceTab.ARENA_PLAY)
   }
 
   fun submitMatchResult(

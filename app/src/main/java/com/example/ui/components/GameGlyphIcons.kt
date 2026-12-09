@@ -457,7 +457,7 @@ fun HealingCatVectorPortrait(
       center = Offset(cx, cy),
     )
 
-    // Tail (Felix has fluffy long tail, Tom has striped long tail, Jeffery has short bobtail)
+    // Tail (Felix has fluffy long tail, Tom/Twin/Zeena have striped long tail, Jeffery has short bobtail)
     if (spec.hasShortTail) {
       drawCircle(primary, radius = w * 0.09f, center = Offset(w * 0.76f, h * 0.64f))
       drawCircle(Color.White, radius = w * 0.045f, center = Offset(w * 0.78f, h * 0.63f))
@@ -470,6 +470,10 @@ fun HealingCatVectorPortrait(
         strokeWidth = tailThickness,
         cap = StrokeCap.Round,
       )
+      if (spec.hasTabbyStripes) {
+        drawLine(secondary, Offset(w * 0.73f, h * 0.63f), Offset(w * 0.77f, h * 0.59f), strokeWidth = w * 0.04f, cap = StrokeCap.Round)
+        drawLine(secondary, Offset(w * 0.79f, h * 0.53f), Offset(w * 0.83f, h * 0.49f), strokeWidth = w * 0.04f, cap = StrokeCap.Round)
+      }
       drawCircle(Color.White, radius = tailThickness * 0.48f, center = Offset(w * 0.86f, h * 0.42f))
     }
 
@@ -482,7 +486,7 @@ fun HealingCatVectorPortrait(
       drawCircle(Color.White, radius = w * 0.12f, center = Offset(cx + w * 0.16f, h * 0.49f))
     }
 
-    // Cat ears
+    // Cat ears + soft pink inner ears
     val leftEar = Path().apply {
       moveTo(w * 0.27f, h * 0.40f)
       lineTo(w * 0.24f, h * 0.16f)
@@ -497,9 +501,15 @@ fun HealingCatVectorPortrait(
     }
     drawPath(leftEar, color = primary)
     drawPath(rightEar, color = primary)
+    drawCircle(Color(0xFFF48FB1).copy(alpha = 0.7f), radius = w * 0.04f, center = Offset(w * 0.31f, h * 0.28f))
+    drawCircle(Color(0xFFF48FB1).copy(alpha = 0.7f), radius = w * 0.04f, center = Offset(w * 0.69f, h * 0.28f))
 
     // Body + White Tuxedo/Chest Bib
     drawCircle(primary, radius = w * 0.23f, center = Offset(cx, h * 0.67f))
+    if (spec.hasTabbyStripes) {
+      drawLine(secondary, Offset(cx - w * 0.16f, h * 0.60f), Offset(cx - w * 0.08f, h * 0.62f), strokeWidth = w * 0.032f, cap = StrokeCap.Round)
+      drawLine(secondary, Offset(cx + w * 0.16f, h * 0.60f), Offset(cx + w * 0.08f, h * 0.62f), strokeWidth = w * 0.032f, cap = StrokeCap.Round)
+    }
     if (spec.whiteChestAndPaws) {
       drawCircle(Color(0xFFF8FAFC), radius = w * 0.12f, center = Offset(cx, h * 0.68f))
       // Front paws
@@ -510,12 +520,14 @@ fun HealingCatVectorPortrait(
     // Head
     drawCircle(primary, radius = w * 0.22f, center = Offset(cx, h * 0.42f))
 
-    // Tabby stripes for Tom (brown + black + white)
+    // Tabby stripes (Forehead M-stripes + cheek stripes) & white/cream muzzle
     if (spec.hasTabbyStripes) {
       drawLine(secondary, Offset(cx - w * 0.08f, h * 0.25f), Offset(cx - w * 0.04f, h * 0.34f), strokeWidth = w * 0.038f, cap = StrokeCap.Round)
       drawLine(secondary, Offset(cx, h * 0.23f), Offset(cx, h * 0.34f), strokeWidth = w * 0.04f, cap = StrokeCap.Round)
       drawLine(secondary, Offset(cx + w * 0.08f, h * 0.25f), Offset(cx + w * 0.04f, h * 0.34f), strokeWidth = w * 0.038f, cap = StrokeCap.Round)
-      // White muzzle + chin
+      drawLine(secondary, Offset(cx - w * 0.19f, h * 0.43f), Offset(cx - w * 0.11f, h * 0.44f), strokeWidth = w * 0.026f, cap = StrokeCap.Round)
+      drawLine(secondary, Offset(cx + w * 0.19f, h * 0.43f), Offset(cx + w * 0.11f, h * 0.44f), strokeWidth = w * 0.026f, cap = StrokeCap.Round)
+      // White/cream muzzle + chin
       drawCircle(Color(0xFFF8FAFC), radius = w * 0.095f, center = Offset(cx, h * 0.50f))
     } else {
       // Tuxedo white inverted V muzzle

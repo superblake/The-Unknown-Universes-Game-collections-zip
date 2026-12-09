@@ -271,6 +271,10 @@ enum class StructurePropKind {
   RAINBOW_BRIDGE,
   HIVE_SPIRE,
   DOOMSDAY_MONOLITH,
+  ZOMBIE_WINDOW_BARRICADE,
+  WATER_HYDRA_BASIN,
+  LEGO_BRICK_STACK,
+  GENTEK_TENDRIL_PYLON,
 }
 
 enum class ArenaTransitKind(val label: String) {
@@ -353,6 +357,7 @@ data class ArenaWorldStation(
   val kind: ArenaStationKind,
   val subLabel: String,
   var cooldownTicks: Float = 0f,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaLootCrate(
@@ -362,6 +367,7 @@ data class ArenaLootCrate(
   val rarity: com.example.data.model.CharacterRarity,
   val fromHazard: Boolean = false,
   var opened: Boolean = false,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaCatEasterEgg(
@@ -395,6 +401,7 @@ data class ArenaDrawingEasterEgg(
   val kind: DrawingEasterEggKind,
   val accentColor: Color = kind.accentColor,
   var found: Boolean = false,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaWaterZone(
@@ -414,6 +421,7 @@ data class ArenaLightNode(
   val color: Color,
   val radius: Float = 0.45f,
   val isSearchlight: Boolean = false,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaStructureProp(
@@ -423,6 +431,8 @@ data class ArenaStructureProp(
   val kind: StructurePropKind,
   val accentColor: Color,
   val label: String,
+  var interactCdTicks: Float = 0f,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaTeleporterPad(
@@ -454,6 +464,38 @@ data class ArenaZipLine(
   val y1: Float,
   val x2: Float,
   val y2: Float,
+  val accentColor: Color = Color(0xFFFFD54F),
+)
+
+data class ArenaUndergroundPortal(
+  val id: String,
+  val name: String,
+  val x: Float,
+  val y: Float,
+  val surfaceZ: Float = 0.0f,
+  val triggerRadius: Float = 0.42f,
+  val accentColor: Color = Color(0xFF00E5FF),
+)
+
+data class ArenaSkyPlatform(
+  val id: String,
+  val name: String,
+  val x: Float,
+  val y: Float,
+  val width: Float,
+  val height: Float,
+  val elevationZ: Float = 0.95f,
+  val accentColor: Color = Color(0xFF00E5FF),
+  val isBridge: Boolean = false,
+)
+
+data class ArenaSkyLadder(
+  val id: String,
+  val name: String,
+  val x: Float,
+  val y: Float,
+  val bottomZ: Float = 0.0f,
+  val topZ: Float = 0.95f,
   val accentColor: Color = Color(0xFFFFD54F),
 )
 
@@ -547,6 +589,9 @@ data class ArenaHostile(
   val maxArmor: Int = 0,
   var immuneTypes: Set<ArenaDamageType> = emptySet(),
   var immunityDecayTicks: Float = 240f,
+  var patrolAngle: Float = 0f,
+  val elevationZ: Float = 0f,
+  val isLayerGarrison: Boolean = false,
 )
 
 data class ArenaBolt(
@@ -562,6 +607,7 @@ data class ArenaBolt(
   val color: Color = Color(0xFF00E5FF),
   val damageType: ArenaDamageType = ArenaDamageType.KINETIC,
   val isMirroredElemental: Boolean = false,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaIntel(
@@ -575,6 +621,7 @@ data class ArenaDrop(
   var y: Float,
   val kind: ArenaDropKind,
   var life: Float = 720f,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaCollectible(
@@ -585,6 +632,7 @@ data class ArenaCollectible(
   val amount: Long = 15L,
   val color: Color = kind.color,
   var life: Float = 1020f,
+  val elevationZ: Float = 0f,
 )
 
 enum class SectionFloorStyle { TECH, URBAN, CRYPT, BIO, SOLAR, VOID, FOUNDRY, CRYO, NEON }
@@ -643,6 +691,7 @@ data class ArenaTrap(
   var activeTicks: Float = 0f,
   var cooldownTicks: Float = 0f,
   var damageAccumTicks: Float = 0f,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaDefenseTurret(
@@ -658,6 +707,7 @@ data class ArenaDefenseTurret(
   val baseDamage: Int = 6,
   var aimAngle: Float = 0f,
   var muzzleFlashTicks: Float = 0f,
+  val elevationZ: Float = 0f,
 )
 
 data class HitSpark(
@@ -666,6 +716,7 @@ data class HitSpark(
   val color: Color,
   var life: Float,
   val maxLife: Float = 18f,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaArcLine(
@@ -675,6 +726,7 @@ data class ArenaArcLine(
   val y2: Float,
   val color: Color,
   var life: Float = 14f,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaWonderPickup(
@@ -683,6 +735,7 @@ data class ArenaWonderPickup(
   val kind: WonderWeaponKind,
   val rarity: com.example.data.model.CharacterRarity = com.example.data.model.CharacterRarity.RARE,
   var life: Float = 960f,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaWeaponPickup(
@@ -692,6 +745,7 @@ data class ArenaWeaponPickup(
   val weaponName: String,
   val rarity: com.example.data.model.CharacterRarity = com.example.data.model.CharacterRarity.COMMON,
   var life: Float = 960f,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaBot(
@@ -706,6 +760,9 @@ data class ArenaBot(
   val maxHp: Int,
   var fireCdTicks: Float,
   var roamAngle: Float,
+  val homeX: Float = x,
+  val homeY: Float = y,
+  val elevationZ: Float = 0f,
 )
 
 data class ArenaLoadoutStats(
@@ -1353,14 +1410,88 @@ class ArenaSimState(
   val progression: OperatorProgressionState = OperatorProgressionState(),
   val armoryItems: List<ArmoryItem> = emptyList(),
   val initialBlueEssence: Long = 1000L,
+  val consolePresetId: String = "universal_web",
 ) {
   var loadout: ArenaLoadoutStats = loadout
   var liveSettings: AppSettings = initialSettings
+  val collectionLaunch: com.example.data.model.ResolvedGameLaunchConfig =
+    com.example.data.model.GameCollectionConsoleCatalog.resolveLaunchConfig(
+      worldId = world.id,
+      requestedConsoleId = progression.preferredConsoleForWorld(world.id, consolePresetId),
+      progression = progression,
+    )
+  private var collectionPassiveAccum = 0f
 
   // High-frequency Canvas state (read ONLY inside Canvas drawScope / simulation loop)
   var renderNonce by mutableLongStateOf(0L)
   var playerX = ARENA_CENTER
   var playerY = ARENA_CENTER
+  var isUnderground by mutableStateOf(false)
+  var isOnRooftop by mutableStateOf(false)
+  var rooftopBuildingId by mutableStateOf<String?>(null)
+  var isOnSkyPlatform by mutableStateOf(false)
+  var skyPlatformId by mutableStateOf<String?>(null)
+  var isClimbing by mutableStateOf(false)
+  var climbAnimTicks by mutableFloatStateOf(0f)
+
+  // Vertical mobility (Normal Jump, Free Flight, Glide) & Spiritual Form physics
+  var jumpOffsetZ by mutableFloatStateOf(0f)
+  var playerVelZ by mutableFloatStateOf(0f)
+  var isGrounded by mutableStateOf(true)
+  var isFlying by mutableStateOf(false)
+  var isGliding by mutableStateOf(false)
+  var flyVerticalInput by mutableFloatStateOf(0f)
+  var flyTargetZ by mutableFloatStateOf(0.52f)
+  var isSpiritForm by mutableStateOf(false)
+  var spiritFormTicks by mutableFloatStateOf(0f)
+  var spiritFormCd by mutableFloatStateOf(0f)
+  var spiritPhaseTicks by mutableFloatStateOf(0f)
+  var spiritStrikeCd by mutableFloatStateOf(0f)
+  private var spiritManaRegenAccum = 0f
+  private var ugGarrisonLastWave = 0L
+  private var skyGarrisonLastWave = 0L
+
+  val baseGroundZ: Float
+    get() = when {
+      isOnSkyPlatform -> 0.95f
+      isOnRooftop -> 0.38f
+      isUnderground -> -0.65f
+      else -> terrainElevationAt(playerX, playerY)
+    }
+
+  val playerZ: Float
+    get() = (baseGroundZ + jumpOffsetZ).coerceAtLeast(if (isUnderground) -0.65f else terrainElevationAt(playerX, playerY))
+
+  fun terrainElevationAt(x: Float, y: Float): Float {
+    val dx = x - 12f
+    val dy = y - 12f
+    val distFromCenter = sqrt(dx * dx + dy * dy)
+    return when {
+      distFromCenter in 3.5f..6.5f -> -0.45f // Crater / sunken plaza
+      x in 9.0f..15.0f && y in 2.0f..4.0f -> -0.6f // Trench
+      x in 2.0f..4.0f && y in 9.0f..15.0f -> -0.5f // Trench
+      else -> 0.0f
+    }
+  }
+
+  fun isCoordOnRooftop(x: Float, y: Float): ArenaBuilding? {
+    return buildings.firstOrNull { b ->
+      x in (b.x - 0.24f)..(b.x + b.width + 0.24f) &&
+        y in (b.y - 0.24f)..(b.y + b.height + 0.24f)
+    }
+  }
+
+  fun surfaceFloorBeneathPlayerZ(x: Float, y: Float, maxCeilingZ: Float = Float.MAX_VALUE): Float {
+    if (isUnderground) return -0.65f
+    var floorZ = terrainElevationAt(x, y)
+    if (maxCeilingZ >= 0.36f && isCoordOnRooftop(x, y) != null) {
+      floorZ = maxOf(floorZ, 0.38f)
+    }
+    if (maxCeilingZ >= 0.93f && isCoordOnSkyPlatform(x, y) != null) {
+      floorZ = maxOf(floorZ, 0.95f)
+    }
+    return floorZ
+  }
   var playerVelX = 0f
   var playerVelY = 0f
   var dashVelX = 0f
@@ -1448,6 +1579,283 @@ class ArenaSimState(
     return (if (raw < 0.0) raw + 1.0 else raw).toFloat()
   }
 
+  private fun isCoordInSolidWallBand(coord: Float, otherCoord: Float, bandHalf: Float = 0.12f): Boolean {
+    if (isOpenGateway(otherCoord)) return false
+    return kotlin.math.abs(coord - 8.0f) < bandHalf || kotlin.math.abs(coord - 16.0f) < bandHalf
+  }
+
+  fun currentLayerZ(): Float = when {
+    isUnderground -> -0.65f
+    isOnSkyPlatform || playerZ > 0.55f -> 0.95f
+    else -> 0f
+  }
+
+  fun isOnCurrentLayer(entityZ: Float): Boolean = when {
+    isUnderground -> entityZ < -0.25f
+    isOnSkyPlatform || playerZ > 0.55f -> entityZ > 0.55f
+    else -> entityZ > -0.25f && entityZ <= 0.55f
+  }
+
+  fun isSameCombatLayer(zA: Float, zB: Float): Boolean = kotlin.math.abs(zA - zB) < 0.45f
+
+  fun isCoordInWaterZone(x: Float, y: Float, pad: Float = 0.08f): Boolean {
+    for (i in 0 until waterZones.size) {
+      val wz = waterZones.getOrNull(i) ?: continue
+      val dx = (x - wz.x) / (wz.rx + pad).coerceAtLeast(0.12f)
+      val dy = (y - wz.y) / (wz.ry + pad).coerceAtLeast(0.12f)
+      if (dx * dx + dy * dy <= 1.0f) return true
+    }
+    return false
+  }
+
+  fun isCoordNearObstacleOrPortal(x: Float, y: Float, pad: Float = 0.08f): Boolean {
+    if (isCoordInWaterZone(x, y, pad)) return true
+    for (i in 0 until undergroundPortals.size) {
+      val ug = undergroundPortals.getOrNull(i) ?: continue
+      val r = ug.triggerRadius + pad
+      if ((x - ug.x) * (x - ug.x) + (y - ug.y) * (y - ug.y) <= r * r) return true
+    }
+    for (i in 0 until skyLadders.size) {
+      val sl = skyLadders.getOrNull(i) ?: continue
+      if ((x - sl.x) * (x - sl.x) + (y - sl.y) * (y - sl.y) <= 0.24f * 0.24f) return true
+    }
+    for (i in 0 until restCamps.size) {
+      val rc = restCamps.getOrNull(i) ?: continue
+      val r = rc.radius + pad
+      if ((x - rc.x) * (x - rc.x) + (y - rc.y) * (y - rc.y) <= r * r) return true
+    }
+    return false
+  }
+
+  private fun isPointInAnyBuilding(x: Float, y: Float, pad: Float = 0.06f): Boolean {
+    for (i in 0 until buildings.size) {
+      val b = buildings.getOrNull(i) ?: continue
+      if (x in (b.x - pad)..(b.x + b.width + pad) && y in (b.y - pad)..(b.y + b.height + pad)) {
+        return true
+      }
+    }
+    return false
+  }
+
+  fun findSafeSkySpawnCoords(
+    minDistFromPlayer: Float = 0.55f,
+    preferredPlatformId: String? = null,
+  ): Pair<Float, Float> {
+    val decks = skyPlatforms.filter { !it.isBridge && (preferredPlatformId == null || it.id == preferredPlatformId) }
+      .ifEmpty { skyPlatforms.filter { !it.isBridge } }
+    if (decks.isEmpty()) return Pair(ARENA_CENTER, ARENA_CENTER - 0.8f)
+    val minDistSq = minDistFromPlayer * minDistFromPlayer
+    for (attempt in 0 until 24) {
+      val sp = decks[attempt % decks.size]
+      val cx = (sp.x + 0.35f + Random.nextFloat() * (sp.width - 0.70f).coerceAtLeast(0.4f))
+        .coerceIn(sp.x + 0.25f, sp.x + sp.width - 0.25f)
+      val cy = (sp.y + 0.35f + Random.nextFloat() * (sp.height - 0.70f).coerceAtLeast(0.4f))
+        .coerceIn(sp.y + 0.25f, sp.y + sp.height - 0.25f)
+      val dx = cx - playerX
+      val dy = cy - playerY
+      if (dx * dx + dy * dy >= minDistSq) return Pair(cx, cy)
+    }
+    val sp = decks.maxByOrNull {
+      val mx = it.x + it.width * 0.5f
+      val my = it.y + it.height * 0.5f
+      (mx - playerX) * (mx - playerX) + (my - playerY) * (my - playerY)
+    } ?: decks.first()
+    return Pair((sp.x + sp.width * 0.5f), (sp.y + sp.height * 0.5f))
+  }
+
+  fun findSafeUndergroundSpawnCoords(minDistFromPlayer: Float = 0.60f): Pair<Float, Float> {
+    val chamberBoxes = listOf(
+      floatArrayOf(9.8f, 14.2f, 9.8f, 14.2f),   // Central Bank & Batcomputer Vault
+      floatArrayOf(10.0f, 14.0f, 2.0f, 4.6f),   // North Blackgate Sub-Crypt
+      floatArrayOf(10.0f, 14.0f, 19.4f, 22.0f), // South Doomsday Reactor Wing
+      floatArrayOf(2.0f, 4.6f, 10.0f, 14.0f),   // West Empire Subway Wing
+      floatArrayOf(19.4f, 22.0f, 10.0f, 14.0f), // East Gentek Water-Hive Lab
+      floatArrayOf(11.1f, 12.9f, 5.0f, 9.2f),   // N corridor
+      floatArrayOf(11.1f, 12.9f, 14.8f, 19.0f), // S corridor
+      floatArrayOf(5.0f, 9.2f, 11.1f, 12.9f),   // W corridor
+      floatArrayOf(14.8f, 19.0f, 11.1f, 12.9f), // E corridor
+    )
+    val minDistSq = minDistFromPlayer * minDistFromPlayer
+    for (attempt in 0 until 28) {
+      val box = chamberBoxes[attempt % chamberBoxes.size]
+      val cx = box[0] + Random.nextFloat() * (box[1] - box[0]).coerceAtLeast(0.4f)
+      val cy = box[2] + Random.nextFloat() * (box[3] - box[2]).coerceAtLeast(0.4f)
+      val dx = cx - playerX
+      val dy = cy - playerY
+      if (dx * dx + dy * dy >= minDistSq) return Pair(cx, cy)
+    }
+    val fallback = chamberBoxes.maxByOrNull { box ->
+      val mx = (box[0] + box[1]) * 0.5f
+      val my = (box[2] + box[3]) * 0.5f
+      (mx - playerX) * (mx - playerX) + (my - playerY) * (my - playerY)
+    } ?: chamberBoxes.first()
+    return Pair((fallback[0] + fallback[1]) * 0.5f, (fallback[2] + fallback[3]) * 0.5f)
+  }
+
+  fun findSafeSpawnCoords(
+    minDistFromPlayer: Float,
+    maxDistFromPlayer: Float = (minDistFromPlayer + 0.65f),
+    margin: Float = 0.32f,
+    preferredAngle: Float? = null,
+    avoidBuildings: Boolean = true,
+  ): Pair<Float, Float> {
+    if (isOnSkyPlatform) {
+      return findSafeSkySpawnCoords(minDistFromPlayer.coerceAtLeast(0.45f))
+    }
+    if (isUnderground) {
+      return findSafeUndergroundSpawnCoords(minDistFromPlayer.coerceAtLeast(0.55f))
+    }
+    val lo = margin.coerceIn(0.24f, 2.0f)
+    val hi = (ARENA_WORLD_SIZE - lo).coerceAtLeast(lo + 1.0f)
+    val minDistSq = minDistFromPlayer * minDistFromPlayer
+    val baseAng = preferredAngle ?: (Random.nextFloat() * 2f * PI.toFloat())
+    val span = (maxDistFromPlayer - minDistFromPlayer).coerceAtLeast(0.05f)
+
+    // Pass 1: respect minimum distance, open space outside divider walls, buildings, water zones, and portals
+    for (attempt in 0 until 24) {
+      val sign = if (attempt % 2 == 0) 1f else -1f
+      val step = ((attempt + 1) / 2) * (PI.toFloat() / 12f)
+      val ang = baseAng + sign * step
+      val r = minDistFromPlayer + Random.nextFloat() * span
+      val cx = (playerX + cos(ang) * r).coerceIn(lo, hi)
+      val cy = (playerY + sin(ang) * r).coerceIn(lo, hi)
+      val dx = cx - playerX
+      val dy = cy - playerY
+      if (dx * dx + dy * dy < minDistSq) continue
+      if (isCoordInSolidWallBand(cx, cy, 0.14f) || isCoordInSolidWallBand(cy, cx, 0.14f)) continue
+      if (avoidBuildings && isPointInAnyBuilding(cx, cy, 0.08f)) continue
+      if (isCoordNearObstacleOrPortal(cx, cy, 0.06f)) continue
+      return Pair(cx, cy)
+    }
+
+    // Pass 2: allow outer water fringe if boxed in, still avoiding solid wall bands & buildings when requested
+    for (attempt in 0 until 18) {
+      val ang = baseAng + attempt * (2f * PI.toFloat() / 18f)
+      val r = minDistFromPlayer + 0.18f + (attempt % 3) * 0.22f
+      val cx = (playerX + cos(ang) * r).coerceIn(lo, hi)
+      val cy = (playerY + sin(ang) * r).coerceIn(lo, hi)
+      val dx = cx - playerX
+      val dy = cy - playerY
+      if (dx * dx + dy * dy < minDistSq) continue
+      if (isCoordInSolidWallBand(cx, cy, 0.14f) || isCoordInSolidWallBand(cy, cx, 0.14f)) continue
+      if (avoidBuildings && isPointInAnyBuilding(cx, cy, 0.04f)) continue
+      return Pair(cx, cy)
+    }
+
+    // Pass 3: sweep from vector toward arena interior while keeping clear of divider walls and player
+    val toCenterAng = atan2(ARENA_CENTER - playerY, ARENA_CENTER - playerX)
+    val safeR = (minDistFromPlayer + 0.22f).coerceAtLeast(0.48f)
+    for (step in 0 until 8) {
+      val ang = toCenterAng + step * (PI.toFloat() / 4f)
+      val fx = (playerX + cos(ang) * safeR).coerceIn(lo, hi)
+      val fy = (playerY + sin(ang) * safeR).coerceIn(lo, hi)
+      val dSq = (fx - playerX) * (fx - playerX) + (fy - playerY) * (fy - playerY)
+      if (dSq >= minDistSq && !isCoordInSolidWallBand(fx, fy, 0.12f) && !isCoordInSolidWallBand(fy, fx, 0.12f)) {
+        return Pair(fx, fy)
+      }
+    }
+    val fx = (playerX + cos(toCenterAng) * safeR).coerceIn(lo, hi)
+    val fy = (playerY + sin(toCenterAng) * safeR).coerceIn(lo, hi)
+    return Pair(fx, fy)
+  }
+
+  fun findSafeSpawnCoordsInSection(
+    sec: ArenaMapSection,
+    avoidBuildings: Boolean = true,
+    minDistFromPlayer: Float = 0.72f,
+  ): Pair<Float, Float> {
+    val loX = (sec.minX + 0.42f).coerceIn(0.32f, ARENA_WORLD_SIZE - 0.32f)
+    val hiX = (sec.maxX - 0.42f).coerceIn(loX + 0.2f, ARENA_WORLD_SIZE - 0.32f)
+    val loY = (sec.minY + 0.42f).coerceIn(0.32f, ARENA_WORLD_SIZE - 0.32f)
+    val hiY = (sec.maxY - 0.42f).coerceIn(loY + 0.2f, ARENA_WORLD_SIZE - 0.32f)
+    val minDistSq = minDistFromPlayer * minDistFromPlayer
+
+    for (attempt in 0 until 24) {
+      val cx = loX + Random.nextFloat() * (hiX - loX)
+      val cy = loY + Random.nextFloat() * (hiY - loY)
+      val dx = cx - playerX
+      val dy = cy - playerY
+      if (dx * dx + dy * dy < minDistSq) continue
+      if (isCoordInSolidWallBand(cx, cy, 0.16f) || isCoordInSolidWallBand(cy, cx, 0.16f)) continue
+      if (avoidBuildings && isPointInAnyBuilding(cx, cy, 0.08f)) continue
+      if (isCoordNearObstacleOrPortal(cx, cy, 0.06f)) continue
+      return Pair(cx, cy)
+    }
+
+    // Fallback: spiral outward around section center away from buildings/water/player
+    val centerX = sec.centerX.coerceIn(loX, hiX)
+    val centerY = sec.centerY.coerceIn(loY, hiY)
+    for (attempt in 0 until 16) {
+      val ang = attempt * (2f * PI.toFloat() / 16f)
+      val rad = 0.65f + (attempt % 3) * 0.65f
+      val cx = (centerX + cos(ang) * rad).coerceIn(loX, hiX)
+      val cy = (centerY + sin(ang) * rad).coerceIn(loY, hiY)
+      val dx = cx - playerX
+      val dy = cy - playerY
+      if (dx * dx + dy * dy < minDistSq) continue
+      if (isCoordInSolidWallBand(cx, cy, 0.14f) || isCoordInSolidWallBand(cy, cx, 0.14f)) continue
+      if (avoidBuildings && isPointInAnyBuilding(cx, cy, 0.06f)) continue
+      return Pair(cx, cy)
+    }
+
+    val safeX = if (kotlin.math.abs(centerX - playerX) < 0.8f) (loX + (hiX - loX) * 0.25f).coerceIn(loX, hiX) else centerX
+    val safeY = if (kotlin.math.abs(centerY - playerY) < 0.8f) (loY + (hiY - loY) * 0.25f).coerceIn(loY, hiY) else centerY
+    return Pair(safeX, safeY)
+  }
+
+  private fun nearestGatewayOffset(coord: Float): Float {
+    val centers = floatArrayOf(4.0f, 12.0f, 20.0f)
+    var bestDelta = 999f
+    for (c in centers) {
+      val d = c - coord
+      if (kotlin.math.abs(d) < kotlin.math.abs(bestDelta)) bestDelta = d
+    }
+    return bestDelta
+  }
+
+  private fun resolveDividerAxis(
+    prevCoord: Float,
+    candCoord: Float,
+    otherCoord: Float,
+    delta: Float,
+    wallHalfThick: Float,
+  ): Pair<Float, Boolean> {
+    if (isOnRooftop || isUnderground || isOnSkyPlatform || isFlying || playerZ >= 0.25f || spiritPhaseTicks > 0f) {
+      return Pair(candCoord, false)
+    }
+    if (isOpenGateway(otherCoord)) return Pair(candCoord, false)
+    var out = candCoord
+    var hit = false
+    for (wallCoord in floatArrayOf(8.0f, 16.0f)) {
+      val minBand = wallCoord - wallHalfThick
+      val maxBand = wallCoord + wallHalfThick
+      if (prevCoord <= minBand && out > minBand) {
+        out = minBand
+        hit = true
+      } else if (prevCoord >= maxBand && out < maxBand) {
+        out = maxBand
+        hit = true
+      } else if (prevCoord > minBand && prevCoord < maxBand) {
+        val distToMin = prevCoord - minBand
+        val distToMax = maxBand - prevCoord
+        val escapeSide = if (distToMin <= distToMax) minBand else maxBand
+        val movingOutward = (escapeSide == minBand && delta < 0f) || (escapeSide == maxBand && delta > 0f)
+        out = if (movingOutward) candCoord else escapeSide
+        hit = !movingOutward
+      }
+    }
+    return Pair(out, hit)
+  }
+
+  private fun moveNpcWithWalls(x: Float, y: Float, dx: Float, dy: Float, margin: Float = 0.20f): Pair<Float, Float> {
+    val wallHalfThick = 0.08f
+    val rawX = (x + dx).coerceIn(margin, ARENA_WORLD_SIZE - margin)
+    val (nx, _) = resolveDividerAxis(x, rawX, y, dx, wallHalfThick)
+    val rawY = (y + dy).coerceIn(margin, ARENA_WORLD_SIZE - margin)
+    val (ny, _) = resolveDividerAxis(y, rawY, nx, dy, wallHalfThick)
+    return Pair(nx, ny)
+  }
+
   private fun movePlayerWithWalls(dx: Float, dy: Float): Boolean {
     val prevX = playerX
     val prevY = playerY
@@ -1455,65 +1863,53 @@ class ArenaSimState(
     val wallHalfThick = 0.09f
     var hitBorderWall = false
 
-    var nextX = (prevX + dx).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
-    if ((prevX + dx) != nextX) {
+    val clampedX = (prevX + dx).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
+    if ((prevX + dx) != clampedX) {
       hitBorderWall = true
       if ((playerVelX > 0f && dx > 0f) || (playerVelX < 0f && dx < 0f)) playerVelX = 0f
       if ((dashVelX > 0f && dx > 0f) || (dashVelX < 0f && dx < 0f)) dashVelX = 0f
     }
-    for (wallX in floatArrayOf(8.0f, 16.0f)) {
-      if (!isOpenGateway(prevY)) {
-        val minBand = wallX - wallHalfThick
-        val maxBand = wallX + wallHalfThick
-        if (prevX < wallX && nextX >= minBand) {
-          nextX = minBand
-          playerVelX = 0f
-          dashVelX = 0f
-          hitBorderWall = true
-        } else if (prevX > wallX && nextX <= maxBand) {
-          nextX = maxBand
-          playerVelX = 0f
-          dashVelX = 0f
-          hitBorderWall = true
-        } else if (prevX == wallX && nextX in minBand..maxBand) {
-          nextX = if (dx >= 0f) minBand else maxBand
-          playerVelX = 0f
-          dashVelX = 0f
-          hitBorderWall = true
-        }
+    val canBypassWalls = ((isFlying || isGliding) && playerZ >= 0.28f) || isSpiritForm || spiritPhaseTicks > 0f
+    val (resolvedX, hitDivX) = if (canBypassWalls) Pair(clampedX, false) else resolveDividerAxis(prevX, clampedX, prevY, dx, wallHalfThick)
+    if (hitDivX) {
+      hitBorderWall = true
+      if ((playerVelX > 0f && dx > 0f) || (playerVelX < 0f && dx < 0f)) playerVelX = 0f
+      if ((dashVelX > 0f && dx > 0f) || (dashVelX < 0f && dx < 0f)) dashVelX = 0f
+    }
+    var nextX = resolvedX
+    var nudgeY = 0f
+    // Corner-bevel slide assist: if clipping right beside a gateway edge, gently guide into opening
+    if (hitDivX && kotlin.math.abs(dy) < kotlin.math.abs(dx) * 0.5f) {
+      val gateDelta = nearestGatewayOffset(prevY)
+      val edgeDist = kotlin.math.abs(gateDelta) - ARENA_BORDER_HALF_GATE
+      if (edgeDist in 0f..0.14f) {
+        nudgeY = (if (gateDelta >= 0f) 1f else -1f) * kotlin.math.abs(dx) * 0.65f
       }
     }
-    playerX = nextX
 
-    var nextY = (prevY + dy).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
-    if ((prevY + dy) != nextY) {
+    val effectiveDy = dy + nudgeY
+    val clampedY = (prevY + effectiveDy).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
+    if ((prevY + effectiveDy) != clampedY) {
       hitBorderWall = true
       if ((playerVelY > 0f && dy > 0f) || (playerVelY < 0f && dy < 0f)) playerVelY = 0f
       if ((dashVelY > 0f && dy > 0f) || (dashVelY < 0f && dy < 0f)) dashVelY = 0f
     }
-    for (wallY in floatArrayOf(8.0f, 16.0f)) {
-      if (!isOpenGateway(playerX)) {
-        val minBand = wallY - wallHalfThick
-        val maxBand = wallY + wallHalfThick
-        if (prevY < wallY && nextY >= minBand) {
-          nextY = minBand
-          playerVelY = 0f
-          dashVelY = 0f
-          hitBorderWall = true
-        } else if (prevY > wallY && nextY <= maxBand) {
-          nextY = maxBand
-          playerVelY = 0f
-          dashVelY = 0f
-          hitBorderWall = true
-        } else if (prevY == wallY && nextY in minBand..maxBand) {
-          nextY = if (dy >= 0f) minBand else maxBand
-          playerVelY = 0f
-          dashVelY = 0f
-          hitBorderWall = true
+    val (resolvedY, hitDivY) = if (canBypassWalls) Pair(clampedY, false) else resolveDividerAxis(prevY, clampedY, nextX, effectiveDy, wallHalfThick)
+    if (hitDivY) {
+      hitBorderWall = true
+      if ((playerVelY > 0f && dy > 0f) || (playerVelY < 0f && dy < 0f)) playerVelY = 0f
+      if ((dashVelY > 0f && dy > 0f) || (dashVelY < 0f && dy < 0f)) dashVelY = 0f
+      if (kotlin.math.abs(dx) < kotlin.math.abs(dy) * 0.5f) {
+        val gateDelta = nearestGatewayOffset(nextX)
+        val edgeDist = kotlin.math.abs(gateDelta) - ARENA_BORDER_HALF_GATE
+        if (edgeDist in 0f..0.14f) {
+          val nudgeX = (if (gateDelta >= 0f) 1f else -1f) * kotlin.math.abs(dy) * 0.65f
+          nextX = (nextX + nudgeX).coerceIn(wallPad, ARENA_WORLD_SIZE - wallPad)
         }
       }
     }
-    playerY = nextY
+    playerX = nextX
+    playerY = resolvedY
     return hitBorderWall
   }
 
@@ -1538,6 +1934,39 @@ class ArenaSimState(
   val teleporters = ArrayList<ArenaTeleporterPad>(8)
   val portals = ArrayList<ArenaPortalGate>(8)
   val zipLines = ArrayList<ArenaZipLine>(6)
+  val undergroundPortals = ArrayList<ArenaUndergroundPortal>(6)
+  val skyPlatforms = ArrayList<ArenaSkyPlatform>(10)
+  val skyLadders = ArrayList<ArenaSkyLadder>(6)
+
+  fun isCoordOnSkyPlatform(x: Float, y: Float): ArenaSkyPlatform? {
+    return skyPlatforms.firstOrNull { sp ->
+      x in (sp.x - 0.62f)..(sp.x + sp.width + 0.62f) &&
+        y in (sp.y - 0.62f)..(sp.y + sp.height + 0.62f)
+    }
+  }
+
+  private fun snapOntoNearestSkyPlatform(preferredX: Float, preferredY: Float): ArenaSkyPlatform? {
+    isCoordOnSkyPlatform(preferredX, preferredY)?.let { return it }
+    var bestPlat: ArenaSkyPlatform? = null
+    var bestDistSq = Float.MAX_VALUE
+    for (pi in 0 until skyPlatforms.size) {
+      val sp = skyPlatforms.getOrNull(pi) ?: continue
+      val clampedX = preferredX.coerceIn(sp.x + 0.25f, sp.x + sp.width - 0.25f)
+      val clampedY = preferredY.coerceIn(sp.y + 0.25f, sp.y + sp.height - 0.25f)
+      val dSq = (preferredX - clampedX) * (preferredX - clampedX) + (preferredY - clampedY) * (preferredY - clampedY)
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq
+        bestPlat = sp
+      }
+    }
+    if (bestPlat != null) {
+      playerX = preferredX.coerceIn(bestPlat.x + 0.28f, bestPlat.x + bestPlat.width - 0.28f)
+      playerY = preferredY.coerceIn(bestPlat.y + 0.28f, bestPlat.y + bestPlat.height - 0.28f)
+      camX = playerX - 0.5f
+      camY = playerY - 0.5f
+    }
+    return bestPlat
+  }
   val transitUnits = ArrayList<ArenaTransitUnit>(8)
   val worldParkedVehicles = ArrayList<ArenaWorldParkedVehicle>(14)
   val ambientNonDrivableVehicles = ArrayList<ArenaAmbientWorldVehicle>(20)
@@ -1552,6 +1981,7 @@ class ArenaSimState(
   var maxPackTierReached = loadout.initialPackTier
 
   var activeZipLine: ArenaZipLine? = null
+  var activeZipReverse: Boolean = false
   var zipProgress = 0f
   var ridingTransitUnit by mutableStateOf<ArenaTransitUnit?>(null)
   var teleportCooldownTicks = 0f
@@ -1604,6 +2034,13 @@ class ArenaSimState(
   var spiritWaveRadius = 0f
   var spiritHealsCount by mutableIntStateOf(0)
   var magicCastsCount by mutableIntStateOf(0)
+  var hudJumping by mutableStateOf(false)
+  var hudFlying by mutableStateOf(false)
+  var hudGliding by mutableStateOf(false)
+  var hudPlayerAltitude by mutableFloatStateOf(0f)
+  var hudSpiritFormActive by mutableStateOf(false)
+  var hudSpiritFormCdSec by mutableIntStateOf(0)
+  var hudSpiritStrikeCdSec by mutableIntStateOf(0)
 
   val baseX = ARENA_CENTER + 0.42f
   val baseY = ARENA_CENTER - 0.36f
@@ -1923,9 +2360,21 @@ class ArenaSimState(
     world.id == "dead_space_ishimura" ||
     progression.activeAreaId.contains("dead_space", ignoreCase = true)
   private val isCodSeriesMap = customAreaCategory == com.example.data.model.CustomMapGameCategory.COD_SERIES ||
+    world.id in setOf("cod_waw", "cod_bo1", "cod_bo2", "cod_mw") ||
     progression.activeAreaId.contains("cod_waw", ignoreCase = true) ||
+    progression.activeAreaId.contains("cod_bo1", ignoreCase = true) ||
     progression.activeAreaId.contains("cod_bo2", ignoreCase = true) ||
     progression.activeAreaId.contains("cod_mw", ignoreCase = true)
+  private val isBrickVerseMap = world.id == "brick_verse_nexus"
+  private val isGothamArkhamMap = world.id == "gotham_arkham" ||
+    progression.activeAreaId.contains("gotham", ignoreCase = true) ||
+    progression.activeAreaId.contains("arkham", ignoreCase = true)
+  private val isBlacklightMap = world.id == "blacklight_conduit" ||
+    progression.activeAreaId.contains("blacklight", ignoreCase = true)
+  private val isDestinyMap = world.id == "destiny_guardians" ||
+    progression.activeAreaId.contains("destiny", ignoreCase = true)
+  private val isJustCauseMap = world.id == "just_cause_mobile" ||
+    progression.activeAreaId.contains("just_cause", ignoreCase = true)
   private val isH1z1Map = customAreaCategory == com.example.data.model.CustomMapGameCategory.H1Z1 ||
     world.id == "h1z1_outbreak" ||
     progression.activeAreaId.contains("h1z1", ignoreCase = true)
@@ -1941,7 +2390,12 @@ class ArenaSimState(
   val collectionDifficulty = progression.collectionDifficulty(world.id)
   val ngPlusSpec = progression.ngPlusSpec
   val modeRewardMultiplier = 1f + ((progression.modeTier(modeId) - 1).coerceAtLeast(0) * 0.04f) + ((progression.modeStar(modeId) - 1).coerceAtLeast(0) * 0.08f)
-  val gameplayRewardMultiplier = progression.combinedGameplayRewardMultiplier(world.id) * modeRewardMultiplier * loadout.essenceBonusMult
+  val gameplayRewardMultiplier = progression.combinedGameplayRewardMultiplier(world.id) * modeRewardMultiplier * loadout.essenceBonusMult * collectionLaunch.effectiveEssenceMult
+  val hudCollectionConsoleLabel: String = collectionLaunch.consoleProfile.shortTag
+  val hudCollectionEnvTitle: String = collectionLaunch.consoleProfile.environment.environmentTitle
+  val hudCollectionFileSourceLabel: String = "${collectionLaunch.hudSourceTag}: ${collectionLaunch.activeFileName}"
+  val hudCollectionMechanicTag: String = collectionLaunch.gameProfile.mechanicKind.label
+  val hudCollectionIsUserFile: Boolean = collectionLaunch.isUsingUserFile
   var hudCurrentPlaceName by mutableStateOf(
     "${areaSpec.name.substringBefore(" (")} • ${areaSpec.buildingNames.firstOrNull() ?: world.mapSectors.firstOrNull() ?: "Central Sector"}"
   )
@@ -1961,7 +2415,7 @@ class ArenaSimState(
     setupVerdanskInteractiveWorld()
     spawnLobbyBots()
     spawnAreaCollectibles()
-    // Deploy Healing Cat Companions (Tom, Felix, Jeffery) around operator
+    // Deploy Healing Cat Companions (Tom, Tom's Twin, Orange Zeena, Felix, Jeffery) around operator
     val equippedCatIds = progression.activeHealingCatIds.ifEmpty { listOf("cat_tom_tabby") }
     equippedCatIds.forEachIndexed { idx, catId ->
       val spec = HealingCatCatalog.byId(catId) ?: return@forEachIndexed
@@ -2043,9 +2497,13 @@ class ArenaSimState(
     val initialSection = sectionAt(playerX, playerY)
     hudCurrentSectionName = initialSection.name
     lastAnnouncedSectionId = initialSection.id
-    val initialWave = matchRules.startingWave.toLong().coerceAtLeast(1L)
+    val initialWave = maxOf(matchRules.startingWave, collectionLaunch.effectiveStartingWave).toLong().coerceAtLeast(1L)
     hudWave = initialWave
     spawnWave(initialWave)
+    if (collectionLaunch.effectiveShieldMult > 1.005f) {
+      inGameBonusMaxShield += (loadout.maxShield * (collectionLaunch.effectiveShieldMult - 1f)).roundToInt()
+      hudShield = effectiveMaxShield()
+    }
     val initVehicle = activeVehicleSpec
     if (initVehicle != null) {
       val vTier = (activeVehicleItem?.tier?.toInt() ?: 1).coerceAtLeast(1)
@@ -2092,6 +2550,8 @@ class ArenaSimState(
       }
       hudShield = effectiveMaxShield()
       postCallout("VEHICLE PARKED NEARBY: ${initVehicle.name.uppercase()} T$vTier/${vStars}★ (${initVehicle.specialAbility})!")
+    } else {
+      postCallout("${collectionLaunch.consoleProfile.shortTag} [${collectionLaunch.hudSourceTag}] • ${collectionLaunch.gameProfile.signatureAbilityName}")
     }
   }
 
@@ -2224,6 +2684,61 @@ class ArenaSimState(
       val arch: List<String>,
     )
     val templates: List<SectionTemplate> = when {
+      isBrickVerseMap -> listOf(
+        SectionTemplate("Brick Cryo Hoth Baseplate", "BRICK CRYO NW", 0xFF0E3C66, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("trooper", "stormtrooper")),
+        SectionTemplate("Netherrealm Lego Lava Bridge", "BRICK FORGE N", 0xFF6B1E0D, 0xFFFF9100, SectionFloorStyle.FOUNDRY, listOf("mk_shokan", "mech")),
+        SectionTemplate("Brick-Built Jedi Spire", "BRICK SOLAR NE", 0xFF634A0E, 0xFFFFD54F, SectionFloorStyle.SOLAR, listOf("b1_battle_droid", "sith_acolyte")),
+        SectionTemplate("Arkham Stud Gargoyle Yard", "BRICK GOTHAM W", 0xFF143542, 0xFFFFD54F, SectionFloorStyle.URBAN, listOf("blackgate_enforcer", "arkham_thug")),
+        SectionTemplate("Master Builder Stud Plaza", "LEGO HUB", 0xFF1B5E20, 0xFFFFD54F, SectionFloorStyle.TECH, listOf("trooper", "necromorph", "mech")),
+        SectionTemplate("Infamous Plastic Conduit Grid", "BRICK SUBWAY E", 0xFF0B3D5C, 0xFF00E5FF, SectionFloorStyle.NEON, listOf("dup_conduit", "reaper_conduit")),
+        SectionTemplate("Zombie Brick Graveyard", "BRICK ZOMBIE SW", 0xFF281938, 0xFF76FF03, SectionFloorStyle.BIO, listOf("necromorph", "gentek_mutant")),
+        SectionTemplate("CoD Brick Bunker & Box", "BRICK COD S", 0xFF2B2418, 0xFFFFAB40, SectionFloorStyle.CRYPT, listOf("necromorph", "blackwatch")),
+        SectionTemplate("Multiverse Brick Dimension Pad", "BRICK VOID SE", 0xFF2B124C, 0xFFE040FB, SectionFloorStyle.VOID, listOf("rift_phantom", "cosmic_raider")),
+      )
+      isGothamArkhamMap -> listOf(
+        SectionTemplate("Gotham Harbor Glide Pier", "HARBOR NW", 0xFF0B3F3B, 0xFFFFD54F, SectionFloorStyle.CRYO, listOf("blackgate_enforcer", "arkham_thug")),
+        SectionTemplate("Pioneers Bridge Steel Span", "BRIDGE N", 0xFF261E14, 0xFFFFAB40, SectionFloorStyle.FOUNDRY, listOf("arkham_thug", "joker_wild")),
+        SectionTemplate("Wonder Tower Neon Spire", "WONDER NE", 0xFF151C36, 0xFF40C4FF, SectionFloorStyle.SOLAR, listOf("blackgate_enforcer", "mech")),
+        SectionTemplate("Blackgate Chain-Link Cellblock", "BLACKGATE W", 0xFF101824, 0xFF00E5FF, SectionFloorStyle.URBAN, listOf("blackgate_enforcer", "arkham_thug")),
+        SectionTemplate("Gotham Harbor & Batcave Plinth", "GOTHAM HUB", 0xFF0E443E, 0xFFFFD54F, SectionFloorStyle.TECH, listOf("arkham_thug", "joker_wild", "blackgate_enforcer")),
+        SectionTemplate("Ace Chemicals Harbor Docks", "CHEMICALS E", 0xFF0F261A, 0xFF00E676, SectionFloorStyle.NEON, listOf("joker_wild", "dup_conduit")),
+        SectionTemplate("Arkham Botanical Greenhouse", "ASYLUM SW", 0xFF102418, 0xFF76FF03, SectionFloorStyle.BIO, listOf("gentek_mutant", "arkham_thug")),
+        SectionTemplate("Monarch Theatre Crime Alley", "ALLEY S", 0xFF1B1522, 0xFFFF3D71, SectionFloorStyle.CRYPT, listOf("joker_wild", "blackgate_enforcer")),
+        SectionTemplate("Iceberg Lounge Sub-Basement", "LOUNGE SE", 0xFF0E1D33, 0xFF40C4FF, SectionFloorStyle.VOID, listOf("blackgate_enforcer", "mech")),
+      )
+      isBlacklightMap -> listOf(
+        SectionTemplate("Water Hive Geodesic Bay", "HIVE NW", 0xFF0A2430, 0xFF00E5FF, SectionFloorStyle.CRYO, listOf("water_hive_swarm", "blackwatch")),
+        SectionTemplate("Gentek Bio-Tendril Atrium", "GENTEK N", 0xFF281612, 0xFFFF6D00, SectionFloorStyle.FOUNDRY, listOf("gentek_mutant", "blackwatch")),
+        SectionTemplate("Elizabeth Greene Beacon Dome", "BEACON NE", 0xFF26121A, 0xFFFF3D71, SectionFloorStyle.SOLAR, listOf("water_hive_swarm", "gentek_mutant")),
+        SectionTemplate("Blackwatch Fuel Yard", "FUEL W", 0xFF181A22, 0xFFFFAB40, SectionFloorStyle.URBAN, listOf("blackwatch", "mech")),
+        SectionTemplate("Red-Zone Times Square Core", "RED-ZONE HUB", 0xFF22141C, 0xFFFF3D71, SectionFloorStyle.TECH, listOf("gentek_mutant", "blackwatch", "water_hive_swarm")),
+        SectionTemplate("Liberty Viaduct Metro", "LIBERTY E", 0xFF101D2A, 0xFF40C4FF, SectionFloorStyle.NEON, listOf("blackwatch", "dup_conduit")),
+        SectionTemplate("Bloodtox Pumping Trench", "BLOODTOX SW", 0xFF241114, 0xFFFF5722, SectionFloorStyle.BIO, listOf("gentek_mutant", "necromorph")),
+        SectionTemplate("Blacklight Quarantine Pit", "QUARANTINE S", 0xFF1D1020, 0xFFE040FB, SectionFloorStyle.CRYPT, listOf("water_hive_swarm", "blackwatch")),
+        SectionTemplate("Origins Hydra Spire Channel", "HYDRA SE", 0xFF0D202B, 0xFF00E5FF, SectionFloorStyle.VOID, listOf("water_hive_swarm", "rift_phantom")),
+      )
+      isDestinyMap -> listOf(
+        SectionTemplate("Cosmodrome Snowy Wall", "COSMODROME NW", 0xFF122334, 0xFF80D8FF, SectionFloorStyle.CRYO, listOf("trooper", "ultron_sentry")),
+        SectionTemplate("Moon Hellmouth Hive Pit", "HELLMOUTH N", 0xFF241414, 0xFFFF5722, SectionFloorStyle.FOUNDRY, listOf("necromorph", "slasher")),
+        SectionTemplate("Speaker's Solar Observatory", "SPEAKER NE", 0xFF241E0F, 0xFFFFD54F, SectionFloorStyle.SOLAR, listOf("cosmic_raider", "mech")),
+        SectionTemplate("European Dead Zone Shard", "EDZ W", 0xFF142218, 0xFF00E676, SectionFloorStyle.URBAN, listOf("trooper", "blackwatch")),
+        SectionTemplate("The Last City Tower Plaza", "TOWER HUB", 0xFF182436, 0xFFFFD54F, SectionFloorStyle.TECH, listOf("cosmic_raider", "ultron_sentry", "trooper")),
+        SectionTemplate("Vault of Glass Conflux Grid", "VOG CONFLUX E", 0xFF161333, 0xFFE040FB, SectionFloorStyle.NEON, listOf("clockwork_automaton", "ultron_sentry")),
+        SectionTemplate("Black Garden Overgrown Ruins", "GARDEN SW", 0xFF132418, 0xFF76FF03, SectionFloorStyle.BIO, listOf("clockwork_automaton", "gentek_mutant")),
+        SectionTemplate("Gorgon Maze Oracle Crypt", "ORACLE S", 0xFF1A1228, 0xFFB388FF, SectionFloorStyle.CRYPT, listOf("rift_phantom", "clockwork_automaton")),
+        SectionTemplate("Traveler Light Singularity", "LIGHT SE", 0xFF141E38, 0xFF00E5FF, SectionFloorStyle.VOID, listOf("cosmic_raider", "rift_phantom")),
+      )
+      isJustCauseMap -> listOf(
+        SectionTemplate("Sirocco Coastal Beacon", "COAST NW", 0xFF0F2D3A, 0xFF40C4FF, SectionFloorStyle.CRYO, listOf("trooper", "blackwatch")),
+        SectionTemplate("Black Hand Fuel Refinery", "REFINERY N", 0xFF29140E, 0xFFFF3D71, SectionFloorStyle.FOUNDRY, listOf("blackwatch", "mech")),
+        SectionTemplate("Insula Draconis Sky-Spire", "SPIRE NE", 0xFF241B0D, 0xFFFFD54F, SectionFloorStyle.SOLAR, listOf("trooper", "mech")),
+        SectionTemplate("Citate Di Ravello Marina", "MARINA W", 0xFF122C2A, 0xFF00E676, SectionFloorStyle.URBAN, listOf("blackwatch", "trooper")),
+        SectionTemplate("Medici Rebel Harbor Plaza", "MEDICI HUB", 0xFF143126, 0xFFFF3D71, SectionFloorStyle.TECH, listOf("blackwatch", "trooper", "mech")),
+        SectionTemplate("Bavarium Offshore Rig", "BAVARIUM E", 0xFF0F2233, 0xFF00E5FF, SectionFloorStyle.NEON, listOf("ultron_sentry", "trooper")),
+        SectionTemplate("Solis Jungle Temple Strip", "JUNGLE SW", 0xFF132614, 0xFF76FF03, SectionFloorStyle.BIO, listOf("gentek_mutant", "blackwatch")),
+        SectionTemplate("Cordillera Chaos Ridge", "RIDGE S", 0xFF221512, 0xFFFFAB40, SectionFloorStyle.CRYPT, listOf("blackwatch", "rusher")),
+        SectionTemplate("Eden Airship Sky Fortress", "EDEN SE", 0xFF1A1630, 0xFFE040FB, SectionFloorStyle.VOID, listOf("cosmic_raider", "mech")),
+      )
       isEmpireCityMap -> listOf(
         SectionTemplate("Gotham Harbor Viaduct", "VIADUCT NW", 0xFF231822, 0xFFFF6D00, SectionFloorStyle.FOUNDRY, listOf("blackgate_enforcer", "dup_conduit")),
         SectionTemplate("Gentek Bio-Tendril Lab", "GENTEK N", 0xFF1F1612, 0xFFFF6D00, SectionFloorStyle.BIO, listOf("gentek_mutant", "blackwatch")),
@@ -2665,6 +3180,30 @@ class ArenaSimState(
         accent = Color(0xFFE040FB),
       )
     )
+    undergroundPortals.forEach { ug ->
+      out.add(
+        ArenaPlaceDestination(
+          id = ug.id,
+          label = ug.name,
+          kind = "UNDERGROUND",
+          x = ug.x,
+          y = ug.y,
+          accent = ug.accentColor,
+        )
+      )
+    }
+    skyPlatforms.filter { !it.isBridge }.forEach { sp ->
+      out.add(
+        ArenaPlaceDestination(
+          id = sp.id,
+          label = sp.name,
+          kind = "SKY",
+          x = sp.x + sp.width * 0.5f,
+          y = sp.y + sp.height * 0.5f,
+          accent = sp.accentColor,
+        )
+      )
+    }
     return out
   }
 
@@ -2712,9 +3251,37 @@ class ArenaSimState(
     } else {
       hudInsideBuildingId = null
     }
-    val sec = sectionAt(playerX, playerY)
-    hudCurrentSectionName = sec.name
-    lastAnnouncedSectionId = sec.id
+    isOnRooftop = false
+    rooftopBuildingId = null
+    jumpOffsetZ = 0f
+    playerVelZ = 0f
+    isGrounded = true
+    isFlying = false
+    isGliding = false
+    hudJumping = false
+    hudFlying = false
+    hudGliding = false
+    isUnderground = dest.kind == "UNDERGROUND"
+    isOnSkyPlatform = dest.kind == "SKY"
+    skyPlatformId = if (isOnSkyPlatform) isCoordOnSkyPlatform(playerX, playerY)?.id else null
+    if (isUnderground) {
+      hudInWater = false
+      hudInRestCamp = false
+      hudActiveHazardLabel = null
+      hudCurrentSectionName = "Underground Vault"
+      ensureLayerGarrisonSpawned(-0.65f)
+    } else if (isOnSkyPlatform) {
+      hudInWater = false
+      hudInRestCamp = false
+      hudActiveHazardLabel = null
+      hudCurrentSectionName = "Sky Realm • ${dest.label}"
+      ensureLayerGarrisonSpawned(0.95f)
+    } else {
+      val sec = sectionAt(playerX, playerY)
+      hudCurrentSectionName = sec.name
+      lastAnnouncedSectionId = sec.id
+    }
+    hudPlayerAltitude = playerZ
     hudCurrentPlaceName = dest.label
     pulseRingRadius = 0.05f
     postCallout(
@@ -3128,6 +3695,101 @@ class ArenaSimState(
         "Fleshpound Lockdown Wing",
         "Horzine Evacuation Roof",
       )
+    } else if (isBrickVerseMap) {
+      listOf(
+        "Brick Town Stud Exchange",
+        "Lego Mystery Box Shrine",
+        "Arkham Brick Gargoyle Keep",
+        "Star Wars Brick Hangar",
+        "Gentek Stud Bio-Dome",
+        "Verdansk Brick Watchtower",
+        "Infamous Primary Conduit Block",
+        "Dead Space Brick Tram",
+        "Edenian Brick Forest Temple",
+        "Classic Red 2x4 Bastion",
+        "Cobalt Stud Relay Tower",
+        "Emerald Master-Builder Vault",
+        "Yellow Technic Gear Factory",
+        "Kino Brick Zombie Stage",
+        "Outworld Brick Coliseum",
+        "Multiverse Stud Convergence",
+      )
+    } else if (isGothamArkhamMap) {
+      listOf(
+        "Gotham Harbor Glide Dock",
+        "Blackgate Security Archway",
+        "Wonder Tower Observation",
+        "Pioneers Steel Bridge",
+        "Batcave Crime Lab Vault",
+        "Ace Chemicals Mixing Pier",
+        "Arkham Botanical Conservatory",
+        "Monarch Theatre Alley",
+        "Iceberg Lounge Boiler Deck",
+        "Gotham Royal Hotel Lobby",
+        "Panessa Film Studios Stage",
+        "GCPD Clocktower Evidence",
+        "Founders Island Subway Yard",
+        "Bleake Island Bat-Lighthouse",
+        "Miagani Wayne Manor Annex",
+        "Arkham Island Morgue Wing",
+      )
+    } else if (isBlacklightMap) {
+      listOf(
+        "Gentek Bio-Tendril Atrium",
+        "Water Hive Geodesic Dome",
+        "Blackwatch Fuel Silo Yard",
+        "Red-Zone Bloodtox Pump",
+        "Times Square Quarantine Hub",
+        "Penn Station Hives Spire",
+        "Elizabeth Greene Mother Hive",
+        "Alex Mercer Safehouse",
+        "Blackwatch Armory Hangar",
+        "Liberty Subway Relay Tunnel",
+        "Viral Outbreak Bio-Chamber",
+        "gentek Cryo Containment Lab",
+        "Supreme Hunter Arena Vault",
+        "Heller Tendril Ruin Spire",
+        "Manhattan Dead-Drop Terminal",
+        "Origins Water Hydra Pier",
+      )
+    } else if (isDestinyMap) {
+      listOf(
+        "Last City Tower Courtyard",
+        "Vault of Glass Conflux",
+        "Speaker's Traveler Sanctum",
+        "Cosmodrome Wall Breach",
+        "Cryptarch Exotic Decryption",
+        "Vanguard Command Hall",
+        "Gorgon Labyrinth Alcove",
+        "Moon Hellmouth Gatehouse",
+        "Sepiks Prime Radar Dock",
+        "Atheon Timestream Throne",
+        "Hangar Guardian Ship Bay",
+        "EDZ Traveler Shard Shrine",
+        "Black Garden Heart Altar",
+        "Iron Temple Peak Keep",
+        "Dreaming City Oracle Deck",
+        "Tower Ramen & Bounty Counter",
+      )
+    } else if (isJustCauseMap) {
+      listOf(
+        "Medici Coastal Fortress",
+        "Black Hand Fuel Refinery",
+        "Rebel Grapple Stunt Tower",
+        "Insula Draconis Airfield",
+        "Bavarium Sea Rig Platform",
+        "Citate Di Ravello Villa",
+        "Solis Jungle Weather Lab",
+        "Propaganda Broadcast Keep",
+        "Chaos Explosive Cargo Yard",
+        "Rebel Parachute Hangar",
+        "Draco Volcano Fuel Silo",
+        "Cordillera Mountain Bunker",
+        "Eden Airship Docking Pier",
+        "Medici Lighthouse Watchpost",
+        "Sirocco Harbour Crane Dock",
+        "Rico Extraction Helipad",
+      )
     } else if (isEmpireCityMap) {
       listOf(
         "Emerald Cyan-Stripe Monolith",
@@ -3189,7 +3851,7 @@ class ArenaSimState(
     // Distribute 28 multi-part enterable structures: Spawn Bank & Vault courtyard, Transit Stations, Citadel Halls & all 9 sections of the 24x24 world!
     val positions = listOf(
       Pair(ARENA_CENTER - 0.78f, ARENA_CENTER - 0.56f), // 0: Spawn NW Bank Wing (visible immediately)
-      Pair(ARENA_CENTER - 0.76f, ARENA_CENTER + 0.08f), // 1: Spawn SW Vault Wing (visible immediately)
+      Pair(ARENA_CENTER - 0.76f, ARENA_CENTER + 0.28f), // 1: Spawn SW Vault Wing (visible immediately)
       Pair(ARENA_CENTER - 0.20f, ARENA_CENTER - 0.96f), // 2: Center North Courtyard
       Pair(ARENA_CENTER + 0.65f, ARENA_CENTER - 0.92f), // 3: Center East Courtyard
       Pair(11.65f, 3.60f),  // 4: N Section Main
@@ -3273,6 +3935,22 @@ class ArenaSimState(
         isMkOnslaughtMap && idx == 1 -> Color(0xFFFF3D71)
         isMkOnslaughtMap && idx == 16 -> Color(0xFFFF6D00)
         isMkOnslaughtMap && idx == 17 -> Color(0xFF40C4FF)
+        isBrickVerseMap -> when (idx % 5) {
+          0 -> Color(0xFFFF1744) // Classic Lego Red
+          1 -> Color(0xFFFFD54F) // Classic Lego Yellow
+          2 -> Color(0xFF2979FF) // Classic Lego Blue
+          3 -> Color(0xFF00E676) // Classic Lego Green
+          else -> Color(0xFFFF9100) // Classic Lego Orange
+        }
+        isGothamArkhamMap -> when (idx % 4) {
+          0 -> Color(0xFF00BFA5) // Teal harbor glow
+          1 -> Color(0xFFFFD54F) // Amber Bat-Signal
+          2 -> Color(0xFF2979FF) // Cobalt harbor bay
+          else -> Color(0xFF40C4FF)
+        }
+        isBlacklightMap -> if (idx % 2 == 0) Color(0xFFFF6D00) else Color(0xFFFF3D71)
+        isDestinyMap -> if (idx % 2 == 0) Color(0xFFFFD54F) else Color(0xFF40C4FF)
+        isJustCauseMap -> if (idx % 2 == 0) Color(0xFFFF3D71) else Color(0xFF00E5FF)
         idx == 0 || (!isBankVault && idx == 16) -> Color(0xFF00E676)
         idx == 1 || (!isBankVault && idx == 17) -> Color(0xFFFFD54F)
         idx < 4 -> Color(areaSpec.accentHex)
@@ -3303,8 +3981,8 @@ class ArenaSimState(
         traps.add(
           ArenaTrap(
             id = "trap_b_$idx",
-            x = bx + 0.30f,
-            y = by + 0.54f,
+            x = bx - 0.24f,
+            y = by + 0.24f,
             kind = if (idx % 2 == 0) ArenaTrapKind.ELECTRIC else ArenaTrapKind.FIRE,
             radius = 0.17f + areaState.trapDensityTier * 0.009f,
           )
@@ -3387,6 +4065,9 @@ class ArenaSimState(
     teleporters.clear()
     portals.clear()
     zipLines.clear()
+    undergroundPortals.clear()
+    skyPlatforms.clear()
+    skyLadders.clear()
     controlZones.clear()
 
     val areaTitle = areaSpec.name.substringBefore(" (").take(22)
@@ -3413,6 +4094,16 @@ class ArenaSimState(
         Triple("Lit Torch Safe Shrine", "Runic Campfire Alcove", "Blue Stone Extraction Altar")
       isBo3Map ->
         Triple("BO3 Teleporter Staging Pad", "$areaTitle Quick-Revive Camp", "Mystery Box Courtyard")
+      isBrickVerseMap ->
+        Triple("Master Builder Brick Camp", "$areaTitle Stud Sanctuary", "Lego Technic Safe Pad")
+      isGothamArkhamMap ->
+        Triple("Batcomputer Safe Alcove", "$areaTitle Gargoyle Perch", "Oracle Overwatch Niche")
+      isBlacklightMap ->
+        Triple("Gentek Decontam Pod", "$areaTitle Safehouse Vault", "Liberty Tunnel Shelter")
+      isDestinyMap ->
+        Triple("Last City Tower Campfire", "$areaTitle Vanguard Lounge", "Cosmodrome Beacon Tent")
+      isJustCauseMap ->
+        Triple("Medici Rebel Safehouse", "$areaTitle Coastal Dropship", "Jungle Resistance Camp")
       world.id == "gotham_arkham" ->
         Triple("Batcomputer Safe Alcove", "$areaTitle Gargoyle Perch", "Oracle Overwatch Niche")
       world.id == "spiderverse_queens" ->
@@ -3436,6 +4127,12 @@ class ArenaSimState(
       else -> Triple("$areaTitle Forward Camp", "North Section Safe Camp", "West Section Bivouac")
     }
     val stationNames = when {
+      isBrickVerseMap ->
+        listOf("Stud Pack-a-Punch Forge", "Brick-Cola Perk Fountain", "Studs & Bricks Crate", "Master-Builder Upgrade Pad", "Lego Technic Ammo Box", "Stud Wunderfizz Tower")
+      isDestinyMap ->
+        listOf("Cryptarch Exotic Workbench", "Traveler Light Well", "Vanguard Heavy Ammo Synth", "Vault Conflux Forge", "Cosmodrome Ammo Crate", "Guardian Super Font")
+      isJustCauseMap ->
+        listOf("Rebel Supply Drop Forge", "Medici Med-Stim Tap", "Black Hand Munitions Crate", "Bavarium Weapon Bench", "Chaos Stunt Ammo Cache", "Rico Grappler Dispenser")
       isDeadSpaceMap ->
         listOf("RIG Upgrade Bench", "Stasis Recharge Pack", "Plasma Energy Locker", "Aegis/Sprawl Weapon Bench", "Zero-G Ammo Station", "Med-Gel Dispenser")
       isMkOnslaughtMap ->
@@ -3501,6 +4198,22 @@ class ArenaSimState(
     worldStations.add(ArenaWorldStation("st_term_west", 5.2f, 12.0f, ArenaStationKind.TERMINAL_COMPUTER, "West Citadel Computer"))
     worldStations.add(ArenaWorldStation("st_term_east", 18.8f, 12.0f, ArenaStationKind.TERMINAL_COMPUTER, "East Starport Computer"))
 
+    // 2b. Sky Platform Stations (z = 0.95f — Stark Orbital, Wayne Batwing, CoD Stories & TUU Sky Decks)
+    worldStations.add(ArenaWorldStation("sky_st_mystery_center", 12.6f, 11.4f, ArenaStationKind.MYSTERY_BOX, "Sky Aerodrome Mystery Box", elevationZ = 0.95f))
+    worldStations.add(ArenaWorldStation("sky_st_term_center", 11.2f, 12.6f, ArenaStationKind.TERMINAL_COMPUTER, "Orbital Watchtower Computer", elevationZ = 0.95f))
+    worldStations.add(ArenaWorldStation("sky_st_pap_north", 12.0f, 5.4f, ArenaStationKind.PACK_A_PUNCH, "Stark-Chrono Sky Forge", elevationZ = 0.95f))
+    worldStations.add(ArenaWorldStation("sky_st_perk_south", 12.0f, 18.4f, ArenaStationKind.PERK_MACHINE, "Der Wunderfizz Sky Fountain", elevationZ = 0.95f))
+    worldStations.add(ArenaWorldStation("sky_st_ammo_west", 5.4f, 12.0f, ArenaStationKind.AMMO_CRATE, "Wayne Batwing Armory Crate", elevationZ = 0.95f))
+    worldStations.add(ArenaWorldStation("sky_st_term_east", 18.4f, 12.0f, ArenaStationKind.TERMINAL_COMPUTER, "Water Hive Aerial Observatory Terminal", elevationZ = 0.95f))
+
+    // 2c. Underground Chamber Stations (z = -0.65f — Federal Bank Vault, Batcomputer, Empire Subway, Blackgate Crypt & Gentek Lab)
+    worldStations.add(ArenaWorldStation("ug_st_term_center", 11.3f, 11.3f, ArenaStationKind.TERMINAL_COMPUTER, "Batcomputer & Federal Mainframe", elevationZ = -0.65f))
+    worldStations.add(ArenaWorldStation("ug_st_pap_vault", 12.7f, 12.7f, ArenaStationKind.PACK_A_PUNCH, "Federal Bank Vault Pack-a-Punch", elevationZ = -0.65f))
+    worldStations.add(ArenaWorldStation("ug_st_mystery_subway", 3.3f, 11.3f, ArenaStationKind.MYSTERY_BOX, "Empire Subway Mystery Box", elevationZ = -0.65f))
+    worldStations.add(ArenaWorldStation("ug_st_ammo_blackgate", 11.4f, 3.3f, ArenaStationKind.AMMO_CRATE, "Blackgate Sub-Cellblock Munitions", elevationZ = -0.65f))
+    worldStations.add(ArenaWorldStation("ug_st_perk_gentek", 20.5f, 12.7f, ArenaStationKind.PERK_MACHINE, "Gentek Bio-Vault Perk Tap", elevationZ = -0.65f))
+    worldStations.add(ArenaWorldStation("ug_st_pap_doomsday", 12.5f, 20.7f, ArenaStationKind.PACK_A_PUNCH, "Doomsday Sub-Reactor Anvil", elevationZ = -0.65f))
+
     // 3. Segregated Elemental Hazard Zones — each in its own dedicated outer Section of the 24x24 map!
     val hazardSpecs = listOf(
       Triple(ArenaHazardZone("haz_ice", 4.1f, 4.3f, 1.05f, ArenaHazardKind.ICE), com.example.data.model.CharacterRarity.RARE, true),
@@ -3520,12 +4233,39 @@ class ArenaSimState(
     lootCrates.add(ArenaLootCrate("crate_frontier_n", 12.0f, 0.9f, com.example.data.model.CharacterRarity.MYTHIC, fromHazard = true))
     lootCrates.add(ArenaLootCrate("crate_frontier_e", 23.1f, 12.0f, com.example.data.model.CharacterRarity.EXOTIC, fromHazard = true))
 
+    // Sky Platform Loot Crates (z = 0.95f)
+    lootCrates.add(ArenaLootCrate("sky_crate_central", 11.0f, 10.9f, com.example.data.model.CharacterRarity.MYTHIC, fromHazard = true, elevationZ = 0.95f))
+    lootCrates.add(ArenaLootCrate("sky_crate_north", 11.2f, 4.9f, com.example.data.model.CharacterRarity.EXOTIC, fromHazard = false, elevationZ = 0.95f))
+    lootCrates.add(ArenaLootCrate("sky_crate_south", 12.8f, 18.8f, com.example.data.model.CharacterRarity.LEGENDARY, fromHazard = false, elevationZ = 0.95f))
+    lootCrates.add(ArenaLootCrate("sky_crate_west", 4.9f, 11.1f, com.example.data.model.CharacterRarity.EPIC, fromHazard = false, elevationZ = 0.95f))
+    lootCrates.add(ArenaLootCrate("sky_crate_east", 19.0f, 12.9f, com.example.data.model.CharacterRarity.EXOTIC, fromHazard = true, elevationZ = 0.95f))
+
+    // Underground Chamber Loot Crates (z = -0.65f)
+    lootCrates.add(ArenaLootCrate("ug_crate_vault", 13.0f, 11.2f, com.example.data.model.CharacterRarity.MYTHIC, fromHazard = true, elevationZ = -0.65f))
+    lootCrates.add(ArenaLootCrate("ug_crate_north", 12.7f, 3.2f, com.example.data.model.CharacterRarity.RARE, fromHazard = false, elevationZ = -0.65f))
+    lootCrates.add(ArenaLootCrate("ug_crate_west", 3.4f, 12.8f, com.example.data.model.CharacterRarity.EPIC, fromHazard = false, elevationZ = -0.65f))
+    lootCrates.add(ArenaLootCrate("ug_crate_east", 20.6f, 11.1f, com.example.data.model.CharacterRarity.EXOTIC, fromHazard = true, elevationZ = -0.65f))
+    lootCrates.add(ArenaLootCrate("ug_crate_south", 11.2f, 20.6f, com.example.data.model.CharacterRarity.LEGENDARY, fromHazard = true, elevationZ = -0.65f))
+
     // 4. Water Zones (lagoons, canals, and streams in spawn courtyard & sections)
     waterZones.add(ArenaWaterZone("wat_courtyard_canal", ARENA_CENTER + 0.88f, ARENA_CENTER + 0.34f, 0.36f, 0.22f, Color(0xFF00B0FF), isStream = true))
     waterZones.add(ArenaWaterZone("wat_west_basin", 4.5f, 12.8f, 0.72f, 0.46f, Color(0xFF00E5FF)))
     waterZones.add(ArenaWaterZone("wat_south_lagoon", 12.6f, 19.2f, 0.80f, 0.44f, Color(0xFF2979FF)))
     waterZones.add(ArenaWaterZone("wat_nw_glacial", 4.8f, 4.9f, 0.65f, 0.40f, Color(0xFF80D8FF)))
     waterZones.add(ArenaWaterZone("wat_se_reservoir", 19.4f, 19.4f, 0.68f, 0.42f, Color(0xFF00E676)))
+    if (isGothamArkhamMap) {
+      waterZones.add(ArenaWaterZone("wat_arkham_harbor_bay", ARENA_CENTER + 0.68f, ARENA_CENTER - 0.68f, 0.72f, 0.44f, Color(0xFF1E88E5)))
+      waterZones.add(ArenaWaterZone("wat_arkham_glide_channel", ARENA_CENTER - 0.78f, ARENA_CENTER + 0.66f, 0.52f, 0.28f, Color(0xFF00BFA5), isStream = true))
+    }
+    if (isBlacklightMap) {
+      waterZones.add(ArenaWaterZone("wat_blacklight_hydra_channel", ARENA_CENTER + 0.64f, ARENA_CENTER - 0.66f, 0.64f, 0.36f, Color(0xFF00E5FF), isStream = true))
+    }
+    if (isBrickVerseMap) {
+      waterZones.add(ArenaWaterZone("wat_brick_stud_lagoon", ARENA_CENTER - 0.68f, ARENA_CENTER - 0.62f, 0.56f, 0.34f, Color(0xFF00B0FF)))
+    }
+    if (isJustCauseMap) {
+      waterZones.add(ArenaWaterZone("wat_medici_cove", ARENA_CENTER + 0.70f, ARENA_CENTER - 0.56f, 0.76f, 0.44f, Color(0xFF00ACC1)))
+    }
     if (isEmpireCityMap) {
       waterZones.add(ArenaWaterZone("wat_empire_toxic_canal", ARENA_CENTER - 0.56f, ARENA_CENTER + 0.74f, 0.44f, 0.20f, Color(0xFF76FF03), isStream = true))
       waterZones.add(ArenaWaterZone("wat_empire_harbor_lagoon", 4.2f, 4.3f, 0.70f, 0.42f, Color(0xFF00B0FF)))
@@ -3558,6 +4298,34 @@ class ArenaSimState(
     )
     lightCoords.forEachIndexed { idx, (lx, ly, lCol) ->
       lightNodes.add(ArenaLightNode("light_$idx", lx, ly, lCol, radius = if (idx < 4) 0.42f else 0.56f, isSearchlight = idx >= 4))
+    }
+    // Bright Underground Floodlights across all 5 chambers & cross-tunnels (z = -0.65f)
+    val ugLightCoords = listOf(
+      Triple(12.0f, 12.0f, Color(0xFF00E5FF)),
+      Triple(10.6f, 10.6f, Color(0xFFFFD54F)),
+      Triple(13.4f, 13.4f, Color(0xFF00E676)),
+      Triple(12.0f, 3.4f, Color(0xFF38BDF8)),
+      Triple(12.0f, 7.2f, Color(0xFFFFD54F)),
+      Triple(12.0f, 16.8f, Color(0xFFFFAB40)),
+      Triple(12.0f, 20.6f, Color(0xFFFF5252)),
+      Triple(3.4f, 12.0f, Color(0xFF00E5FF)),
+      Triple(7.2f, 12.0f, Color(0xFF00E676)),
+      Triple(16.8f, 12.0f, Color(0xFF40C4FF)),
+      Triple(20.6f, 12.0f, Color(0xFFE040FB)),
+    )
+    ugLightCoords.forEachIndexed { idx, (lx, ly, lCol) ->
+      lightNodes.add(ArenaLightNode("ug_light_$idx", lx, ly, lCol, radius = 1.65f, isSearchlight = true, elevationZ = -0.65f))
+    }
+    // Sky Aerodrome & Bridge Beacon Lights (z = 0.95f)
+    val skyLightCoords = listOf(
+      Triple(12.0f, 12.0f, Color(0xFFFFD54F)),
+      Triple(12.0f, 5.6f, Color(0xFF38BDF8)),
+      Triple(12.0f, 18.4f, Color(0xFFFFD54F)),
+      Triple(5.6f, 12.0f, Color(0xFF00E676)),
+      Triple(18.4f, 12.0f, Color(0xFFE040FB)),
+    )
+    skyLightCoords.forEachIndexed { idx, (lx, ly, lCol) ->
+      lightNodes.add(ArenaLightNode("sky_light_$idx", lx, ly, lCol, radius = 1.45f, isSearchlight = true, elevationZ = 0.95f))
     }
 
     // 6. Tactile Environment Structures (Watchtowers, Bunkers, Barricades, Monuments, Radar Dishes, Cube Stacks, Trees, Plazas, Comm Towers, Fuel Silos, Road Gantries, Wind Turbines, Sandbags, Helipads, Solar Arrays & Cargo Cranes)
@@ -3662,7 +4430,27 @@ class ArenaSimState(
       Triple(19.6f, 19.6f, StructurePropKind.HOLOGRAM_CUBE to "Neon Cube Matrix Terminal"),
       Triple(ARENA_CENTER + 0.88f, ARENA_CENTER - 0.42f, StructurePropKind.DOOMSDAY_MONOLITH to "Doomsday Bone-Crest Obelisk"),
       Triple(6.95f, 7.35f, StructurePropKind.DOOMSDAY_MONOLITH to "Zero-Hour Clockwork Doom Dial"),
-    ) + (if (isEmpireCityMap) listOf(
+      Triple(ARENA_CENTER - 0.78f, ARENA_CENTER + 0.68f, StructurePropKind.ZOMBIE_WINDOW_BARRICADE to "CoD Stories Boarded Window Barricade"),
+      Triple(ARENA_CENTER + 0.64f, ARENA_CENTER - 0.68f, StructurePropKind.WATER_HYDRA_BASIN to "Origins Water Hydra Crystal Basin"),
+      Triple(ARENA_CENTER - 0.34f, ARENA_CENTER + 0.84f, StructurePropKind.GENTEK_TENDRIL_PYLON to "Gentek Black-Orange Tendril Pylon"),
+    ) + (if (isBrickVerseMap) listOf(
+      Triple(ARENA_CENTER - 0.48f, ARENA_CENTER - 0.38f, StructurePropKind.LEGO_BRICK_STACK to "Master Builder Red/Yellow Brick Stack"),
+      Triple(ARENA_CENTER + 0.52f, ARENA_CENTER + 0.44f, StructurePropKind.LEGO_BRICK_STACK to "Lego Blue/Green Stud Tower"),
+      Triple(ARENA_CENTER - 0.74f, ARENA_CENTER + 0.28f, StructurePropKind.LEGO_BRICK_STACK to "Interlocking Crossover Brick Plinth"),
+      Triple(ARENA_CENTER + 0.28f, ARENA_CENTER - 0.74f, StructurePropKind.RAINBOW_BRIDGE to "Lego Color-Band Rainbow Walkway"),
+    ) else emptyList()) + (if (isCodSeriesMap || isBo3Map) listOf(
+      Triple(ARENA_CENTER - 0.42f, ARENA_CENTER + 0.46f, StructurePropKind.ZOMBIE_WINDOW_BARRICADE to "Boarded Zombie Breach Window West"),
+      Triple(ARENA_CENTER + 0.46f, ARENA_CENTER - 0.48f, StructurePropKind.ZOMBIE_WINDOW_BARRICADE to "Boarded Zombie Breach Window East"),
+      Triple(ARENA_CENTER + 0.08f, ARENA_CENTER - 0.64f, StructurePropKind.RAINBOW_BRIDGE to "CoD Stories Elemental Wave Path"),
+    ) else emptyList()) + (if (isGothamArkhamMap) listOf(
+      Triple(ARENA_CENTER - 0.46f, ARENA_CENTER - 0.42f, StructurePropKind.BLACKGATE_FENCE to "Blackgate Courtyard Chain-Link Gate"),
+      Triple(ARENA_CENTER + 0.58f, ARENA_CENTER - 0.64f, StructurePropKind.WATER_HYDRA_BASIN to "Gotham Harbor Glide Basin & Ladder"),
+      Triple(ARENA_CENTER + 0.44f, ARENA_CENTER + 0.42f, StructurePropKind.HOLOGRAM_CUBE to "Wayne Detective Blue Hologram Crate"),
+    ) else emptyList()) + (if (isBlacklightMap) listOf(
+      Triple(ARENA_CENTER - 0.44f, ARENA_CENTER - 0.48f, StructurePropKind.GENTEK_TENDRIL_PYLON to "Gentek Bio-Tendril Pillar Alpha"),
+      Triple(ARENA_CENTER + 0.56f, ARENA_CENTER + 0.48f, StructurePropKind.GENTEK_TENDRIL_PYLON to "Gentek Bio-Tendril Pillar Beta"),
+      Triple(ARENA_CENTER + 0.60f, ARENA_CENTER - 0.64f, StructurePropKind.WATER_HYDRA_BASIN to "Water Hive Spiked Hydra Channel"),
+    ) else emptyList()) + (if (isEmpireCityMap) listOf(
       Triple(ARENA_CENTER - 0.38f, ARENA_CENTER + 0.64f, StructurePropKind.DUP_BARRIER_RAIL to "Empire City Slotted Blue Rail"),
       Triple(ARENA_CENTER - 0.72f, ARENA_CENTER - 0.72f, StructurePropKind.HOLOGRAM_CUBE to "Rebuilt Empire Hologram Node"),
       Triple(ARENA_CENTER + 0.92f, ARENA_CENTER + 0.32f, StructurePropKind.BLACKGATE_FENCE to "Empire Security Fence Gate"),
@@ -3680,6 +4468,70 @@ class ArenaSimState(
       structureProps.add(ArenaStructureProp("prop_$idx", px, py, kindLabel.first, secCol, kindLabel.second))
     }
 
+    // 6b. High-Altitude Sky Platform Structures (z = 0.95f — built from first areas & user drawings)
+    val skyPropSpecs = listOf(
+      Triple(12.9f, 12.8f, StructurePropKind.HELIPAD to "Stark-TUU Orbital Helipad"),
+      Triple(10.8f, 10.6f, StructurePropKind.HOLOGRAM_CUBE to "Sky Continuation Hologram Cube"),
+      Triple(10.6f, 13.0f, StructurePropKind.LEGO_BRICK_STACK to "Brick-Verse Sky Brick Watch"),
+      Triple(12.0f, 8.5f, StructurePropKind.RAINBOW_BRIDGE to "TUU 5-Color Rainbow Skybridge North"),
+      Triple(12.0f, 15.5f, StructurePropKind.RAINBOW_BRIDGE to "TUU 5-Color Rainbow Skybridge South"),
+      Triple(8.5f, 12.0f, StructurePropKind.RAINBOW_BRIDGE to "TUU 5-Color Rainbow Skybridge West"),
+      Triple(15.5f, 12.0f, StructurePropKind.RAINBOW_BRIDGE to "TUU 5-Color Rainbow Skybridge East"),
+      Triple(12.8f, 4.6f, StructurePropKind.SOLAR_ARRAY to "Stark Orbital Solar Collector"),
+      Triple(10.9f, 6.2f, StructurePropKind.RADAR_DISH to "Vanguard Sky Relay Dish"),
+      Triple(11.1f, 19.2f, StructurePropKind.ZOMBIE_WINDOW_BARRICADE to "CoD Stories Sky Breach Window"),
+      Triple(13.0f, 17.5f, StructurePropKind.SANDBAG_BARRICADE to "Aether Sky Revetment Sandbags"),
+      Triple(4.8f, 12.9f, StructurePropKind.BLACKGATE_FENCE to "Gotham Harbor Sky Viaduct Fence"),
+      Triple(6.2f, 10.9f, StructurePropKind.WATCHTOWER to "Arkham Overlook Sky Spire"),
+      Triple(19.1f, 11.0f, StructurePropKind.HIVE_SPIRE to "Water Hive Aerial Observatory Spire"),
+      Triple(17.6f, 13.0f, StructurePropKind.GENTEK_TENDRIL_PYLON to "Blacklight Airborne Tendril Pylon"),
+    )
+    skyPropSpecs.forEachIndexed { idx, (px, py, kindLabel) ->
+      val col = when (kindLabel.first) {
+        StructurePropKind.RAINBOW_BRIDGE -> Color(0xFFFFD54F)
+        StructurePropKind.HOLOGRAM_CUBE -> Color(0xFF00E5FF)
+        StructurePropKind.GENTEK_TENDRIL_PYLON -> Color(0xFFFF3D71)
+        StructurePropKind.LEGO_BRICK_STACK -> Color(0xFFFF9100)
+        else -> Color(0xFF38BDF8)
+      }
+      structureProps.add(ArenaStructureProp("sky_prop_$idx", px, py, kindLabel.first, col, kindLabel.second, elevationZ = 0.95f))
+    }
+
+    // 6c. Subterranean Underground Chambers Structures (z = -0.65f — Federal Bank Vault, Batcave, Empire Subway, Blackgate Crypt & Gentek Lab)
+    val ugPropSpecs = listOf(
+      // Central Batcomputer / Federal Bullion Sub-Vault (9.5..14.5)
+      Triple(10.6f, 13.1f, StructurePropKind.HOLOGRAM_CUBE to "Batcave Holo-Tactical Cube"),
+      Triple(13.2f, 10.7f, StructurePropKind.PLAZA_FOUNTAIN to "Federal Bank Bullion Vault Core"),
+      Triple(10.5f, 10.5f, StructurePropKind.CUBE_STACK to "Gold Bullion & Evidence Stacks"),
+      // North Blackgate Sub-Cellblock Wing (10..14, 1.8..5.0)
+      Triple(10.6f, 2.6f, StructurePropKind.BLACKGATE_FENCE to "Blackgate Sub-Level Cellblock"),
+      Triple(13.2f, 2.7f, StructurePropKind.BUNKER to "Arkham Detention Sub-Vault"),
+      Triple(11.9f, 4.2f, StructurePropKind.ZOMBIE_WINDOW_BARRICADE to "Kino Crypt Sub-Breach Window"),
+      // West Empire City Electric Subway Wing (1.8..5.0, 10..14)
+      Triple(2.6f, 10.8f, StructurePropKind.DUP_BARRIER_RAIL to "Empire City Slotted Electric Subway Rail"),
+      Triple(2.7f, 13.1f, StructurePropKind.DUP_BARRIER_RAIL to "DUP Conduit Track Barrier"),
+      Triple(4.2f, 11.9f, StructurePropKind.CUBE_STACK to "Subway Platform Supply Crates"),
+      // East Gentek / Origins Water-Hive Lab Wing (19.0..22.2, 10..14)
+      Triple(20.9f, 11.9f, StructurePropKind.WATER_HYDRA_BASIN to "Origins Subterranean Hydra Basin"),
+      Triple(19.6f, 13.1f, StructurePropKind.GENTEK_TENDRIL_PYLON to "Gentek Bio-Containment Pylon"),
+      Triple(19.6f, 10.7f, StructurePropKind.HOLOGRAM_CUBE to "Water Hive Bio-Holocube"),
+      // South Doomsday & Brick-Verse Reactor Wing (10..14, 19.0..22.2)
+      Triple(10.7f, 21.1f, StructurePropKind.DOOMSDAY_MONOLITH to "Doomsday Sub-Reactor Monolith"),
+      Triple(13.2f, 21.1f, StructurePropKind.LEGO_BRICK_STACK to "Brick-Verse Sub-Vault Stud Pillar"),
+      Triple(12.0f, 19.6f, StructurePropKind.HIVE_SPIRE to "Vault of Glass Subterranean Conflux"),
+      Triple(10.5f, 19.8f, StructurePropKind.RAINBOW_BRIDGE to "Multiverse Sub-Vault Light Bridge"),
+    )
+    ugPropSpecs.forEachIndexed { idx, (px, py, kindLabel) ->
+      val col = when (kindLabel.first) {
+        StructurePropKind.BLACKGATE_FENCE, StructurePropKind.DUP_BARRIER_RAIL -> Color(0xFF00E5FF)
+        StructurePropKind.WATER_HYDRA_BASIN, StructurePropKind.HIVE_SPIRE -> Color(0xFF38BDF8)
+        StructurePropKind.GENTEK_TENDRIL_PYLON, StructurePropKind.DOOMSDAY_MONOLITH -> Color(0xFFFF3D71)
+        StructurePropKind.LEGO_BRICK_STACK -> Color(0xFFFFD54F)
+        else -> Color(0xFFFFAB40)
+      }
+      structureProps.add(ArenaStructureProp("ug_prop_$idx", px, py, kindLabel.first, col, kindLabel.second, elevationZ = -0.65f))
+    }
+
     // 7. Paired Teleporter Pads & Bifrost/Multiverse Portals
     teleporters.add(ArenaTeleporterPad("tp_center_n", "North Wing Pad", ARENA_CENTER - 0.62f, ARENA_CENTER - 0.26f, 12.0f, 4.4f, Color(0xFF00E5FF)))
     teleporters.add(ArenaTeleporterPad("tp_n_center", "Return Central Pad", 12.0f, 4.4f, ARENA_CENTER - 0.62f, ARENA_CENTER - 0.26f, Color(0xFF00E5FF)))
@@ -3692,10 +4544,64 @@ class ArenaSimState(
     portals.add(ArenaPortalGate("por_nw_home", "Sanctum Return Portal", 4.5f, 4.5f, ARENA_CENTER - 0.56f, ARENA_CENTER + 0.42f, Color(0xFFFFD54F)))
 
     // 8. Elevated High-Speed Zip Lines spanning courtyards & sections
-    zipLines.add(ArenaZipLine("zip_courtyard", "Central Skyline Zip Line", ARENA_CENTER - 0.85f, ARENA_CENTER + 0.18f, ARENA_CENTER + 0.95f, ARENA_CENTER - 0.55f, Color(0xFFFFD54F)))
+    zipLines.add(ArenaZipLine("zip_courtyard", "Central Skyline Zip Line", ARENA_CENTER - 0.90f, ARENA_CENTER + 0.75f, ARENA_CENTER + 1.75f, ARENA_CENTER + 0.15f, Color(0xFFFFD54F)))
     zipLines.add(ArenaZipLine("zip_north_run", "North Highway Zip Line", ARENA_CENTER, ARENA_CENTER - 0.85f, 12.0f, 5.2f, Color(0xFF00E5FF)))
     zipLines.add(ArenaZipLine("zip_west_run", "West Transit Zip Line", ARENA_CENTER - 0.90f, ARENA_CENTER, 5.4f, 12.0f, Color(0xFF00E676)))
     zipLines.add(ArenaZipLine("zip_south_run", "South Crypt Zip Line", ARENA_CENTER, ARENA_CENTER + 0.85f, 12.0f, 18.8f, Color(0xFFFFAB40)))
+
+    // 8b. Multi-Sector Underground Entrances & Exits (Subterranean Vault Hatch + Trench & Boulevard Stairwells)
+    undergroundPortals.add(ArenaUndergroundPortal("ug_crater_hub", "Central Plaza Bunker Hatch", 12.0f, 11.75f, surfaceZ = 0.0f, triggerRadius = 0.32f, accentColor = Color(0xFFFFD54F)))
+    undergroundPortals.add(ArenaUndergroundPortal("ug_north_trench", "North Trench Stairwell", 12.0f, 2.85f, surfaceZ = -0.60f, triggerRadius = 0.45f, accentColor = Color(0xFF00E5FF)))
+    undergroundPortals.add(ArenaUndergroundPortal("ug_west_trench", "West Trench Access Shaft", 2.85f, 12.0f, surfaceZ = -0.50f, triggerRadius = 0.45f, accentColor = Color(0xFF00E676)))
+    undergroundPortals.add(ArenaUndergroundPortal("ug_east_subway", "East Boulevard Subway Stairs", 20.8f, 12.0f, surfaceZ = 0.0f, triggerRadius = 0.45f, accentColor = Color(0xFF40C4FF)))
+    undergroundPortals.add(ArenaUndergroundPortal("ug_south_vault", "South Conduit Tunnel Entrance", 12.0f, 20.8f, surfaceZ = 0.0f, triggerRadius = 0.45f, accentColor = Color(0xFFFFAB40)))
+
+    // 8c. High-Altitude Sky Platforms Network & Aerial Sky Ladders (Elevated at z = 0.95f)
+    skyPlatforms.add(
+      ArenaSkyPlatform("sky_central", "Central Sky Aerodrome", 9.8f, 9.8f, 4.4f, 4.4f, elevationZ = 0.95f, accentColor = Color(0xFF00E5FF))
+    )
+    skyPlatforms.add(
+      ArenaSkyPlatform("sky_north", "North Bastion Platform", 10.2f, 4.0f, 3.6f, 3.2f, elevationZ = 0.95f, accentColor = Color(0xFF38BDF8))
+    )
+    skyPlatforms.add(
+      ArenaSkyPlatform("sky_south", "South Bastion Platform", 10.2f, 16.8f, 3.6f, 3.2f, elevationZ = 0.95f, accentColor = Color(0xFFFFD54F))
+    )
+    skyPlatforms.add(
+      ArenaSkyPlatform("sky_west", "West Terminal Platform", 4.0f, 10.2f, 3.2f, 3.6f, elevationZ = 0.95f, accentColor = Color(0xFF00E676))
+    )
+    skyPlatforms.add(
+      ArenaSkyPlatform("sky_east", "East Observatory Platform", 16.8f, 10.2f, 3.2f, 3.6f, elevationZ = 0.95f, accentColor = Color(0xFFE040FB))
+    )
+    // Interconnecting Sky Catwalks / Skybridges
+    skyPlatforms.add(
+      ArenaSkyPlatform("bridge_n", "North Skybridge", 11.3f, 7.2f, 1.4f, 2.6f, elevationZ = 0.95f, accentColor = Color(0xFF00E5FF), isBridge = true)
+    )
+    skyPlatforms.add(
+      ArenaSkyPlatform("bridge_s", "South Skybridge", 11.3f, 14.2f, 1.4f, 2.6f, elevationZ = 0.95f, accentColor = Color(0xFFFFD54F), isBridge = true)
+    )
+    skyPlatforms.add(
+      ArenaSkyPlatform("bridge_w", "West Skybridge", 7.2f, 11.3f, 2.6f, 1.4f, elevationZ = 0.95f, accentColor = Color(0xFF00E676), isBridge = true)
+    )
+    skyPlatforms.add(
+      ArenaSkyPlatform("bridge_e", "East Skybridge", 14.2f, 11.3f, 2.6f, 1.4f, elevationZ = 0.95f, accentColor = Color(0xFFE040FB), isBridge = true)
+    )
+
+    // Full-Height Sky Ladders reaching from ground (0.0f) to Sky Platforms (0.95f)
+    skyLadders.add(
+      ArenaSkyLadder("sl_center", "Central Sky Citadel Ladder", 12.0f, 13.9f, bottomZ = 0.0f, topZ = 0.95f, accentColor = Color(0xFFFFD54F))
+    )
+    skyLadders.add(
+      ArenaSkyLadder("sl_north", "North Bastion Sky Ladder", 12.0f, 7.3f, bottomZ = 0.0f, topZ = 0.95f, accentColor = Color(0xFF00E5FF))
+    )
+    skyLadders.add(
+      ArenaSkyLadder("sl_west", "West Terminal Sky Ladder", 7.3f, 12.0f, bottomZ = 0.0f, topZ = 0.95f, accentColor = Color(0xFF00E676))
+    )
+    skyLadders.add(
+      ArenaSkyLadder("sl_east", "East Observatory Sky Ladder", 16.7f, 12.0f, bottomZ = 0.0f, topZ = 0.95f, accentColor = Color(0xFFE040FB))
+    )
+    skyLadders.add(
+      ArenaSkyLadder("sl_south", "South Bastion Sky Ladder", 12.0f, 16.7f, bottomZ = 0.0f, topZ = 0.95f, accentColor = Color(0xFFFFD54F))
+    )
 
     // 9. Domination (A/B/C) & Hardpoint Control Zones for Multiplayer modes
     if (modeId == "mp_domination") {
@@ -3833,6 +4739,31 @@ class ArenaSimState(
           y = ey,
           kind = kind,
           accentColor = kind.accentColor,
+        )
+      )
+    }
+    // Sky Platform & Underground Sketchbook Relics (from user drawings)
+    val subRealmEggs = listOf(
+      Triple(Pair(11.0f, 12.1f), DrawingEasterEggKind.ORIGINS_CONTINUATION_WHEEL, 0.95f),
+      Triple(Pair(12.9f, 5.1f), DrawingEasterEggKind.ARKHAM_VAULT_CUBE, 0.95f),
+      Triple(Pair(4.9f, 12.6f), DrawingEasterEggKind.TUU_DC_SHIELD_CREST, 0.95f),
+      Triple(Pair(18.7f, 11.1f), DrawingEasterEggKind.COD_CIRCUIT_VANGUARD, 0.95f),
+      Triple(Pair(12.1f, 12.8f), DrawingEasterEggKind.DEAD_SPACE_RIG_MARKER, -0.65f),
+      Triple(Pair(3.1f, 11.9f), DrawingEasterEggKind.DUP_CONDUIT_SLAB, -0.65f),
+      Triple(Pair(20.6f, 12.1f), DrawingEasterEggKind.WATER_HYDRA_TRIDENT, -0.65f),
+      Triple(Pair(11.9f, 3.1f), DrawingEasterEggKind.PROTOTYPE_MUTANT_STAR, -0.65f),
+      Triple(Pair(12.1f, 20.9f), DrawingEasterEggKind.DOOMSDAY_BONE_CREST, -0.65f),
+    )
+    subRealmEggs.forEachIndexed { idx, (pos, kind, ez) ->
+      val tag = if (ez > 0f) "sky" else "ug"
+      drawingEasterEggs.add(
+        ArenaDrawingEasterEgg(
+          id = "${tag}_egg_${idx}_${kind.name.lowercase()}",
+          x = pos.first,
+          y = pos.second,
+          kind = kind,
+          accentColor = kind.accentColor,
+          elevationZ = ez,
         )
       )
     }
@@ -4085,10 +5016,17 @@ class ArenaSimState(
       } else {
         allOutfits[Random.nextInt(allOutfits.size)]
       }
+      var sx = playerX + cos(ang) * 0.44f
+      var sy = playerY + sin(ang) * 0.44f
+      if (isPointInAnyBuilding(sx, sy, 0.06f) || isCoordNearObstacleOrPortal(sx, sy, 0.06f)) {
+        val safe = findSafeSpawnCoords(0.36f, 0.65f, margin = 0.30f, preferredAngle = ang, avoidBuildings = true)
+        sx = safe.first
+        sy = safe.second
+      }
       collectibles.add(
         ArenaCollectible(
-          x = playerX + cos(ang) * 0.44f,
-          y = playerY + sin(ang) * 0.44f,
+          x = sx,
+          y = sy,
           kind = ArenaCollectibleKind.CHARACTER_SHARD,
           subId = outfit.id,
           amount = if (isHeroFrontier || modeId == "hero_patrol") 2L else 1L,
@@ -4118,6 +5056,89 @@ class ArenaSimState(
           amount = 1L,
           color = Color(pSpec?.accentHex ?: 0xFFFF80ABL),
           life = 3600f,
+        )
+      )
+    }
+
+    // High-Altitude Sky Platform Collectibles (z = 0.95f)
+    val skyLootSpots = listOf(
+      Triple(11.6f, 11.4f, ArenaCollectibleKind.DIAMOND_GEM to 40L),
+      Triple(12.4f, 12.5f, ArenaCollectibleKind.TUU_CASH to 600L),
+      Triple(11.8f, 5.6f, ArenaCollectibleKind.BLAST_CORE to 1L),
+      Triple(12.4f, 18.2f, ArenaCollectibleKind.PERK_DRINK to 1L),
+      Triple(5.6f, 12.3f, ArenaCollectibleKind.BLAST_SHARD to 8L),
+      Triple(18.5f, 11.6f, ArenaCollectibleKind.CRYSTAL_NODE to 1L),
+      Triple(12.0f, 8.6f, ArenaCollectibleKind.GOLD_COIN to 160L),
+      Triple(12.0f, 15.4f, ArenaCollectibleKind.GOLD_COIN to 160L),
+    )
+    skyLootSpots.forEachIndexed { idx, (sx, sy, kindAmt) ->
+      val outfit = allOutfits[(idx * 3 + 2) % allOutfits.size]
+      val perk = MultiverseArsenalCatalog.perkDrinks[idx % MultiverseArsenalCatalog.perkDrinks.size]
+      val core = BlastCoreColor.entries[idx % BlastCoreColor.entries.size]
+      collectibles.add(
+        ArenaCollectible(
+          x = sx,
+          y = sy,
+          kind = kindAmt.first,
+          subId = when (kindAmt.first) {
+            ArenaCollectibleKind.PERK_DRINK -> perk.id
+            ArenaCollectibleKind.BLAST_CORE -> core.id
+            ArenaCollectibleKind.CRYSTAL_NODE -> "sky_kyber_node"
+            else -> outfit.id
+          },
+          amount = kindAmt.second,
+          color = if (kindAmt.first == ArenaCollectibleKind.PERK_DRINK) Color(perk.colorHex) else kindAmt.first.color,
+          life = 3600f,
+          elevationZ = 0.95f,
+        )
+      )
+    }
+    collectibles.add(
+      ArenaCollectible(
+        x = 12.9f,
+        y = 11.1f,
+        kind = ArenaCollectibleKind.CHARACTER_SHARD,
+        subId = allOutfits.first().id,
+        amount = 2L,
+        color = Color(allOutfits.first().primaryHex),
+        life = 3600f,
+        elevationZ = 0.95f,
+      )
+    )
+
+    // Subterranean Underground Chamber Collectibles (z = -0.65f)
+    val ugLootSpots = listOf(
+      Triple(12.4f, 11.4f, ArenaCollectibleKind.GOLD_COIN to 240L),
+      Triple(11.6f, 12.5f, ArenaCollectibleKind.DIAMOND_GEM to 55L),
+      Triple(12.8f, 12.1f, ArenaCollectibleKind.TUU_CASH to 750L),
+      Triple(12.0f, 3.6f, ArenaCollectibleKind.PERK_DRINK to 1L),
+      Triple(3.6f, 11.8f, ArenaCollectibleKind.BLAST_SHARD to 10L),
+      Triple(20.3f, 11.6f, ArenaCollectibleKind.BLAST_CORE to 1L),
+      Triple(11.8f, 20.3f, ArenaCollectibleKind.CRYSTAL_NODE to 1L),
+      Triple(12.0f, 7.6f, ArenaCollectibleKind.XP_GEM to 40L),
+      Triple(7.6f, 12.0f, ArenaCollectibleKind.ENV_RESOURCE to 6L),
+      Triple(16.4f, 12.0f, ArenaCollectibleKind.SYSTEM_SHARD to 5L),
+    )
+    ugLootSpots.forEachIndexed { idx, (ux, uy, kindAmt) ->
+      val perk = MultiverseArsenalCatalog.perkDrinks[(idx + 2) % MultiverseArsenalCatalog.perkDrinks.size]
+      val core = BlastCoreColor.entries[(idx + 1) % BlastCoreColor.entries.size]
+      collectibles.add(
+        ArenaCollectible(
+          x = ux,
+          y = uy,
+          kind = kindAmt.first,
+          subId = when (kindAmt.first) {
+            ArenaCollectibleKind.PERK_DRINK -> perk.id
+            ArenaCollectibleKind.BLAST_CORE -> core.id
+            ArenaCollectibleKind.CRYSTAL_NODE -> "ug_hydra_crystal"
+            ArenaCollectibleKind.ENV_RESOURCE -> "vibranium_alloy"
+            ArenaCollectibleKind.SYSTEM_SHARD -> "base"
+            else -> ""
+          },
+          amount = kindAmt.second,
+          color = if (kindAmt.first == ArenaCollectibleKind.PERK_DRINK) Color(perk.colorHex) else kindAmt.first.color,
+          life = 3600f,
+          elevationZ = -0.65f,
         )
       )
     }
@@ -4175,6 +5196,7 @@ class ArenaSimState(
     sourceLabel: String,
     x: Float,
     y: Float,
+    elevationZ: Float = currentLayerZ(),
   ) {
     val rMult = rarity.statMultiplier
     val rRank = rarity.rank.toLong()
@@ -4210,11 +5232,11 @@ class ArenaSimState(
     ]
 
     val rColor = Color(rarity.colorHex)
-    collectibles.add(ArenaCollectible(x - 0.05f, y, ArenaCollectibleKind.CHARACTER_SHARD, subId = foundOutfit.id, amount = charShards, color = rColor))
-    collectibles.add(ArenaCollectible(x + 0.05f, y, ArenaCollectibleKind.PERK_DRINK, subId = perk.id, amount = 1L, color = Color(perk.colorHex)))
-    collectibles.add(ArenaCollectible(x, y + 0.05f, ArenaCollectibleKind.BLAST_CORE, subId = core.id, amount = ((rRank + 2L) / 3L).coerceAtLeast(1L), color = Color(core.colorHex)))
-    collectibles.add(ArenaCollectible(x, y - 0.05f, ArenaCollectibleKind.ENV_RESOURCE, subId = resPair.first, amount = rRank + 1L, color = rColor))
-    collectibles.add(ArenaCollectible(x + 0.06f, y - 0.04f, ArenaCollectibleKind.SYSTEM_SHARD, subId = sysPair.first, amount = rRank, color = rColor))
+    collectibles.add(ArenaCollectible(x - 0.05f, y, ArenaCollectibleKind.CHARACTER_SHARD, subId = foundOutfit.id, amount = charShards, color = rColor, elevationZ = elevationZ))
+    collectibles.add(ArenaCollectible(x + 0.05f, y, ArenaCollectibleKind.PERK_DRINK, subId = perk.id, amount = 1L, color = Color(perk.colorHex), elevationZ = elevationZ))
+    collectibles.add(ArenaCollectible(x, y + 0.05f, ArenaCollectibleKind.BLAST_CORE, subId = core.id, amount = ((rRank + 2L) / 3L).coerceAtLeast(1L), color = Color(core.colorHex), elevationZ = elevationZ))
+    collectibles.add(ArenaCollectible(x, y - 0.05f, ArenaCollectibleKind.ENV_RESOURCE, subId = resPair.first, amount = rRank + 1L, color = rColor, elevationZ = elevationZ))
+    collectibles.add(ArenaCollectible(x + 0.06f, y - 0.04f, ArenaCollectibleKind.SYSTEM_SHARD, subId = sysPair.first, amount = rRank, color = rColor, elevationZ = elevationZ))
 
     if (rarity.rank >= 6 && hudPackTier < PowerTier.MAX_TIER) {
       hudPackTier++
@@ -4223,9 +5245,9 @@ class ArenaSimState(
     hudArmorPlates = (hudArmorPlates + 1).coerceAtMost(hudMaxArmorPlates)
     hudShield = (hudShield + (18 * rarity.rank)).coerceAtMost(effectiveMaxShield())
 
-    spawnRandomWeaponPickup(x + 0.04f, y, fixedRarity = rarity)
+    spawnRandomWeaponPickup(x + 0.04f, y, fixedRarity = rarity, elevationZ = elevationZ)
     if (rarity.rank >= 3 || Random.nextFloat() < 0.55f) {
-      spawnRandomWonderWeapon(x - 0.04f, y, fixedRarity = rarity)
+      spawnRandomWonderWeapon(x - 0.04f, y, fixedRarity = rarity, elevationZ = elevationZ)
     }
     pulseRingRadius = 0.06f
     postCallout("[${rarity.label.uppercase()}] $sourceLabel: +$gAmt G • +$dAmt DIA • +$$tAmt • ${foundOutfit.nameWithVersion}!")
@@ -4236,7 +5258,7 @@ class ArenaSimState(
     crate.opened = true
     lootCratesOpenedCount++
     val rolledRarity = if (Random.nextFloat() < 0.35f) rollDropRarity(minRank = crate.rarity.rank) else crate.rarity
-    grantUniversalEverythingReward(rolledRarity, "CRATE", crate.x, crate.y)
+    grantUniversalEverythingReward(rolledRarity, "CRATE", crate.x, crate.y, elevationZ = crate.elevationZ)
   }
 
   fun discoverCat(cat: ArenaCatEasterEgg) {
@@ -4245,8 +5267,8 @@ class ArenaSimState(
     catsFoundCount++
     lootCratesOpenedCount++
     val rarity = rollDropRarity(minRank = 5)
-    collectibles.add(ArenaCollectible(cat.x, cat.y, ArenaCollectibleKind.CAT_EASTER_EGG, subId = cat.id, amount = 1L, color = Color(cat.accentHex)))
-    grantUniversalEverythingReward(rarity, "CAT (${cat.name})", cat.x, cat.y)
+    collectibles.add(ArenaCollectible(cat.x, cat.y, ArenaCollectibleKind.CAT_EASTER_EGG, subId = cat.id, amount = 1L, color = Color(cat.accentHex), elevationZ = 0f))
+    grantUniversalEverythingReward(rarity, "CAT (${cat.name})", cat.x, cat.y, elevationZ = 0f)
   }
 
   fun discoverDog(dog: ArenaDogEasterEgg) {
@@ -4257,8 +5279,8 @@ class ArenaSimState(
     catsFoundCount++
     lootCratesOpenedCount++
     val rarity = rollDropRarity(minRank = 5)
-    collectibles.add(ArenaCollectible(dog.x, dog.y, ArenaCollectibleKind.DOG_EASTER_EGG, subId = dog.id, amount = 1L, color = Color(dog.accentHex)))
-    grantUniversalEverythingReward(rarity, "K9 DOG (${dog.name})", dog.x, dog.y)
+    collectibles.add(ArenaCollectible(dog.x, dog.y, ArenaCollectibleKind.DOG_EASTER_EGG, subId = dog.id, amount = 1L, color = Color(dog.accentHex), elevationZ = 0f))
+    grantUniversalEverythingReward(rarity, "K9 DOG (${dog.name})", dog.x, dog.y, elevationZ = 0f)
   }
 
   fun discoverDrawingEasterEgg(egg: ArenaDrawingEasterEgg) {
@@ -4268,8 +5290,8 @@ class ArenaSimState(
     hudDrawingEggsFoundCount = drawingEggsFoundCount
     lootCratesOpenedCount++
     val rarity = rollDropRarity(minRank = 6)
-    collectibles.add(ArenaCollectible(egg.x, egg.y, ArenaCollectibleKind.DRAWING_EASTER_EGG, subId = egg.kind.name, amount = 1L, color = egg.accentColor))
-    grantUniversalEverythingReward(rarity, egg.kind.displayName.uppercase(), egg.x, egg.y)
+    collectibles.add(ArenaCollectible(egg.x, egg.y, ArenaCollectibleKind.DRAWING_EASTER_EGG, subId = egg.kind.name, amount = 1L, color = egg.accentColor, elevationZ = egg.elevationZ))
+    grantUniversalEverythingReward(rarity, egg.kind.displayName.uppercase(), egg.x, egg.y, elevationZ = egg.elevationZ)
   }
 
   private fun activateMysteryBox(st: ArenaWorldStation) {
@@ -4279,7 +5301,7 @@ class ArenaSimState(
     }
     st.cooldownTicks = 210f
     val rarity = rollDropRarity(minRank = 3)
-    grantUniversalEverythingReward(rarity, "MYSTERY BOX", st.x, st.y + 0.08f)
+    grantUniversalEverythingReward(rarity, "MYSTERY BOX", st.x, st.y + 0.08f, elevationZ = st.elevationZ)
   }
 
   private fun completeBuildingBreach(b: ArenaBuilding) {
@@ -4288,7 +5310,7 @@ class ArenaSimState(
     b.breachProgress = 1f
     buildingsExploredCount++
     val rarity = rollDropRarity(minRank = 4)
-    grantUniversalEverythingReward(rarity, "BREACHED ${b.name.uppercase()}", b.x + b.width * 0.5f, b.y + b.height * 0.5f)
+    grantUniversalEverythingReward(rarity, "BREACHED ${b.name.uppercase()}", b.x + b.width * 0.5f, b.y + b.height * 0.5f, elevationZ = 0f)
   }
 
   private fun triggerPadTransfer(x: Float, y: Float, destX: Float, destY: Float, label: String, accent: Color) {
@@ -4303,19 +5325,395 @@ class ArenaSimState(
     addArcIfAllowed(x, y, playerX, playerY, accent, 24f)
     pulseRingRadius = 0.07f
     val r = rollDropRarity(minRank = 3)
-    spawnRandomWeaponPickup(playerX + 0.08f, playerY, fixedRarity = r)
+    val (dropX, dropY) = findSafeSpawnCoords(0.24f, 0.36f, margin = 0.28f, avoidBuildings = false)
+    spawnRandomWeaponPickup(dropX, dropY, fixedRarity = r)
     postCallout("$label! TELEPORTED TO NEW SECTOR + [${r.label.uppercase()}] CACHE")
   }
 
   fun interactNearestWorldObject(): Boolean {
     if (hudRunEnded) return false
-    // 1. Enterable Building Interiors: doorway entry, active breach boost, or explored interior console resupply!
+    // 0. Rooftop Ladder / Underground Hatch Toggle + Sky & Underground Native Layer Objects First
+    if (isOnSkyPlatform) {
+      for (li in 0 until lootCrates.size) {
+        val crate = lootCrates.getOrNull(li) ?: continue
+        if (!crate.opened && isOnCurrentLayer(crate.elevationZ) &&
+          (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.34f * 0.34f
+        ) {
+          openLootCrate(crate)
+          return true
+        }
+      }
+      for (ei in 0 until drawingEasterEggs.size) {
+        val egg = drawingEasterEggs.getOrNull(ei) ?: continue
+        if (!egg.found && isOnCurrentLayer(egg.elevationZ) &&
+          (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.34f * 0.34f
+        ) {
+          discoverDrawingEasterEgg(egg)
+          return true
+        }
+      }
+      for (si in 0 until worldStations.size) {
+        val st = worldStations.getOrNull(si) ?: continue
+        if (isOnCurrentLayer(st.elevationZ) &&
+          (st.x - playerX) * (st.x - playerX) + (st.y - playerY) * (st.y - playerY) <= 0.38f * 0.38f
+        ) {
+          activateWorldStation(st)
+          return true
+        }
+      }
+      for (pi in 0 until structureProps.size) {
+        val prop = structureProps.getOrNull(pi) ?: continue
+        if (isOnCurrentLayer(prop.elevationZ) &&
+          (prop.x - playerX) * (prop.x - playerX) + (prop.y - playerY) * (prop.y - playerY) <= 0.40f * 0.40f
+        ) {
+          activateStructureProp(prop)
+          return true
+        }
+      }
+      val nearSl = skyLadders.firstOrNull { sl ->
+        (playerX - sl.x) * (playerX - sl.x) + (playerY - sl.y) * (playerY - sl.y) <= 0.85f * 0.85f
+      }
+      if (nearSl != null) {
+        isClimbing = true
+        climbAnimTicks = 65f
+        isOnSkyPlatform = false
+        skyPlatformId = null
+        jumpOffsetZ = 0f
+        playerVelZ = 0f
+        isGrounded = true
+        postCallout("DESCENDED SKY LADDER TO STREET LEVEL")
+        return true
+      }
+      // Central Sky Radar Uplink Console at (12, 12)
+      if ((playerX - 12.0f) * (playerX - 12.0f) + (playerY - 12.0f) * (playerY - 12.0f) <= 0.75f * 0.75f) {
+        hudScore += 250L
+        pulseRingRadius = 0.05f
+        lootCrates.add(ArenaLootCrate("crate_sky_${elapsedTicks}", playerX + 0.22f, playerY + 0.22f, com.example.data.model.CharacterRarity.MYTHIC, elevationZ = 0.95f))
+        postCallout("SKY RADAR CONSOLE CALIBRATED: +250 SCORE & ORBITAL SUPPLY CACHE DELIVERED!")
+        return true
+      }
+      // Glide down from edge smoothly
+      isOnSkyPlatform = false
+      skyPlatformId = null
+      jumpOffsetZ = (0.95f - terrainElevationAt(playerX, playerY)).coerceAtLeast(0.25f)
+      playerVelZ = 0f
+      isGrounded = false
+      isGliding = true
+      hudGliding = true
+      hudJumping = true
+      postCallout("GLIDED DOWN FROM SKY REALM TO STREET LEVEL")
+      return true
+    } else if (isOnRooftop) {
+      isClimbing = true
+      climbAnimTicks = 45f
+      isOnRooftop = false
+      rooftopBuildingId = null
+      jumpOffsetZ = 0f
+      playerVelZ = 0f
+      isGrounded = true
+      postCallout("CLIMBED DOWN LADDER TO STREET LEVEL")
+      return true
+    } else if (isUnderground) {
+      var nearestUg: ArenaUndergroundPortal? = null
+      var bestUgDistSq = Float.MAX_VALUE
+      for (ui in 0 until undergroundPortals.size) {
+        val ug = undergroundPortals.getOrNull(ui) ?: continue
+        val udx = playerX - ug.x
+        val udy = playerY - ug.y
+        val dSq = udx * udx + udy * udy
+        val exitR = (ug.triggerRadius + 0.50f)
+        if (dSq <= exitR * exitR && dSq < bestUgDistSq) {
+          bestUgDistSq = dSq
+          nearestUg = ug
+        }
+      }
+      // Prioritize exit portal when right at the stairwell/hatch (matches HUD "EXIT SURFACE ↑" prompt)
+      if (nearestUg != null && bestUgDistSq <= 0.25f * 0.25f) {
+        isClimbing = true
+        climbAnimTicks = 55f
+        isUnderground = false
+        isFlying = false
+        isGliding = false
+        flyVerticalInput = 0f
+        jumpOffsetZ = 0f
+        playerVelZ = 0f
+        isGrounded = true
+        postCallout("EXITED UNDERGROUND VIA ${nearestUg.name.uppercase()}")
+        return true
+      }
+      for (li in 0 until lootCrates.size) {
+        val crate = lootCrates.getOrNull(li) ?: continue
+        if (!crate.opened && isOnCurrentLayer(crate.elevationZ) &&
+          (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.34f * 0.34f
+        ) {
+          openLootCrate(crate)
+          return true
+        }
+      }
+      for (ei in 0 until drawingEasterEggs.size) {
+        val egg = drawingEasterEggs.getOrNull(ei) ?: continue
+        if (!egg.found && isOnCurrentLayer(egg.elevationZ) &&
+          (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.34f * 0.34f
+        ) {
+          discoverDrawingEasterEgg(egg)
+          return true
+        }
+      }
+      for (si in 0 until worldStations.size) {
+        val st = worldStations.getOrNull(si) ?: continue
+        if (isOnCurrentLayer(st.elevationZ) &&
+          (st.x - playerX) * (st.x - playerX) + (st.y - playerY) * (st.y - playerY) <= 0.38f * 0.38f
+        ) {
+          activateWorldStation(st)
+          return true
+        }
+      }
+      for (pi in 0 until structureProps.size) {
+        val prop = structureProps.getOrNull(pi) ?: continue
+        if (isOnCurrentLayer(prop.elevationZ) &&
+          (prop.x - playerX) * (prop.x - playerX) + (prop.y - playerY) * (prop.y - playerY) <= 0.40f * 0.40f
+        ) {
+          activateStructureProp(prop)
+          return true
+        }
+      }
+      if (nearestUg != null) {
+        isClimbing = true
+        climbAnimTicks = 55f
+        isUnderground = false
+        isFlying = false
+        isGliding = false
+        flyVerticalInput = 0f
+        jumpOffsetZ = 0f
+        playerVelZ = 0f
+        isGrounded = true
+        postCallout("EXITED UNDERGROUND VIA ${nearestUg.name.uppercase()}")
+        return true
+      }
+      // Underground Holo-Mainframe at (12, 12)
+      if ((playerX - 12.0f) * (playerX - 12.0f) + (playerY - 12.0f) * (playerY - 12.0f) <= 0.80f * 0.80f) {
+        hudShield = (hudShield + 30).coerceAtMost(loadout.maxShield)
+        powerCd = 0f
+        hudScore += 180L
+        pulseRingRadius = 0.05f
+        postCallout("SUBTERRANEAN MAINFRAME ACCESSED: +30 SHIELD & RADAR SCAN ACTIVE!")
+        return true
+      }
+      // Geothermal power conduits
+      if (kotlin.math.abs(playerX - 12.0f) <= 1.6f && (kotlin.math.abs(playerY - 6.0f) <= 0.9f || kotlin.math.abs(playerY - 18.0f) <= 0.9f)) {
+        hudShield = (hudShield + 20).coerceAtMost(loadout.maxShield)
+        hudMpOitcAmmo = maxOf(hudMpOitcAmmo, 1)
+        postCallout("GEOTHERMAL POWER CONDUIT TAPPED: RESUPPLIED SHIELD & ENERGY!")
+        return true
+      }
+      postCallout("FOLLOW TUNNEL TO A GREEN EXIT STAIRWELL OR HATCH TO SURFACE")
+      return false
+    } else {
+      // 0a. Sky Ladders reaching high into the sky (widened trigger reach & deck snap-on)
+      val nearSkyLadder = skyLadders.firstOrNull { sl ->
+        (playerX - sl.x) * (playerX - sl.x) + (playerY - sl.y) * (playerY - sl.y) <= 0.85f * 0.85f
+      }
+      if (nearSkyLadder != null) {
+        isClimbing = true
+        climbAnimTicks = 70f
+        isOnSkyPlatform = true
+        isOnRooftop = false
+        rooftopBuildingId = null
+        hudInsideBuildingId = null
+        jumpOffsetZ = 0f
+        playerVelZ = 0f
+        isGrounded = true
+        isFlying = false
+        isGliding = false
+        val plat = snapOntoNearestSkyPlatform(nearSkyLadder.x, nearSkyLadder.y)
+        skyPlatformId = plat?.id
+        ensureLayerGarrisonSpawned(0.95f)
+        postCallout("CLIMBED SKY LADDER TO HIGH-ALTITUDE SKY PLATFORM NETWORK!")
+        return true
+      }
+      // 0b. All 3 Grav-launch pads (Central, West, East)
+      val padCenterDistSq = (playerX - 12.0f) * (playerX - 12.0f) + (playerY - 10.1f) * (playerY - 10.1f)
+      val padWestDistSq = (playerX - 4.5f) * (playerX - 4.5f) + (playerY - 12.0f) * (playerY - 12.0f)
+      val padEastDistSq = (playerX - 19.5f) * (playerX - 19.5f) + (playerY - 12.0f) * (playerY - 12.0f)
+      val hitPadRadiusSq = 0.65f * 0.65f
+      if (padCenterDistSq <= hitPadRadiusSq || padWestDistSq <= hitPadRadiusSq || padEastDistSq <= hitPadRadiusSq) {
+        isOnSkyPlatform = true
+        isOnRooftop = false
+        rooftopBuildingId = null
+        hudInsideBuildingId = null
+        jumpOffsetZ = 0f
+        playerVelZ = 0f
+        isGrounded = true
+        isFlying = false
+        isGliding = false
+        when {
+          padWestDistSq <= hitPadRadiusSq -> {
+            playerX = 6.0f
+            playerY = 12.0f
+          }
+          padEastDistSq <= hitPadRadiusSq -> {
+            playerX = 18.0f
+            playerY = 12.0f
+          }
+          else -> {
+            playerX = 12.0f
+            playerY = 11.2f
+          }
+        }
+        camX = playerX - 0.5f
+        camY = playerY - 0.5f
+        skyPlatformId = snapOntoNearestSkyPlatform(playerX, playerY)?.id
+        ensureLayerGarrisonSpawned(0.95f)
+        pulseRingRadius = 0.08f
+        postCallout("GRAV-LAUNCHED TO SKY PLATFORM NETWORK!")
+        return true
+      }
+      // If currently standing inside an explored building interior, prioritize interior terminal / south exit before nearby exterior props
+      val insideExploredFirst = buildings.firstOrNull { b ->
+        b.explored && playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)
+      }
+      if (insideExploredFirst != null) {
+        if (insideExploredFirst.interiorRestockCdTicks <= 0f) {
+          insideExploredFirst.interiorRestockCdTicks = 900f
+          hudShield = (hudShield + 20).coerceAtMost(loadout.maxShield)
+          powerCd = 0f
+          consumableCd = 0f
+          lethalCd = 0f
+          tacticalCd = 0f
+          hudMpOitcAmmo = maxOf(hudMpOitcAmmo, 1)
+          hudScore += 120L
+          pulseRingRadius = 0.04f
+          postCallout("${insideExploredFirst.name.uppercase()} INTERIOR TERMINAL: +20 SHIELD & ABILITIES RESUPPLIED!")
+          return true
+        } else if (playerY >= insideExploredFirst.y + insideExploredFirst.height * 0.65f) {
+          playerY = insideExploredFirst.y + insideExploredFirst.height + 0.14f
+          hudInsideBuildingId = null
+          postCallout("EXITED ${insideExploredFirst.name.uppercase()} TO STREET")
+          return true
+        }
+      }
+      // 0c. Compare Exterior Rooftop Ladders, Subterranean Portals, and Ziplines by closest anchor distance
+      var nearestLadderBld: ArenaBuilding? = null
+      var bestLadderDistSq = Float.MAX_VALUE
+      for (bi in 0 until buildings.size) {
+        val b = buildings.getOrNull(bi) ?: continue
+        val insideThis = playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)
+        if (insideThis) continue
+        val ladderWx = b.x + b.width * 0.84f
+        val frontLadderWy = b.y + b.height + 0.04f
+        val backLadderWy = b.y - 0.04f
+        val ldx = playerX - ladderWx
+        val dSq = minOf(
+          ldx * ldx + (playerY - frontLadderWy) * (playerY - frontLadderWy),
+          ldx * ldx + (playerY - backLadderWy) * (playerY - backLadderWy),
+        )
+        if (dSq <= 0.62f * 0.62f && dSq < bestLadderDistSq) {
+          bestLadderDistSq = dSq
+          nearestLadderBld = b
+        }
+      }
+      var nearestUgPortal: ArenaUndergroundPortal? = null
+      var bestUgDistSq = Float.MAX_VALUE
+      for (ui in 0 until undergroundPortals.size) {
+        val ug = undergroundPortals.getOrNull(ui) ?: continue
+        val udx = playerX - ug.x
+        val udy = playerY - ug.y
+        val dSq = udx * udx + udy * udy
+        val enterR = ug.triggerRadius + 0.25f
+        if (dSq <= enterR * enterR && dSq < bestUgDistSq) {
+          bestUgDistSq = dSq
+          nearestUgPortal = ug
+        }
+      }
+      var nearestZipLine: ArenaZipLine? = null
+      var nearestZipReverse = false
+      var bestZipDistSq = Float.MAX_VALUE
+      for (zi in 0 until zipLines.size) {
+        val z = zipLines.getOrNull(zi) ?: continue
+        val d1 = (z.x1 - playerX) * (z.x1 - playerX) + (z.y1 - playerY) * (z.y1 - playerY)
+        val d2 = (z.x2 - playerX) * (z.x2 - playerX) + (z.y2 - playerY) * (z.y2 - playerY)
+        val dSq = minOf(d1, d2)
+        if (dSq <= 0.28f * 0.28f && dSq < bestZipDistSq) {
+          bestZipDistSq = dSq
+          nearestZipLine = z
+          nearestZipReverse = d2 < d1
+        }
+      }
+      // Prioritize closer subterranean bunker or zipline over a nearby building ladder
+      if (nearestUgPortal != null && (nearestLadderBld == null || bestUgDistSq <= bestLadderDistSq)) {
+        val ug = nearestUgPortal
+        isClimbing = true
+        climbAnimTicks = 55f
+        isUnderground = true
+        isFlying = false
+        isGliding = false
+        flyVerticalInput = 0f
+        jumpOffsetZ = 0f
+        playerVelZ = 0f
+        isGrounded = true
+        hudInsideBuildingId = null
+        ensureLayerGarrisonSpawned(-0.65f)
+        postCallout("ENTERED UNDERGROUND VIA ${ug.name.uppercase()}")
+        return true
+      }
+      if (nearestZipLine != null && (nearestLadderBld == null || bestZipDistSq < bestLadderDistSq)) {
+        activeZipLine = nearestZipLine
+        activeZipReverse = nearestZipReverse
+        zipProgress = 0f
+        hudOnZipline = true
+        dashInvulnTicks = maxOf(dashInvulnTicks, 45f)
+        postCallout("RIDING ${nearestZipLine.label.uppercase()}!")
+        return true
+      }
+      // 0d. Check central doorway entry when NOT closer to the rooftop ladder
+      for (bi in 0 until buildings.size) {
+        val b = buildings.getOrNull(bi) ?: continue
+        val insideNow = playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)
+        val atDoorway = !insideNow &&
+          playerX in (b.x - 0.12f)..(b.x + b.width * 0.66f) &&
+          playerY in (b.y + b.height - 0.02f)..(b.y + b.height + 0.24f)
+        if (atDoorway && (b.explored || b.breachProgress >= 1f)) {
+          val doorDistSq = (playerX - (b.x + b.width * 0.5f)) * (playerX - (b.x + b.width * 0.5f)) +
+            (playerY - (b.y + b.height)) * (playerY - (b.y + b.height))
+          if (nearestLadderBld == null || doorDistSq <= bestLadderDistSq) {
+            playerX = b.x + b.width * 0.5f
+            playerY = b.y + b.height * 0.58f
+            camX = playerX - 0.5f
+            camY = playerY - 0.5f
+            hudInsideBuildingId = b.id
+            postCallout("ENTERED INTERIOR: ${b.name.uppercase()}!")
+            return true
+          }
+        }
+      }
+      if (nearestLadderBld != null) {
+        val b = nearestLadderBld
+        isClimbing = true
+        climbAnimTicks = 55f
+        isOnRooftop = true
+        rooftopBuildingId = b.id
+        isFlying = false
+        isGliding = false
+        flyVerticalInput = 0f
+        jumpOffsetZ = 0f
+        playerVelZ = 0f
+        isGrounded = true
+        playerX = playerX.coerceIn(b.x + 0.16f, b.x + b.width - 0.14f)
+        playerY = playerY.coerceIn(b.y + 0.14f, b.y + b.height - 0.14f)
+        camX = playerX - 0.5f
+        camY = playerY - 0.5f
+        postCallout("CLIMBED LADDER TO ROOFTOP: ${b.name.uppercase()} (VANTAGE POINT)")
+        return true
+      }
+    }
+    if (isUnderground || isOnSkyPlatform) return false
+    // 1. Enterable Building Interiors: doorway entry, active breach boost, interior terminal resupply, or exit doorway
     for (bi in 0 until buildings.size) {
       val b = buildings.getOrNull(bi) ?: continue
       val insideNow = playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)
       val atDoorway = !insideNow &&
-        playerX in (b.x - 0.12f)..(b.x + b.width + 0.12f) &&
-        playerY in (b.y + b.height - 0.02f)..(b.y + b.height + 0.24f)
+        playerX in (b.x - 0.14f)..(b.x + b.width * 0.72f) &&
+        playerY in (b.y + b.height - 0.02f)..(b.y + b.height + 0.26f)
       if (atDoorway) {
         playerX = b.x + b.width * 0.5f
         playerY = b.y + b.height * 0.58f
@@ -4348,15 +5746,27 @@ class ArenaSimState(
           pulseRingRadius = 0.04f
           postCallout("${b.name.uppercase()} INTERIOR TERMINAL: +20 SHIELD & ABILITIES RESUPPLIED!")
           return true
+        } else if (insideNow) {
+          if (playerY >= b.y + b.height * 0.65f) {
+            playerY = b.y + b.height + 0.14f
+            hudInsideBuildingId = null
+            postCallout("EXITED ${b.name.uppercase()} TO STREET")
+          } else {
+            val cdSec = (b.interiorRestockCdTicks / 60f).toInt() + 1
+            postCallout("INTERIOR TERMINAL RECHARGING (${cdSec}s) • WALK SOUTH TO EXIT")
+          }
+          return true
         }
       }
     }
-    // 2. Zip Lines
+    // 2. Bidirectional Zip Lines (ride from either anchor end)
     for (zi in 0 until zipLines.size) {
       val z = zipLines.getOrNull(zi) ?: continue
       val d1 = (z.x1 - playerX) * (z.x1 - playerX) + (z.y1 - playerY) * (z.y1 - playerY)
-      if (d1 <= 0.22f * 0.22f) {
+      val d2 = (z.x2 - playerX) * (z.x2 - playerX) + (z.y2 - playerY) * (z.y2 - playerY)
+      if (d1 <= 0.28f * 0.28f || d2 <= 0.28f * 0.28f) {
         activeZipLine = z
+        activeZipReverse = d2 < d1
         zipProgress = 0f
         hudOnZipline = true
         dashInvulnTicks = maxOf(dashInvulnTicks, 45f)
@@ -4365,100 +5775,68 @@ class ArenaSimState(
       }
     }
     // 3. Portals & Teleporters
-    if (teleportCooldownTicks <= 0f) {
-      for (pi in 0 until portals.size) {
-        val por = portals.getOrNull(pi) ?: continue
-        if ((por.x - playerX) * (por.x - playerX) + (por.y - playerY) * (por.y - playerY) <= 0.20f * 0.20f) {
+    for (pi in 0 until portals.size) {
+      val por = portals.getOrNull(pi) ?: continue
+      if ((por.x - playerX) * (por.x - playerX) + (por.y - playerY) * (por.y - playerY) <= 0.28f * 0.28f) {
+        if (teleportCooldownTicks <= 0f) {
           triggerPadTransfer(por.x, por.y, por.destX, por.destY, "RIFT PORTAL: ${por.label.uppercase()}", por.accentColor)
-          return true
+        } else {
+          postCallout("PORTAL RECHARGING (${(teleportCooldownTicks / 60f).toInt() + 1}s)")
         }
-      }
-      for (ti in 0 until teleporters.size) {
-        val tp = teleporters.getOrNull(ti) ?: continue
-        if ((tp.x - playerX) * (tp.x - playerX) + (tp.y - playerY) * (tp.y - playerY) <= 0.20f * 0.20f) {
-          triggerPadTransfer(tp.x, tp.y, tp.destX, tp.destY, "TELEPORTER: ${tp.label.uppercase()}", tp.accentColor)
-          return true
-        }
+        return true
       }
     }
-    // 4. Cats, Dogs, Drawing Easter Eggs
+    for (ti in 0 until teleporters.size) {
+      val tp = teleporters.getOrNull(ti) ?: continue
+      if ((tp.x - playerX) * (tp.x - playerX) + (tp.y - playerY) * (tp.y - playerY) <= 0.28f * 0.28f) {
+        if (teleportCooldownTicks <= 0f) {
+          triggerPadTransfer(tp.x, tp.y, tp.destX, tp.destY, "TELEPORTER: ${tp.label.uppercase()}", tp.accentColor)
+        } else {
+          postCallout("TELEPORTER RECHARGING (${(teleportCooldownTicks / 60f).toInt() + 1}s)")
+        }
+        return true
+      }
+    }
+    // 4. Cats, Dogs, Drawing Easter Eggs (current layer)
     for (ci in 0 until catEasterEggs.size) {
       val cat = catEasterEggs.getOrNull(ci) ?: continue
-      if (!cat.found && (cat.x - playerX) * (cat.x - playerX) + (cat.y - playerY) * (cat.y - playerY) <= 0.18f * 0.18f) {
+      if (!cat.found && isOnCurrentLayer(0f) && (cat.x - playerX) * (cat.x - playerX) + (cat.y - playerY) * (cat.y - playerY) <= 0.26f * 0.26f) {
         discoverCat(cat)
         return true
       }
     }
     for (di in 0 until dogEasterEggs.size) {
       val dog = dogEasterEggs.getOrNull(di) ?: continue
-      if (!dog.found && (dog.x - playerX) * (dog.x - playerX) + (dog.y - playerY) * (dog.y - playerY) <= 0.18f * 0.18f) {
+      if (!dog.found && isOnCurrentLayer(0f) && (dog.x - playerX) * (dog.x - playerX) + (dog.y - playerY) * (dog.y - playerY) <= 0.26f * 0.26f) {
         discoverDog(dog)
         return true
       }
     }
     for (ei in 0 until drawingEasterEggs.size) {
       val egg = drawingEasterEggs.getOrNull(ei) ?: continue
-      if (!egg.found && (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.18f * 0.18f) {
+      if (!egg.found && isOnCurrentLayer(egg.elevationZ) && (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.26f * 0.26f) {
         discoverDrawingEasterEgg(egg)
         return true
       }
     }
-    // 5. Crates & World Stations (including Mystery Box)
+    // 5. Crates & World Stations (current layer)
     for (li in 0 until lootCrates.size) {
       val crate = lootCrates.getOrNull(li) ?: continue
-      if (!crate.opened && (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.18f * 0.18f) {
+      if (!crate.opened && isOnCurrentLayer(crate.elevationZ) && (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.26f * 0.26f) {
         openLootCrate(crate)
         return true
       }
     }
     for (si in 0 until worldStations.size) {
       val st = worldStations.getOrNull(si) ?: continue
-      if ((st.x - playerX) * (st.x - playerX) + (st.y - playerY) * (st.y - playerY) <= 0.19f * 0.19f) {
-        when (st.kind) {
-          ArenaStationKind.PACK_A_PUNCH -> upgradePackAPunch()
-          ArenaStationKind.MYSTERY_BOX -> activateMysteryBox(st)
-          ArenaStationKind.PERK_MACHINE -> {
-            if (st.cooldownTicks <= 0f) {
-              st.cooldownTicks = 300f
-              val nextDrink = MultiverseArsenalCatalog.perkDrinks.firstOrNull { !activeMatchPerkIds.contains(it.id) }
-                ?: MultiverseArsenalCatalog.perkDrinks[(perkDrinksCollected) % MultiverseArsenalCatalog.perkDrinks.size]
-              if (!activeMatchPerkIds.contains(nextDrink.id)) {
-                activeMatchPerkIds.add(nextDrink.id)
-              }
-              perkDrinksCollected++
-              inGameBonusMaxShield += 15
-              hudShield = (hudShield + 50).coerceAtMost(effectiveMaxShield())
-              overdriveTicks = maxOf(overdriveTicks, 240f)
-              postCallout("DRANK ${nextDrink.name.uppercase()}! (+15 MAX SHIELD & OVERDRIVE)")
-            } else {
-              postCallout("PERK MACHINE RECHARGING (${(st.cooldownTicks / 60f).toInt() + 1}s)")
-            }
-          }
-          ArenaStationKind.AMMO_CRATE -> {
-            if (st.cooldownTicks <= 0f) {
-              st.cooldownTicks = 240f
-              powerCd = 0f
-              consumableCd = 0f
-              lethalCd = 0f
-              tacticalCd = 0f
-              hudMpOitcAmmo = maxOf(hudMpOitcAmmo, 1)
-              hudShield = (hudShield + 25).coerceAtMost(loadout.maxShield)
-              postCallout("AMMO CRATE OPENED! ALL ABILITIES & AMMO RESUPPLIED!")
-            } else {
-              postCallout("AMMO CRATE RESTOCKING (${(st.cooldownTicks / 60f).toInt() + 1}s)")
-            }
-          }
-          ArenaStationKind.TERMINAL_COMPUTER -> {
-            hudOpenComputerTerminal = true
-            postCallout("TACTICAL COMPUTER TERMINAL ACCESSED")
-          }
-        }
+      if (isOnCurrentLayer(st.elevationZ) && (st.x - playerX) * (st.x - playerX) + (st.y - playerY) * (st.y - playerY) <= 0.26f * 0.26f) {
+        activateWorldStation(st)
         return true
       }
     }
     for (ri in 0 until restCamps.size) {
       val camp = restCamps.getOrNull(ri) ?: continue
-      if ((camp.x - playerX) * (camp.x - playerX) + (camp.y - playerY) * (camp.y - playerY) <= camp.radius * camp.radius) {
+      if ((camp.x - playerX) * (camp.x - playerX) + (camp.y - playerY) * (camp.y - playerY) <= (camp.radius + 0.08f) * (camp.radius + 0.08f)) {
         hudShield = (hudShield + 60).coerceAtMost(loadout.maxShield)
         stasisTicks = maxOf(stasisTicks, 150f)
         postCallout("RESTING AT ${camp.name.uppercase()}: +60 SHIELD & HORDE CALMED")
@@ -4472,7 +5850,7 @@ class ArenaSimState(
       val unit = transitUnits.getOrNull(ti) ?: continue
       val tdx = unit.currentX() - playerX
       val tdy = unit.currentY() - playerY
-      if (tdx * tdx + tdy * tdy <= 0.28f * 0.28f) {
+      if (tdx * tdx + tdy * tdy <= 0.32f * 0.32f) {
         ridingTransitUnit = unit
         activeZipLine = null
         hudOnZipline = false
@@ -4487,19 +5865,191 @@ class ArenaSimState(
       val pv = worldParkedVehicles.getOrNull(pi) ?: continue
       val pdx = pv.x - playerX
       val pdy = pv.y - playerY
-      if (pdx * pdx + pdy * pdy <= 0.30f * 0.30f) {
+      if (pdx * pdx + pdy * pdy <= 0.32f * 0.32f) {
         return swapIntoParkedVehicle(pv)
       }
     }
     if (!hudInVehicle && activeVehicleSpec != null) {
       val vdx = vehicleX - playerX
       val vdy = vehicleY - playerY
-      if (vdx * vdx + vdy * vdy <= 0.28f * 0.28f) {
+      if (vdx * vdx + vdy * vdy <= 0.30f * 0.30f) {
         return toggleOrCallVehicle()
+      }
+    }
+    // 6. Nearby Electric / Fire Traps
+    for (ti in 0 until traps.size) {
+      val trap = traps.getOrNull(ti) ?: continue
+      val tdx = trap.x - playerX
+      val tdy = trap.y - playerY
+      if (tdx * tdx + tdy * tdy <= 0.30f * 0.30f) {
+        activateSingleTrap(trap)
+        return true
+      }
+    }
+    // 7. Interactive Environment Structure Props (current layer)
+    for (pi in 0 until structureProps.size) {
+      val prop = structureProps.getOrNull(pi) ?: continue
+      if (isOnCurrentLayer(prop.elevationZ) &&
+        (prop.x - playerX) * (prop.x - playerX) + (prop.y - playerY) * (prop.y - playerY) <= 0.32f * 0.32f
+      ) {
+        activateStructureProp(prop)
+        return true
       }
     }
     triggerWorldInteract()
     return true
+  }
+
+  private fun activateWorldStation(st: ArenaWorldStation) {
+    when (st.kind) {
+      ArenaStationKind.PACK_A_PUNCH -> upgradePackAPunch()
+      ArenaStationKind.MYSTERY_BOX -> activateMysteryBox(st)
+      ArenaStationKind.PERK_MACHINE -> {
+        if (st.cooldownTicks <= 0f) {
+          st.cooldownTicks = 300f
+          val nextDrink = MultiverseArsenalCatalog.perkDrinks.firstOrNull { !activeMatchPerkIds.contains(it.id) }
+            ?: MultiverseArsenalCatalog.perkDrinks[(perkDrinksCollected) % MultiverseArsenalCatalog.perkDrinks.size]
+          if (!activeMatchPerkIds.contains(nextDrink.id)) {
+            activeMatchPerkIds.add(nextDrink.id)
+          }
+          perkDrinksCollected++
+          inGameBonusMaxShield += 15
+          hudShield = (hudShield + 50).coerceAtMost(effectiveMaxShield())
+          overdriveTicks = maxOf(overdriveTicks, 240f)
+          postCallout("DRANK ${nextDrink.name.uppercase()}! (+15 MAX SHIELD & OVERDRIVE)")
+        } else {
+          postCallout("PERK MACHINE RECHARGING (${(st.cooldownTicks / 60f).toInt() + 1}s)")
+        }
+      }
+      ArenaStationKind.AMMO_CRATE -> {
+        if (st.cooldownTicks <= 0f) {
+          st.cooldownTicks = 240f
+          powerCd = 0f
+          consumableCd = 0f
+          lethalCd = 0f
+          tacticalCd = 0f
+          hudMpOitcAmmo = maxOf(hudMpOitcAmmo, 1)
+          hudShield = (hudShield + 25).coerceAtMost(loadout.maxShield)
+          postCallout("AMMO CRATE OPENED! ALL ABILITIES & AMMO RESUPPLIED!")
+        } else {
+          postCallout("AMMO CRATE RESTOCKING (${(st.cooldownTicks / 60f).toInt() + 1}s)")
+        }
+      }
+      ArenaStationKind.TERMINAL_COMPUTER -> {
+        hudOpenComputerTerminal = true
+        postCallout("TACTICAL COMPUTER TERMINAL ACCESSED")
+      }
+    }
+  }
+
+  private fun activateSingleTrap(t: ArenaTrap) {
+    if (t.cooldownTicks > 0f) {
+      postCallout("${t.kind.label.uppercase()} TRAP RECHARGING (${(t.cooldownTicks / 60f).toInt() + 1}s)")
+      return
+    }
+    val bonus = loadout.trapDamageBonus
+    val scoreMult = if (doubleEssenceTicks > 0f) 2L else 1L
+    t.activeTicks = 240f
+    t.cooldownTicks = 240f
+    val rSq = (t.radius * 1.8f) * (t.radius * 1.8f)
+    var hits = 0
+    val iter = hostiles.iterator()
+    while (iter.hasNext()) {
+      val h = iter.next()
+      val dx = h.x - t.x
+      val dy = h.y - t.y
+      if (dx * dx + dy * dy <= rSq) {
+        val dmgType = if (t.kind == ArenaTrapKind.ELECTRIC) ArenaDamageType.ENERGY else ArenaDamageType.THERMAL
+        applyDamageToHostile(h, 8 + bonus, dmgType)
+        addArcIfAllowed(t.x, t.y, h.x, h.y, t.kind.color, 20f)
+        hits++
+        if (h.hp <= 0) {
+          iter.remove()
+          trapKillsCount++
+          onHostileDefeated(h, scoreMult)
+        }
+      }
+    }
+    addSparkIfAllowed(t.x, t.y, t.kind.color, 20f)
+    pulseRingRadius = 0.05f
+    postCallout("ARMED ${t.kind.label.uppercase()} TRAP! ($hits hits)")
+  }
+
+  private fun propPromptActionLabel(kind: StructurePropKind): String = when (kind) {
+    StructurePropKind.ZOMBIE_WINDOW_BARRICADE -> "REPAIR WINDOW"
+    StructurePropKind.SANDBAG_BARRICADE, StructurePropKind.BARRICADE -> "FORTIFY COVER"
+    StructurePropKind.RADAR_DISH, StructurePropKind.COMM_TOWER -> "SCAN RADAR"
+    StructurePropKind.HOLOGRAM_CUBE -> "SYNC HOLOGRAM"
+    StructurePropKind.PLAZA_FOUNTAIN, StructurePropKind.WATER_HYDRA_BASIN -> "DRINK BASIN"
+    StructurePropKind.FUEL_SILO -> "IGNITE SILO"
+    StructurePropKind.WATCHTOWER -> "RECON TOWER"
+    StructurePropKind.BUNKER -> "BUNKER CACHE"
+    StructurePropKind.HELIPAD -> "SUPPLY FLARE"
+    StructurePropKind.CUBE_STACK, StructurePropKind.LEGO_BRICK_STACK -> "SCAVENGE STACK"
+    else -> "ACTIVATE PROP"
+  }
+
+  private fun activateStructureProp(prop: ArenaStructureProp) {
+    if (prop.interactCdTicks > 0f) {
+      postCallout("${prop.label.uppercase()} COOLDOWN (${(prop.interactCdTicks / 60f).toInt() + 1}s)")
+      return
+    }
+    prop.interactCdTicks = 600f
+    val scoreMult = if (doubleEssenceTicks > 0f) 2L else 1L
+    pulseRingRadius = 0.05f
+    addSparkIfAllowed(prop.x, prop.y, prop.accentColor, 18f)
+    when (prop.kind) {
+      StructurePropKind.ZOMBIE_WINDOW_BARRICADE,
+      StructurePropKind.SANDBAG_BARRICADE,
+      StructurePropKind.BARRICADE -> {
+        hudShield = (hudShield + 20).coerceAtMost(effectiveMaxShield())
+        hudScore += 120L * scoreMult
+        blastShardsEarned += 4L
+        postCallout("FORTIFIED ${prop.label.uppercase()}! +20 SHIELD & +${120L * scoreMult} ESSENCE")
+      }
+      StructurePropKind.RADAR_DISH,
+      StructurePropKind.COMM_TOWER,
+      StructurePropKind.WATCHTOWER,
+      StructurePropKind.HOLOGRAM_CUBE -> {
+        stasisTicks = maxOf(stasisTicks, 140f)
+        overdriveTicks = maxOf(overdriveTicks, 180f)
+        hudScore += 150L * scoreMult
+        postCallout("${prop.label.uppercase()} SYNCED! STASIS RECON & OVERDRIVE ACTIVE")
+      }
+      StructurePropKind.PLAZA_FOUNTAIN,
+      StructurePropKind.WATER_HYDRA_BASIN -> {
+        playerBurnTicks = 0f
+        hudShield = (hudShield + 35).coerceAtMost(effectiveMaxShield())
+        manaCurrent = (manaCurrent + 25f).coerceAtMost(manaMax)
+        hudMana = manaCurrent
+        postCallout("${prop.label.uppercase()}: +35 SHIELD & +25 MP RESTORED")
+      }
+      StructurePropKind.FUEL_SILO -> {
+        var hits = 0
+        val iter = hostiles.iterator()
+        while (iter.hasNext()) {
+          val h = iter.next()
+          val dx = h.x - prop.x
+          val dy = h.y - prop.y
+          if (dx * dx + dy * dy <= 0.95f * 0.95f) {
+            applyDamageToHostile(h, 14 + loadout.trapDamageBonus, ArenaDamageType.THERMAL)
+            addSparkIfAllowed(h.x, h.y, Color(0xFFFF6D00), 18f)
+            hits++
+            if (h.hp <= 0) {
+              iter.remove()
+              onHostileDefeated(h, scoreMult)
+            }
+          }
+        }
+        postCallout("DETONATED ${prop.label.uppercase()}! ($hits thermal hits)")
+      }
+      else -> {
+        hudShield = (hudShield + 15).coerceAtMost(effectiveMaxShield())
+        hudScore += 110L * scoreMult
+        if (hudArmorPlates < hudMaxArmorPlates) hudArmorPlates++
+        postCallout("${prop.label.uppercase()}: +15 SHIELD & +${110L * scoreMult} ESSENCE")
+      }
+    }
   }
 
   fun triggerAllTraps() {
@@ -4544,12 +6094,28 @@ class ArenaSimState(
       playerLevel = progression.playerLevel,
       playerPrestige = progression.playerPrestige,
     )
-    val bots = roster.filter { !it.isHumanPlayer }.take(16)
-    hudBotCount = progression.lobbyConfig.activeBotCount
+    // Load EVERY player/bot from the lobby roster (no .take(16) truncation!)
+    val bots = roster.filter { it.id != "local_player" }
+    hudBotCount = bots.size
+    val secCount = mapSections.size
+    var rivalDistIdx = 0
     bots.forEachIndexed { idx, member ->
       val angle = idx * (2f * PI.toFloat() / bots.size.coerceAtLeast(1))
       val isAlliedHere = if (modeId == "mp_free_for_all") false else member.isAlliedSquadmate
-      val dist = if (isAlliedHere) 0.16f else 0.42f
+      val (bx, by) = if (isAlliedHere || secCount == 0) {
+        val dist = if (isAlliedHere) 0.30f + (idx % 3) * 0.08f else 0.72f
+        findSafeSpawnCoords(
+          minDistFromPlayer = dist,
+          maxDistFromPlayer = dist + 0.28f,
+          margin = 0.26f,
+          preferredAngle = angle,
+          avoidBuildings = false,
+        )
+      } else {
+        val sec = mapSections[rivalDistIdx % secCount]
+        rivalDistIdx++
+        findSafeSpawnCoordsInSection(sec, avoidBuildings = true, minDistFromPlayer = 0.68f)
+      }
       arenaBots.add(
         ArenaBot(
           id = member.id,
@@ -4557,12 +6123,14 @@ class ArenaSimState(
           isAllied = isAlliedHere,
           archetype = member.archetype,
           color = Color(member.accentHex),
-          x = playerX + cos(angle) * dist,
-          y = playerY + sin(angle) * dist,
+          x = bx,
+          y = by,
           hp = 120 + member.level / 2,
           maxHp = 120 + member.level / 2,
           fireCdTicks = 28f + (idx * 7f) % 24f,
           roamAngle = angle,
+          homeX = bx,
+          homeY = by,
         )
       )
     }
@@ -4642,6 +6210,9 @@ class ArenaSimState(
 
   private fun addBoltIfAllowed(bolt: ArenaBolt) {
     if (!bolt.x.isFinite() || !bolt.y.isFinite() || !bolt.vx.isFinite() || !bolt.vy.isFinite()) return
+    val normalizedBolt = if (!bolt.isEnemyShot && bolt.elevationZ == 0f && kotlin.math.abs(playerZ) > 0.01f) {
+      bolt
+    } else bolt
     val baseCap = when (liveSettings.ramGraphicsMode) {
       RamGraphicsMode.LOW_RAM_BOOST -> 90
       RamGraphicsMode.BALANCED -> 160
@@ -4651,17 +6222,21 @@ class ArenaSimState(
     val budgetBonus = ((liveSettings.ramGraphicsBudgetMb - 128) / 32).coerceIn(-16, 48)
     val maxBolts = (baseCap + budgetBonus).coerceIn(72, 340)
     if (bolts.size >= maxBolts) {
-      val idxOld = bolts.indexOfFirst { it.isEnemyShot == bolt.isEnemyShot }
+      val idxOld = bolts.indexOfFirst { it.isEnemyShot == normalizedBolt.isEnemyShot }
       if (idxOld >= 0) bolts.removeAt(idxOld) else if (bolts.isNotEmpty()) bolts.removeAt(0)
     }
-    bolts.add(bolt)
+    bolts.add(normalizedBolt)
+  }
+
+  private fun addPlayerBolt(bolt: ArenaBolt) {
+    addBoltIfAllowed(bolt.copy(elevationZ = playerZ))
   }
 
   fun spawnWave(w: Long) {
     val lc = progression.levelCustom
     val diffTier = lc.worldDifficultyTier
     val rawCount = when (modeId) {
-      "sandbox" -> 10
+      "sandbox" -> 13
       "onslaught" -> (14 + w * 4).toInt().coerceAtMost(58)
       "hero_patrol" -> (12 + w * 3).toInt().coerceAtMost(48)
       else -> (10 + w * 3).toInt().coerceAtMost(44)
@@ -4674,7 +6249,7 @@ class ArenaSimState(
     val overchargeOn = progression.magicState.unlocked && progression.magicState.overchargeDifficultyEnabled
     val magicDiffFactor = if (overchargeOn) progression.magicState.difficultyScalingFactor.coerceIn(1.0f, 3.0f) else 1.0f
     val overchargeCountBonus = if (overchargeOn) 1f + (magicDiffFactor - 1f) * 0.35f else 1.0f
-    val count = (rawCount * lc.enemyDensityMultiplier.coerceIn(0.75f, 2.5f) * ngPlusSpawnBoost * customSpawnBoost * overchargeCountBonus).roundToInt().coerceIn(8, 80)
+    val count = (rawCount * lc.enemyDensityMultiplier.coerceIn(0.75f, 2.5f) * ngPlusSpawnBoost * customSpawnBoost * overchargeCountBonus).roundToInt().coerceIn(12, 80)
     val roundHpMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.42f + (w * w * 0.045f)
     val roundArmorMult = 1.0f + (w - 1L).coerceAtLeast(0L) * 0.18f
     val customHpScale = cm.effectiveHostileHpMultFor(activeArea, customMaps)
@@ -4684,14 +6259,32 @@ class ArenaSimState(
     val playerBonusScale = loadout.playerBonusHealthScale.coerceAtLeast(1.0f)
     val armorBonusScale = 1f + (playerBonusScale - 1f) * 0.35f
 
+    // Keep ~34% near the player's current sector for instant combat & distribute ~66% evenly across ALL 9 mapSections
+    val secTotal = mapSections.size
+    val localQuota = if (secTotal > 0) {
+      (count * 0.34f).roundToInt().coerceIn(2, (count - secTotal).coerceAtLeast(2))
+    } else count
+    val playerSecId = sectionAt(playerX, playerY).id
+    val playerSecIdx = mapSections.indexOfFirst { it.id == playerSecId }.coerceAtLeast(0)
+
     for (i in 0 until count) {
-      val angle = Random.nextFloat() * 2f * PI.toFloat()
-      val r = 0.65f + (Random.nextFloat() * 0.85f)
-      val sx = (playerX + cos(angle) * r).coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f)
-      val sy = (playerY + sin(angle) * r).coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f)
+      val (sx, sy) = if (i < localQuota || secTotal == 0) {
+        val prefAng = (i.toFloat() / localQuota.coerceAtLeast(1)) * 2f * PI.toFloat() + Random.nextFloat() * 0.45f
+        findSafeSpawnCoords(
+          minDistFromPlayer = 0.68f,
+          maxDistFromPlayer = 1.85f,
+          margin = 0.30f,
+          preferredAngle = prefAng,
+          avoidBuildings = true,
+        )
+      } else {
+        val secIdx = (playerSecIdx + 1 + (i - localQuota)) % secTotal
+        val targetSec = mapSections[secIdx]
+        findSafeSpawnCoordsInSection(targetSec, avoidBuildings = true, minDistFromPlayer = 0.72f)
+      }
       val sec = sectionAt(sx, sy)
       val isElite = (i == 0 && w >= 2) || (i % 7 == 0 && w >= 3) || (modeId == "onslaught" && i % 5 == 0)
-      val archetype = if (sec.archetypes.isNotEmpty() && i % 2 == 0) {
+      val archetype = if (sec.archetypes.isNotEmpty() && (i >= localQuota || i % 2 == 0)) {
         sec.archetypes[i % sec.archetypes.size]
       } else {
         chooseArchetype(world.id, w, i)
@@ -4738,6 +6331,7 @@ class ArenaSimState(
           maxArmor = rawArmor,
           immuneTypes = immunities,
           immunityDecayTicks = decayTicks,
+          patrolAngle = (i * 0.85f) % (2f * PI.toFloat()),
         )
       )
     }
@@ -4762,35 +6356,73 @@ class ArenaSimState(
     }
   }
 
+  private fun ensureLayerGarrisonSpawned(layerZ: Float) {
+    val currentWave = hudWave.coerceAtLeast(1L)
+    if (layerZ < -0.25f && ugGarrisonLastWave == currentWave) return
+    if (layerZ > 0.55f && skyGarrisonLastWave == currentWave) return
+    if (layerZ < -0.25f) ugGarrisonLastWave = currentWave else skyGarrisonLastWave = currentWave
+
+    val count = (8 + (currentWave * 2)).toInt().coerceAtMost(24)
+    for (i in 0 until count) {
+      val (sx, sy) = if (layerZ < -0.25f) findSafeUndergroundSpawnCoords(0.45f) else findSafeSkySpawnCoords(0.45f)
+      val arch = chooseArchetype(world.id, currentWave, i)
+      val hp = ((12 + currentWave * 3)).toInt().coerceAtLeast(10)
+      hostiles.add(
+        ArenaHostile(
+          x = sx,
+          y = sy,
+          hp = hp,
+          maxHp = hp,
+          speed = 0.0024f,
+          archetype = arch,
+          elevationZ = layerZ,
+          isLayerGarrison = true,
+        )
+      )
+    }
+  }
+
   fun spawnRandomWonderWeapon(
-    x: Float = (playerX - 0.30f + Random.nextFloat() * 0.60f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f),
-    y: Float = (playerY - 0.30f + Random.nextFloat() * 0.60f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f),
+    x: Float = Float.NaN,
+    y: Float = Float.NaN,
     fixedKind: WonderWeaponKind? = null,
     fixedRarity: com.example.data.model.CharacterRarity? = null,
+    elevationZ: Float = currentLayerZ(),
   ): WonderWeaponKind {
+    val (sx, sy) = if (x.isFinite() && y.isFinite()) {
+      Pair(x.coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f), y.coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f))
+    } else {
+      findSafeSpawnCoords(0.30f, 0.55f, margin = 0.30f, avoidBuildings = false)
+    }
     val chosen = fixedKind ?: pickWeightedWonderKind()
     val rarity = fixedRarity ?: rollDropRarity(minRank = 2)
     if (wonderPickups.size >= 8) {
       wonderPickups.removeAt(0)
     }
-    wonderPickups.add(ArenaWonderPickup(x, y, chosen, rarity = rarity))
+    wonderPickups.add(ArenaWonderPickup(sx, sy, chosen, rarity = rarity, elevationZ = elevationZ))
     postCallout("[${rarity.label.uppercase()}] WONDER DROP: ${chosen.displayName.uppercase()}!")
     return chosen
   }
 
   fun spawnRandomWeaponPickup(
-    x: Float = (playerX - 0.30f + Random.nextFloat() * 0.60f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f),
-    y: Float = (playerY - 0.30f + Random.nextFloat() * 0.60f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f),
+    x: Float = Float.NaN,
+    y: Float = Float.NaN,
     fixedWeaponId: String? = null,
     fixedRarity: com.example.data.model.CharacterRarity? = null,
+    elevationZ: Float = currentLayerZ(),
   ): String {
+    val (sx, sy) = if (x.isFinite() && y.isFinite()) {
+      Pair(x.coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f), y.coerceIn(0.28f, ARENA_WORLD_SIZE - 0.28f))
+    } else {
+      findSafeSpawnCoords(0.30f, 0.55f, margin = 0.30f, avoidBuildings = false)
+    }
     val allWpns = ProgressionCatalog.weapons
     val chosenWpn = fixedWeaponId?.let { id -> allWpns.firstOrNull { it.id == id } } ?: allWpns.randomOrNull() ?: allWpns.first()
     val rarity = fixedRarity ?: rollDropRarity(minRank = 1)
     if (weaponPickups.size >= 8) {
       weaponPickups.removeAt(0)
     }
-    weaponPickups.add(ArenaWeaponPickup(x, y, chosenWpn.id, chosenWpn.name, rarity = rarity))
+    weaponPickups.add(ArenaWeaponPickup(sx, sy, chosenWpn.id, chosenWpn.name, rarity = rarity, elevationZ = elevationZ))
     postCallout("[${rarity.label.uppercase()}] WEAPON DROP: ${chosenWpn.name.uppercase()}!")
     return chosenWpn.id
   }
@@ -4917,10 +6549,17 @@ class ArenaSimState(
       ((12 + w.toInt() * 5) * roundArmorMult * totalHpScale * armorBonusScale).roundToInt().coerceAtLeast(10)
     }
     val immunities = rollImmunitiesForWave(wave = w, isElite = true, isBoss = true, indexSeed = w.toInt())
+    val (bossX, bossY) = findSafeSpawnCoords(
+      minDistFromPlayer = 0.74f,
+      maxDistFromPlayer = 1.15f,
+      margin = 0.42f,
+      preferredAngle = -PI.toFloat() * 0.5f,
+      avoidBuildings = true,
+    )
     hostiles.add(
       ArenaHostile(
-        x = playerX.coerceIn(0.4f, ARENA_WORLD_SIZE - 0.4f),
-        y = (playerY - 0.68f).coerceIn(0.4f, ARENA_WORLD_SIZE - 0.4f),
+        x = bossX,
+        y = bossY,
         hp = hp,
         maxHp = hp,
         speed = (0.0022f + w * 0.00018f).coerceAtMost(0.0052f) * totalSpeedScale,
@@ -5309,7 +6948,7 @@ class ArenaSimState(
       if (progression.wonderCustom.lensId == "lens_diffraction_fan") {
         for (fanOffset in listOf(-0.25f, 0.25f)) {
           val fa = baseAngle + fanOffset
-          addBoltIfAllowed(
+          addPlayerBolt(
             ArenaBolt(
               x = playerX,
               y = playerY,
@@ -5329,7 +6968,7 @@ class ArenaSimState(
         WonderWeaponKind.STARBLADE_BOOMERANG, WonderWeaponKind.SWORD_KYBER_DUAL -> {
           for (i in 0 until 6) {
             val a = baseAngle + i * (2f * PI.toFloat() / 6f)
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5348,7 +6987,7 @@ class ArenaSimState(
         WonderWeaponKind.SWORD_APOTHICON, WonderWeaponKind.SWORD_KEEPER, WonderWeaponKind.SWORD_CRUCIBLE_BLADE, WonderWeaponKind.SWORD_FULGOR_RUNIC -> {
           for (offset in listOf(-0.34f, -0.17f, 0f, 0.17f, 0.34f)) {
             val a = baseAngle + offset
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5368,7 +7007,7 @@ class ArenaSimState(
           val bowSpread = if (wonder == WonderWeaponKind.BOW_WRATH_ANCIENTS) listOf(0f) else listOf(-0.10f, 0f, 0.10f)
           for (offset in bowSpread) {
             val a = baseAngle + offset
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5387,7 +7026,7 @@ class ArenaSimState(
         WonderWeaponKind.STAFF_PAST_ICE, WonderWeaponKind.STAFF_PAST_FIRE, WonderWeaponKind.STAFF_PAST_WIND, WonderWeaponKind.STAFF_PAST_LIGHTNING, WonderWeaponKind.STAFF_PAST_SAND, WonderWeaponKind.STAFF_PAST_VOID -> {
           for (offset in listOf(-0.18f, 0f, 0.18f)) {
             val a = baseAngle + offset
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5406,7 +7045,7 @@ class ArenaSimState(
         WonderWeaponKind.RAY_NOVA_MK3 -> {
           for (offset in listOf(-0.08f, 0.08f)) {
             val a = baseAngle + offset
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5423,7 +7062,7 @@ class ArenaSimState(
           }
         }
         WonderWeaponKind.CRUCIBLE_BFG -> {
-          addBoltIfAllowed(
+          addPlayerBolt(
             ArenaBolt(
               x = playerX,
               y = playerY,
@@ -5439,7 +7078,7 @@ class ArenaSimState(
           )
         }
         WonderWeaponKind.BLACKLIGHT_WHIP -> {
-          addBoltIfAllowed(
+          addPlayerBolt(
             ArenaBolt(
               x = playerX,
               y = playerY,
@@ -5457,7 +7096,7 @@ class ArenaSimState(
         WonderWeaponKind.KF_MICROWAVE_RAIL, WonderWeaponKind.DS_PLASMA_CUTTER -> {
           for (offset in listOf(-0.15f, 0f, 0.15f)) {
             val a = baseAngle + offset
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5476,7 +7115,7 @@ class ArenaSimState(
         WonderWeaponKind.MK_SPEAR_KRAKEN, WonderWeaponKind.H1Z1_AIRDROP_STRIKER -> {
           for (offset in listOf(-0.18f, 0f, 0.18f)) {
             val a = baseAngle + offset
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5495,7 +7134,7 @@ class ArenaSimState(
         WonderWeaponKind.SW_MAUL_DUAL_SABER, WonderWeaponKind.MARVEL_ADAMANTIUM_CLAWS -> {
           for (offset in listOf(-0.34f, -0.17f, 0f, 0.17f, 0.34f)) {
             val a = baseAngle + offset
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5514,7 +7153,7 @@ class ArenaSimState(
         WonderWeaponKind.MARVEL_MJOLNIR_SHIELD -> {
           for (i in 0 until 4) {
             val a = baseAngle + i * (2f * PI.toFloat() / 4f)
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5531,7 +7170,7 @@ class ArenaSimState(
           }
         }
         WonderWeaponKind.LIBERTY_WUNDERWAFFE, WonderWeaponKind.CHRONO_ZAT -> {
-          addBoltIfAllowed(
+          addPlayerBolt(
             ArenaBolt(
               x = playerX,
               y = playerY,
@@ -5549,7 +7188,7 @@ class ArenaSimState(
         WonderWeaponKind.RAY_SPHERE_OVERDRIVE -> {
           for (offset in listOf(-0.14f, 0f, 0.14f)) {
             val a = baseAngle + offset
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5568,7 +7207,7 @@ class ArenaSimState(
         WonderWeaponKind.MERCER_BIOCLAW_SWARM -> {
           for (offset in listOf(-0.22f, 0f, 0.22f)) {
             val a = baseAngle + offset
-            addBoltIfAllowed(
+            addPlayerBolt(
               ArenaBolt(
                 x = playerX,
                 y = playerY,
@@ -5585,7 +7224,7 @@ class ArenaSimState(
           }
         }
         WonderWeaponKind.GATE_HORIZON_CANNON -> {
-          addBoltIfAllowed(
+          addPlayerBolt(
             ArenaBolt(
               x = playerX,
               y = playerY,
@@ -5601,7 +7240,7 @@ class ArenaSimState(
           )
         }
         else -> {
-          addBoltIfAllowed(
+          addPlayerBolt(
             ArenaBolt(
               x = playerX,
               y = playerY,
@@ -5629,7 +7268,11 @@ class ArenaSimState(
     val baseDmg = ((packLevel + loadout.weaponBonusDamage) * packDamageMult + if (overdriveTicks > 0f) 2 else 0)
     val weaponRarityMult = hudActiveWeaponRarity.statMultiplier
     val slideMult = if (hudSliding) 1.45f else 1.0f
-    val dmg = if (modeId == "mp_one_in_chamber") 9999 else (baseDmg * weaponRarityMult * critBoost * loadout.critDamageGearBonus * instagibBoost * slideMult * playerEventDamageMult()).roundToInt().coerceAtLeast(1)
+    val spartanRageMult = if (
+      collectionLaunch.gameProfile.mechanicKind == com.example.data.model.CollectionMechanicKind.SPARTAN_RAGE_CRUCIBLE &&
+      hudShield <= (effectiveMaxShield() * 0.5f)
+    ) 1.25f else 1.0f
+    val dmg = if (modeId == "mp_one_in_chamber") 9999 else (baseDmg * weaponRarityMult * critBoost * loadout.critDamageGearBonus * instagibBoost * slideMult * playerEventDamageMult() * collectionLaunch.effectiveDamageMult * spartanRageMult).roundToInt().coerceAtLeast(1)
     val pierce = (packLevel - 1 + loadout.weaponExtraPierce).coerceAtLeast(0)
     val weaponDefaultColor = when (loadout.weaponSpec.id) {
       "wpn_pulse_carbine" -> Color(0xFF00E5FF)
@@ -5669,7 +7312,7 @@ class ArenaSimState(
     for (i in 0 until shots) {
       val offset = (i - (shots - 1) / 2f) * spread
       val a = baseAngle + offset + if (isSidewaysMag) 0.05f else 0f
-      addBoltIfAllowed(
+      addPlayerBolt(
         ArenaBolt(
           x = spawnX,
           y = spawnY,
@@ -6367,6 +8010,7 @@ class ArenaSimState(
       "upg_aoe_garrison" -> {
         hudBaseHp = (hudBaseHp + (hudBaseMaxHp * 0.40f).roundToInt()).coerceAtMost(hudBaseMaxHp)
         val ang = elapsedTicks * 0.2f
+        val (gx, gy) = findSafeSpawnCoords(0.26f, 0.38f, margin = 0.26f, preferredAngle = ang, avoidBuildings = false)
         arenaBots.add(
           ArenaBot(
             id = "garrison_${elapsedTicks}_${arenaBots.size}",
@@ -6374,8 +8018,8 @@ class ArenaSimState(
             isAllied = true,
             archetype = "mech",
             color = Color(hudEpoch.accentHex),
-            x = playerX + cos(ang) * 0.18f,
-            y = playerY + sin(ang) * 0.18f,
+            x = gx,
+            y = gy,
             hp = 180,
             maxHp = 180,
             fireCdTicks = 24f,
@@ -6713,8 +8357,13 @@ class ArenaSimState(
     val raiderCount = 6 + progression.playerBaseState.wallTier.coerceAtMost(8)
     for (i in 0 until raiderCount) {
       val ang = (i / raiderCount.toFloat()) * 2f * PI.toFloat()
-      val rx = (baseX + cos(ang) * 0.72f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f)
-      val ry = (baseY + sin(ang) * 0.72f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f)
+      var rx = (baseX + cos(ang) * 0.72f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f)
+      var ry = (baseY + sin(ang) * 0.72f).coerceIn(0.3f, ARENA_WORLD_SIZE - 0.3f)
+      if ((rx - playerX) * (rx - playerX) + (ry - playerY) * (ry - playerY) < 0.50f * 0.50f) {
+        val safe = findSafeSpawnCoords(0.55f, 0.90f, margin = 0.32f, preferredAngle = ang, avoidBuildings = true)
+        rx = safe.first
+        ry = safe.second
+      }
       val raidRoundMult = 1.0f + (hudWave - 1L).coerceAtLeast(0L) * 0.40f + (hudWave * hudWave * 0.04f)
       val hp = ((18 + hudWave.toInt() * 5) * raidRoundMult).roundToInt().coerceAtLeast(18)
       val raidArmor = ((4 + hudWave.toInt() * 2) * (1.0f + (hudWave - 1L).coerceAtLeast(0L) * 0.15f)).roundToInt().coerceAtLeast(4)
@@ -6918,8 +8567,28 @@ class ArenaSimState(
 
   fun triggerSlide(dirX: Float? = null, dirY: Float? = null): Boolean {
     if (hudRunEnded || slideCd > 0f || hudInVehicle) return false
-    val rawDx = dirX ?: if ((joyDx * joyDx + joyDy * joyDy) > 0.01f) joyDx else aimX
-    val rawDy = dirY ?: if ((joyDx * joyDx + joyDy * joyDy) > 0.01f) joyDy else aimY
+    val rawDx: Float
+    val rawDy: Float
+    if (dirX != null && dirY != null) {
+      rawDx = dirX
+      rawDy = dirY
+    } else if ((joyDx * joyDx + joyDy * joyDy) > 0.01f) {
+      if (hudCameraPerspective == CameraPerspective.TOP_DOWN) {
+        rawDx = joyDx
+        rawDy = joyDy
+      } else {
+        val effYaw = effectiveCameraYawRad()
+        val fwdX = cos(effYaw)
+        val fwdY = sin(effYaw)
+        val rightX = -fwdY
+        val rightY = fwdX
+        rawDx = joyDx * rightX + (-joyDy) * fwdX
+        rawDy = joyDx * rightY + (-joyDy) * fwdY
+      }
+    } else {
+      rawDx = aimX
+      rawDy = aimY
+    }
     val dLen = sqrt(rawDx * rawDx + rawDy * rawDy).coerceAtLeast(0.001f)
     val nx = rawDx / dLen
     val ny = rawDy / dLen
@@ -6936,6 +8605,542 @@ class ArenaSimState(
     addSparkIfAllowed(playerX, playerY, Color(0xFF00E5FF), 14f)
     postCallout("TACTICAL SLIDE! (+45% SLIDE-SHOT DMG)")
     return true
+  }
+
+  fun triggerJump(): Boolean {
+    if (hudInVehicle || hudRunEnded) return false
+    if (isFlying) {
+      return ascendFlight(0.16f)
+    }
+    val onGround = isGrounded || jumpOffsetZ <= 0.05f
+    if (onGround) {
+      val oldZ = playerZ
+      val detachElevation = isOnRooftop || isOnSkyPlatform
+      if (detachElevation) {
+        isOnRooftop = false
+        rooftopBuildingId = null
+        isOnSkyPlatform = false
+        skyPlatformId = null
+      }
+      isGrounded = false
+      playerVelZ = if (isSpiritForm) 0.036f else 0.028f
+      jumpOffsetZ = ((oldZ + 0.05f) - baseGroundZ).coerceAtLeast(0.05f)
+      isGliding = false
+      addSparkIfAllowed(playerX, playerY, if (isSpiritForm) Color(0xFF00E5FF) else Color(0xFFFFD54F), 12f)
+      postCallout(if (isSpiritForm) "ASTRAL SPIRIT LEAP!" else "JUMP!")
+      return true
+    } else if (jumpOffsetZ > 0.08f) {
+      if (!isGliding && playerVelZ < 0.01f) {
+        isGliding = true
+        playerVelZ = -0.0028f
+        addSparkIfAllowed(playerX, playerY, Color(0xFF80D8FF), 10f)
+        postCallout("GLIDER DEPLOYED!")
+        return true
+      } else if (isGliding) {
+        isGliding = false
+        postCallout("GLIDER STOWED")
+        return true
+      } else if (playerVelZ < 0f && (isSpiritForm || progression.gearMap[GearSlot.BOOTS.id] != null)) {
+        playerVelZ = 0.025f
+        addSparkIfAllowed(playerX, playerY, Color(0xFF00E5FF), 14f)
+        postCallout("DOUBLE JUMP!")
+        return true
+      }
+    }
+    return false
+  }
+
+  fun setFlightVerticalAxis(input: Float) {
+    flyVerticalInput = input.coerceIn(-1f, 1f)
+  }
+
+  fun ascendFlight(step: Float = 0.18f): Boolean {
+    if (hudInVehicle || hudRunEnded) return false
+    if (!isFlying) toggleFly()
+    val maxFlightZ = if (isUnderground) -0.10f else 1.65f
+    flyTargetZ = (flyTargetZ + step).coerceAtMost(maxFlightZ)
+    jumpOffsetZ = (flyTargetZ - baseGroundZ).coerceAtLeast(0.16f)
+    hudPlayerAltitude = (playerZ - (if (isUnderground) -0.65f else 0f)).coerceAtLeast(0f)
+    return true
+  }
+
+  fun descendFlight(step: Float = 0.18f): Boolean {
+    if (hudInVehicle || hudRunEnded || !isFlying) return false
+    val currentZ = playerZ
+    val floorZ = surfaceFloorBeneathPlayerZ(playerX, playerY, currentZ + 0.04f)
+    val nextTarget = currentZ - step
+    if (nextTarget <= floorZ + 0.04f) {
+      return landFromFlight()
+    }
+    flyTargetZ = nextTarget
+    jumpOffsetZ = (flyTargetZ - baseGroundZ).coerceAtLeast(0.02f)
+    hudPlayerAltitude = (playerZ - (if (isUnderground) -0.65f else 0f)).coerceAtLeast(0f)
+    return true
+  }
+
+  fun landFromFlight(): Boolean {
+    val currentZ = playerZ
+    isFlying = false
+    isGliding = false
+    flyVerticalInput = 0f
+    playerVelZ = 0f
+    isGrounded = true
+    if (!isUnderground) {
+      val sky = if (currentZ >= 0.78f) isCoordOnSkyPlatform(playerX, playerY) else null
+      val roof = if (sky == null && currentZ >= 0.24f) isCoordOnRooftop(playerX, playerY) else null
+      if (sky != null) {
+        isOnSkyPlatform = true
+        skyPlatformId = sky.id
+        isOnRooftop = false
+        rooftopBuildingId = null
+        ensureLayerGarrisonSpawned(0.95f)
+        postCallout("LANDED ON ${sky.name.uppercase()}!")
+      } else if (roof != null) {
+        isOnRooftop = true
+        rooftopBuildingId = roof.id
+        isOnSkyPlatform = false
+        skyPlatformId = null
+        postCallout("LANDED ON ${roof.name.uppercase()} ROOFTOP!")
+      } else {
+        isOnSkyPlatform = false
+        skyPlatformId = null
+        isOnRooftop = false
+        rooftopBuildingId = null
+        postCallout("LANDED SAFELY")
+      }
+    } else {
+      postCallout("LANDED IN UNDERGROUND VAULT")
+    }
+    jumpOffsetZ = 0f
+    flyTargetZ = playerZ
+    addSparkIfAllowed(playerX, playerY, Color(0xFFB0BEC5), 10f)
+    hudFlying = false
+    hudGliding = false
+    hudJumping = false
+    hudPlayerAltitude = (playerZ - (if (isUnderground) -0.65f else 0f)).coerceAtLeast(0f)
+    return true
+  }
+
+  fun toggleFly(): Boolean {
+    if (hudInVehicle || hudRunEnded) return false
+    if (!isFlying) {
+      val oldZ = playerZ
+      val minSurfaceZ = if (isUnderground) -0.65f else terrainElevationAt(playerX, playerY)
+      isFlying = true
+      isGliding = false
+      isGrounded = false
+      isOnSkyPlatform = false
+      skyPlatformId = null
+      isOnRooftop = false
+      rooftopBuildingId = null
+      hudInsideBuildingId = null
+      playerVelZ = 0f
+      val maxFlightZ = if (isUnderground) -0.10f else 1.65f
+      val takeoffBoost = if (isUnderground) 0.24f else 0.48f
+      val initialTarget = maxOf(oldZ + 0.26f, minSurfaceZ + takeoffBoost).coerceIn(minSurfaceZ + 0.16f, maxFlightZ)
+      flyTargetZ = initialTarget
+      flyVerticalInput = 0f
+      jumpOffsetZ = (initialTarget - baseGroundZ).coerceAtLeast(0.16f)
+      addSparkIfAllowed(playerX, playerY, Color(0xFFFFD54F), 16f)
+      spiritWaveRadius = 0.06f
+      pulseRingRadius = 0.06f
+      postCallout(if (isUnderground) "SUBTERRANEAN FLIGHT ENGAGED!" else "FREE FLIGHT ENGAGED — HOLD UP/DOWN TO FLY!")
+    } else {
+      val currentZ = playerZ
+      val floorZ = surfaceFloorBeneathPlayerZ(playerX, playerY, currentZ + 0.06f)
+      if (currentZ - floorZ <= 0.10f) {
+        landFromFlight()
+      } else {
+        isFlying = false
+        flyVerticalInput = 0f
+        isGliding = true
+        jumpOffsetZ = (currentZ - baseGroundZ).coerceAtLeast(0.08f)
+        playerVelZ = -0.0028f
+        postCallout("FLIGHT DISENGAGED • GLIDING")
+      }
+    }
+    hudFlying = isFlying
+    hudGliding = isGliding
+    hudJumping = !isGrounded
+    hudPlayerAltitude = (playerZ - (if (isUnderground) -0.65f else 0f)).coerceAtLeast(0f)
+    return isFlying
+  }
+
+  fun toggleGlide(): Boolean {
+    if (hudInVehicle || hudRunEnded) return false
+    if (isFlying) {
+      val currentZ = playerZ
+      isFlying = false
+      flyVerticalInput = 0f
+      isGliding = true
+      jumpOffsetZ = (currentZ - baseGroundZ).coerceAtLeast(0.08f)
+      playerVelZ = -0.0028f
+      postCallout("GLIDER DEPLOYED FROM FLIGHT!")
+      return true
+    }
+    val airborne = !isGrounded || jumpOffsetZ > 0.05f
+    if (!airborne) {
+      val oldZ = playerZ
+      isOnSkyPlatform = false
+      skyPlatformId = null
+      isOnRooftop = false
+      rooftopBuildingId = null
+      isGrounded = false
+      playerVelZ = 0.022f
+      jumpOffsetZ = ((oldZ + 0.12f) - baseGroundZ).coerceAtLeast(0.12f)
+      isGliding = true
+      addSparkIfAllowed(playerX, playerY, Color(0xFF80D8FF), 12f)
+      postCallout("LAUNCH GLIDE!")
+      return true
+    }
+    isGliding = !isGliding
+    if (isGliding) {
+      playerVelZ = -0.0028f
+      addSparkIfAllowed(playerX, playerY, Color(0xFF80D8FF), 10f)
+      postCallout("GLIDER DEPLOYED!")
+    } else {
+      postCallout("GLIDER STOWED")
+    }
+    return isGliding
+  }
+
+  fun triggerSpiritForm(): Boolean {
+    if (hudRunEnded) return false
+    if (isSpiritForm) {
+      isSpiritForm = false
+      spiritFormTicks = 0f
+      postCallout("SPIRIT FORM ENDED")
+      return false
+    }
+    if (spiritFormCd > 0f) {
+      postCallout("SPIRIT FORM COOLDOWN (${(spiritFormCd / 60f).toInt() + 1}s)")
+      return false
+    }
+    isSpiritForm = true
+    spiritFormTicks = 720f
+    spiritPhaseTicks = 60f
+    spiritFormCd = 900f
+    hudShield = (hudShield + 45).coerceAtMost(effectiveMaxShield())
+    manaCurrent = (manaCurrent + 35).coerceAtMost(manaMax)
+    hudMana = manaCurrent
+    spiritWaveRadius = 0.08f
+    pulseRingRadius = 0.06f
+    addSparkIfAllowed(playerX, playerY, Color(0xFFE040FB), 24f)
+    postCallout("ASTRAL SPIRIT FORM AWAKENED! (+50% SPD, PHASING, DR)")
+    return true
+  }
+
+  fun triggerSpiritStrike(): Boolean {
+    if (hudRunEnded) return false
+    if (spiritStrikeCd > 0f) {
+      postCallout("SPIRIT STRIKE READYING...")
+      return false
+    }
+    spiritStrikeCd = 40f
+    val aimLen = sqrt(aimX * aimX + aimY * aimY).coerceAtLeast(0.001f)
+    val dirX = aimX / aimLen
+    val dirY = aimY / aimLen
+    val strikeDmg = (loadout.meleeSpec.baseDamage * 3.2f * if (isSpiritForm) 1.6f else 1.0f).roundToInt().coerceAtLeast(25)
+
+    spiritWaveRadius = 0.06f
+    addSparkIfAllowed(playerX, playerY, Color(0xFFE040FB), 16f)
+
+    var hitCount = 0
+    val strikeRadiusSq = 1.35f * 1.35f
+    val hostilesSnapshot = hostiles.toList()
+    val scoreMult = if (doubleEssenceTicks > 0f) 2L else 1L
+    for (h in hostilesSnapshot) {
+      if (!isOnCurrentLayer(h.elevationZ)) continue
+      val hdx = h.x - playerX
+      val hdy = h.y - playerY
+      val distSq = hdx * hdx + hdy * hdy
+      if (distSq <= strikeRadiusSq) {
+        val dot = (hdx * dirX + hdy * dirY)
+        if (dot > -0.2f) {
+          hitCount++
+          h.hitStaggerTicks = 12f
+          addSparkIfAllowed(h.x, h.y, Color(0xFF00E5FF), 14f)
+          applyDamageToHostile(h, strikeDmg, ArenaDamageType.VOID)
+          if (h.hp <= 0) {
+            onHostileDefeated(h, scoreMult)
+          }
+        }
+      }
+    }
+    if (hitCount > 0) {
+      hudShield = (hudShield + hitCount * 6).coerceAtMost(effectiveMaxShield())
+      hudScore += hitCount * 120L
+      postCallout("SPIRIT STRIKE: $hitCount CLEAVED! (+${hitCount * 6} SHIELD)")
+    } else {
+      postCallout("SPIRIT STRIKE CLEAVE!")
+    }
+    return true
+  }
+
+  fun triggerSpiritPhaseDash(): Boolean {
+    if (hudRunEnded) return false
+    val aimLen = sqrt(aimX * aimX + aimY * aimY).coerceAtLeast(0.001f)
+    val dirX = aimX / aimLen
+    val dirY = aimY / aimLen
+    val phaseDist = 1.15f
+    val targetX = (playerX + dirX * phaseDist).coerceIn(ARENA_MIN_X + 0.3f, ARENA_MAX_X - 0.3f)
+    val targetY = (playerY + dirY * phaseDist).coerceIn(ARENA_MIN_Y + 0.3f, ARENA_MAX_Y - 0.3f)
+
+    addArcIfAllowed(playerX, playerY, targetX, targetY, Color(0xFF00E5FF), 22f)
+    spiritWaveRadius = 0.06f
+
+    playerX = targetX
+    playerY = targetY
+    spiritPhaseTicks = 45f
+    dashInvulnTicks = 45f
+    dashCd = 35f
+
+    pulseRingRadius = 0.06f
+    addSparkIfAllowed(targetX, targetY, Color(0xFFE040FB), 18f)
+
+    val scoreMult = if (doubleEssenceTicks > 0f) 2L else 1L
+    for (h in hostiles) {
+      if (!isOnCurrentLayer(h.elevationZ)) continue
+      val hdx = h.x - targetX
+      val hdy = h.y - targetY
+      val dSq = hdx * hdx + hdy * hdy
+      if (dSq <= 0.85f * 0.85f) {
+        val d = sqrt(dSq).coerceAtLeast(0.01f)
+        h.x = (h.x + (hdx / d) * 0.35f).coerceIn(0.2f, ARENA_WORLD_SIZE - 0.2f)
+        h.y = (h.y + (hdy / d) * 0.35f).coerceIn(0.2f, ARENA_WORLD_SIZE - 0.2f)
+        applyDamageToHostile(h, 15, ArenaDamageType.VOID)
+        if (h.hp <= 0) onHostileDefeated(h, scoreMult)
+      }
+    }
+    postCallout("SPIRIT PHASE BLINK!")
+    return true
+  }
+
+  fun handleScreenTapObject(kind: String, id: String, wx: Float, wy: Float): Boolean {
+    if (hudRunEnded) return false
+    when (kind) {
+      "sky_ladder" -> {
+        val sl = skyLadders.firstOrNull { it.id == id }
+        if (sl != null) {
+          val dx = playerX - sl.x
+          val dy = playerY - sl.y
+          if (dx * dx + dy * dy <= 0.95f * 0.95f) {
+            isClimbing = true
+            climbAnimTicks = 65f
+            if (isOnSkyPlatform) {
+              isOnSkyPlatform = false
+              skyPlatformId = null
+              postCallout("DESCENDED SKY LADDER TO STREET LEVEL")
+            } else {
+              isOnSkyPlatform = true
+              isOnRooftop = false
+              rooftopBuildingId = null
+              hudInsideBuildingId = null
+              val plat = snapOntoNearestSkyPlatform(sl.x, sl.y)
+              skyPlatformId = plat?.id
+              postCallout("CLIMBED SKY LADDER TO HIGH-ALTITUDE SKY PLATFORM NETWORK!")
+            }
+            return true
+          }
+          postCallout("MOVE CLOSER TO ${sl.name.uppercase()} TO CLIMB")
+          return true
+        }
+      }
+      "sky_radar" -> {
+        if (isOnSkyPlatform) return interactNearestWorldObject()
+      }
+      "rooftop_down" -> {
+        if (isOnRooftop) {
+          isClimbing = true
+          climbAnimTicks = 45f
+          isOnRooftop = false
+          rooftopBuildingId = null
+          postCallout("CLIMBED DOWN LADDER TO STREET LEVEL")
+          return true
+        }
+      }
+      "ladder" -> {
+        val b = buildings.firstOrNull { it.id == id }
+        if (b != null) {
+          val ladderWx = b.x + b.width * 0.84f
+          val frontY = b.y + b.height + 0.04f
+          val backY = b.y - 0.04f
+          val dx = playerX - ladderWx
+          val dSq = minOf(dx * dx + (playerY - frontY) * (playerY - frontY), dx * dx + (playerY - backY) * (playerY - backY))
+          if (dSq <= 0.70f * 0.70f) {
+            isClimbing = true
+            climbAnimTicks = 55f
+            isOnRooftop = true
+            rooftopBuildingId = b.id
+            playerX = playerX.coerceIn(b.x + 0.16f, b.x + b.width - 0.14f)
+            playerY = playerY.coerceIn(b.y + 0.14f, b.y + b.height - 0.14f)
+            camX = playerX - 0.5f
+            camY = playerY - 0.5f
+            postCallout("CLIMBED LADDER TO ROOFTOP: ${b.name.uppercase()} (VANTAGE POINT)")
+            return true
+          }
+          postCallout("MOVE CLOSER TO ${b.name.uppercase()} LADDER TO CLIMB")
+          return true
+        }
+      }
+      "building" -> {
+        val b = buildings.firstOrNull { it.id == id }
+        if (b != null) {
+          val cx = (b.x + b.width * 0.5f)
+          val cy = (b.y + b.height * 0.5f)
+          val inRange = playerX in (b.x - 0.45f)..(b.x + b.width + 0.45f) && playerY in (b.y - 0.45f)..(b.y + b.height + 0.45f)
+          if (inRange) {
+            if (!b.explored && playerY < b.y + b.height - 0.02f) {
+              b.breachProgress = (b.breachProgress + 0.45f).coerceAtMost(1f)
+              pulseRingRadius = 0.04f
+              if (b.breachProgress >= 1f) completeBuildingBreach(b)
+              else postCallout("BREACHING ${b.name.uppercase()}: ${(b.breachProgress * 100f).toInt()}%")
+            } else {
+              playerX = cx
+              playerY = b.y + b.height * 0.58f
+              camX = playerX - 0.5f
+              camY = playerY - 0.5f
+              hudInsideBuildingId = b.id
+              postCallout("ENTERED INTERIOR: ${b.name.uppercase()}!")
+            }
+            return true
+          }
+        }
+      }
+      "underground" -> {
+        val ug = undergroundPortals.firstOrNull { it.id == id }
+        if (ug != null) {
+          val reach = ug.triggerRadius + if (isUnderground) 0.65f else 0.45f
+          if ((playerX - ug.x) * (playerX - ug.x) + (playerY - ug.y) * (playerY - ug.y) <= reach * reach) {
+            isClimbing = true
+            climbAnimTicks = 45f
+            isUnderground = !isUnderground
+            hudInsideBuildingId = null
+            postCallout(if (isUnderground) "ENTERED UNDERGROUND VIA ${ug.name.uppercase()}" else "EXITED UNDERGROUND VIA ${ug.name.uppercase()}")
+            return true
+          }
+        }
+      }
+      "ug_mainframe", "ug_conduit" -> {
+        if (isUnderground) return interactNearestWorldObject()
+      }
+      "zipline" -> {
+        val z = zipLines.firstOrNull { it.id == id }
+        if (z != null) {
+          val d1 = (z.x1 - playerX) * (z.x1 - playerX) + (z.y1 - playerY) * (z.y1 - playerY)
+          val d2 = (z.x2 - playerX) * (z.x2 - playerX) + (z.y2 - playerY) * (z.y2 - playerY)
+          if (minOf(d1, d2) <= 0.55f * 0.55f) {
+            activeZipLine = z
+            activeZipReverse = d2 < d1
+            zipProgress = 0f
+            hudOnZipline = true
+            dashInvulnTicks = maxOf(dashInvulnTicks, 45f)
+            postCallout("RIDING ${z.label.uppercase()}!")
+            return true
+          }
+        }
+      }
+      "portal" -> {
+        val por = portals.firstOrNull { it.id == id }
+        if (por != null && (por.x - playerX) * (por.x - playerX) + (por.y - playerY) * (por.y - playerY) <= 0.55f * 0.55f) {
+          if (teleportCooldownTicks <= 0f) {
+            triggerPadTransfer(por.x, por.y, por.destX, por.destY, "RIFT PORTAL: ${por.label.uppercase()}", por.accentColor)
+          } else {
+            postCallout("PORTAL RECHARGING (${(teleportCooldownTicks / 60f).toInt() + 1}s)")
+          }
+          return true
+        }
+      }
+      "teleporter" -> {
+        val tp = teleporters.firstOrNull { it.id == id }
+        if (tp != null && (tp.x - playerX) * (tp.x - playerX) + (tp.y - playerY) * (tp.y - playerY) <= 0.55f * 0.55f) {
+          if (teleportCooldownTicks <= 0f) {
+            triggerPadTransfer(tp.x, tp.y, tp.destX, tp.destY, "TELEPORTER: ${tp.label.uppercase()}", tp.accentColor)
+          } else {
+            postCallout("TELEPORTER RECHARGING (${(teleportCooldownTicks / 60f).toInt() + 1}s)")
+          }
+          return true
+        }
+      }
+      "station" -> {
+        val st = worldStations.firstOrNull { it.id == id }
+        if (st != null && (st.x - playerX) * (st.x - playerX) + (st.y - playerY) * (st.y - playerY) <= 0.55f * 0.55f) {
+          activateWorldStation(st)
+          return true
+        }
+      }
+      "crate" -> {
+        val crate = lootCrates.firstOrNull { it.id == id && !it.opened }
+        if (crate != null && (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.48f * 0.48f) {
+          openLootCrate(crate)
+          return true
+        }
+      }
+      "cat" -> {
+        val cat = catEasterEggs.firstOrNull { it.id == id && !it.found }
+        if (cat != null && (cat.x - playerX) * (cat.x - playerX) + (cat.y - playerY) * (cat.y - playerY) <= 0.46f * 0.46f) {
+          discoverCat(cat)
+          return true
+        }
+      }
+      "dog" -> {
+        val dog = dogEasterEggs.firstOrNull { it.id == id && !it.found }
+        if (dog != null && (dog.x - playerX) * (dog.x - playerX) + (dog.y - playerY) * (dog.y - playerY) <= 0.46f * 0.46f) {
+          discoverDog(dog)
+          return true
+        }
+      }
+      "egg" -> {
+        val egg = drawingEasterEggs.firstOrNull { it.id == id && !it.found }
+        if (egg != null && (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.46f * 0.46f) {
+          discoverDrawingEasterEgg(egg)
+          return true
+        }
+      }
+      "camp" -> {
+        val camp = restCamps.firstOrNull { it.id == id }
+        if (camp != null && (camp.x - playerX) * (camp.x - playerX) + (camp.y - playerY) * (camp.y - playerY) <= (camp.radius + 0.30f) * (camp.radius + 0.30f)) {
+          hudShield = (hudShield + 60).coerceAtMost(loadout.maxShield)
+          stasisTicks = maxOf(stasisTicks, 150f)
+          postCallout("RESTING AT ${camp.name.uppercase()}: +60 SHIELD & HORDE CALMED")
+          return true
+        }
+      }
+      "transit" -> {
+        val tu = transitUnits.firstOrNull { it.id == id }
+        if (tu != null && (tu.currentX() - playerX) * (tu.currentX() - playerX) + (tu.currentY() - playerY) * (tu.currentY() - playerY) <= 0.55f * 0.55f) {
+          ridingTransitUnit = tu
+          activeZipLine = null
+          hudOnZipline = false
+          hudInVehicle = false
+          playerX = tu.currentX()
+          playerY = tu.currentY()
+          postCallout("BOARDED ${tu.name.uppercase()}!")
+          return true
+        }
+      }
+      "parked_vehicle" -> {
+        val pv = worldParkedVehicles.firstOrNull { it.id == id }
+        if (pv != null && (pv.x - playerX) * (pv.x - playerX) + (pv.y - playerY) * (pv.y - playerY) <= 0.55f * 0.55f) {
+          return swapIntoParkedVehicle(pv)
+        }
+      }
+      "trap" -> {
+        val trap = traps.firstOrNull { it.id == id }
+        if (trap != null && (trap.x - playerX) * (trap.x - playerX) + (trap.y - playerY) * (trap.y - playerY) <= 0.48f * 0.48f) {
+          activateSingleTrap(trap)
+          return true
+        }
+      }
+      "prop" -> {
+        val prop = structureProps.firstOrNull { it.id == id }
+        if (prop != null && (prop.x - playerX) * (prop.x - playerX) + (prop.y - playerY) * (prop.y - playerY) <= 0.52f * 0.52f) {
+          activateStructureProp(prop)
+          return true
+        }
+      }
+    }
+    return handleWorldTap(wx, wy)
   }
 
   fun handleWorldTap(wx: Float, wy: Float): Boolean {
@@ -6961,6 +9166,8 @@ class ArenaSimState(
         addArcIfAllowed(cat.x, cat.y, playerX, playerY, Color(cat.spec.accentHex), 22f)
         val voiceSlot = when (cat.spec.id) {
           "cat_tom_tabby" -> "comp_tom"
+          "cat_tom_twin" -> "comp_tom_twin"
+          "cat_zeena_orange", "cat_zeena_tabby" -> "comp_zeena"
           "cat_felix_tuxedo" -> "comp_felix"
           "cat_jeffery_bobtail" -> "comp_jeffery"
           else -> "comp_ghost"
@@ -7009,22 +9216,62 @@ class ArenaSimState(
       }
     }
 
-    // 2. Tap near parked/driven Vehicle -> Board or Exit
+    // 2. Tap near parked/driven Vehicle or Transit -> Board or Exit
+    if (ridingTransitUnit != null) {
+      val tu = ridingTransitUnit!!
+      if ((tu.currentX() - wx) * (tu.currentX() - wx) + (tu.currentY() - wy) * (tu.currentY() - wy) <= 0.30f * 0.30f) {
+        return toggleOrCallVehicle()
+      }
+    }
+    for (ti in 0 until transitUnits.size) {
+      val tu = transitUnits.getOrNull(ti) ?: continue
+      if ((tu.currentX() - wx) * (tu.currentX() - wx) + (tu.currentY() - wy) * (tu.currentY() - wy) <= 0.26f * 0.26f &&
+        (tu.currentX() - playerX) * (tu.currentX() - playerX) + (tu.currentY() - playerY) * (tu.currentY() - playerY) <= 0.45f * 0.45f
+      ) {
+        return handleScreenTapObject("transit", tu.id, wx, wy)
+      }
+    }
+    for (pi in 0 until worldParkedVehicles.size) {
+      val pv = worldParkedVehicles.getOrNull(pi) ?: continue
+      if ((pv.x - wx) * (pv.x - wx) + (pv.y - wy) * (pv.y - wy) <= 0.26f * 0.26f &&
+        (pv.x - playerX) * (pv.x - playerX) + (pv.y - playerY) * (pv.y - playerY) <= 0.45f * 0.45f
+      ) {
+        return swapIntoParkedVehicle(pv)
+      }
+    }
     if (activeVehicleSpec != null) {
       val tvDx = vehicleX - wx
       val tvDy = vehicleY - wy
       val pvDx = vehicleX - playerX
       val pvDy = vehicleY - playerY
-      if (tvDx * tvDx + tvDy * tvDy <= 0.24f * 0.24f && pvDx * pvDx + pvDy * pvDy <= 0.42f * 0.42f) {
+      if (tvDx * tvDx + tvDy * tvDy <= 0.26f * 0.26f && pvDx * pvDx + pvDy * pvDy <= 0.45f * 0.45f) {
         return toggleOrCallVehicle()
       }
     }
 
-    // 3. Tap directly on an interactive crate, station, easter egg, plushie, or nearby building
+    // 3. Tap directly on an interactive crate, station, easter egg, zipline, portal, building/ladder, underground portal, trap, or prop
+    if (isUnderground) {
+      for (ui in 0 until undergroundPortals.size) {
+        val ug = undergroundPortals.getOrNull(ui) ?: continue
+        val tapRad = ug.triggerRadius + 0.45f
+        if ((ug.x - wx) * (ug.x - wx) + (ug.y - wy) * (ug.y - wy) <= tapRad * tapRad &&
+          (ug.x - playerX) * (ug.x - playerX) + (ug.y - playerY) * (ug.y - playerY) <= (tapRad + 0.35f) * (tapRad + 0.35f)
+        ) {
+          return handleScreenTapObject("underground", ug.id, wx, wy)
+        }
+      }
+      if ((wx - 12.0f) * (wx - 12.0f) + (wy - 12.0f) * (wy - 12.0f) <= 0.65f * 0.65f) {
+        return handleScreenTapObject("ug_mainframe", "ug_mainframe", wx, wy)
+      }
+      if (kotlin.math.abs(wx - 12.0f) <= 1.5f && (kotlin.math.abs(wy - 6.0f) <= 0.8f || kotlin.math.abs(wy - 18.0f) <= 0.8f)) {
+        return handleScreenTapObject("ug_conduit", "ug_conduit", wx, wy)
+      }
+      return false
+    }
     for (li in 0 until lootCrates.size) {
       val crate = lootCrates.getOrNull(li) ?: continue
-      if (!crate.opened && (crate.x - wx) * (crate.x - wx) + (crate.y - wy) * (crate.y - wy) <= 0.20f * 0.20f &&
-        (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.38f * 0.38f
+      if (!crate.opened && (crate.x - wx) * (crate.x - wx) + (crate.y - wy) * (crate.y - wy) <= 0.24f * 0.24f &&
+        (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.44f * 0.44f
       ) {
         openLootCrate(crate)
         return true
@@ -7032,8 +9279,8 @@ class ArenaSimState(
     }
     for (ci in 0 until catEasterEggs.size) {
       val egg = catEasterEggs.getOrNull(ci) ?: continue
-      if (!egg.found && (egg.x - wx) * (egg.x - wx) + (egg.y - wy) * (egg.y - wy) <= 0.20f * 0.20f &&
-        (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.36f * 0.36f
+      if (!egg.found && (egg.x - wx) * (egg.x - wx) + (egg.y - wy) * (egg.y - wy) <= 0.24f * 0.24f &&
+        (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.44f * 0.44f
       ) {
         discoverCat(egg)
         return true
@@ -7041,8 +9288,8 @@ class ArenaSimState(
     }
     for (di in 0 until dogEasterEggs.size) {
       val egg = dogEasterEggs.getOrNull(di) ?: continue
-      if (!egg.found && (egg.x - wx) * (egg.x - wx) + (egg.y - wy) * (egg.y - wy) <= 0.20f * 0.20f &&
-        (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.36f * 0.36f
+      if (!egg.found && (egg.x - wx) * (egg.x - wx) + (egg.y - wy) * (egg.y - wy) <= 0.24f * 0.24f &&
+        (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.44f * 0.44f
       ) {
         discoverDog(egg)
         return true
@@ -7050,8 +9297,8 @@ class ArenaSimState(
     }
     for (ei in 0 until drawingEasterEggs.size) {
       val egg = drawingEasterEggs.getOrNull(ei) ?: continue
-      if (!egg.found && (egg.x - wx) * (egg.x - wx) + (egg.y - wy) * (egg.y - wy) <= 0.20f * 0.20f &&
-        (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.36f * 0.36f
+      if (!egg.found && (egg.x - wx) * (egg.x - wx) + (egg.y - wy) * (egg.y - wy) <= 0.24f * 0.24f &&
+        (egg.x - playerX) * (egg.x - playerX) + (egg.y - playerY) * (egg.y - playerY) <= 0.44f * 0.44f
       ) {
         discoverDrawingEasterEgg(egg)
         return true
@@ -7059,23 +9306,117 @@ class ArenaSimState(
     }
     for (si in 0 until worldStations.size) {
       val st = worldStations.getOrNull(si) ?: continue
-      if ((st.x - wx) * (st.x - wx) + (st.y - wy) * (st.y - wy) <= 0.22f * 0.22f &&
-        (st.x - playerX) * (st.x - playerX) + (st.y - playerY) * (st.y - playerY) <= 0.36f * 0.36f
+      if ((st.x - wx) * (st.x - wx) + (st.y - wy) * (st.y - wy) <= 0.26f * 0.26f &&
+        (st.x - playerX) * (st.x - playerX) + (st.y - playerY) * (st.y - playerY) <= 0.48f * 0.48f
       ) {
-        return interactNearestWorldObject()
+        activateWorldStation(st)
+        return true
+      }
+    }
+    for (zi in 0 until zipLines.size) {
+      val z = zipLines.getOrNull(zi) ?: continue
+      val tapStart = (z.x1 - wx) * (z.x1 - wx) + (z.y1 - wy) * (z.y1 - wy) <= 0.28f * 0.28f
+      val tapEnd = (z.x2 - wx) * (z.x2 - wx) + (z.y2 - wy) * (z.y2 - wy) <= 0.28f * 0.28f
+      if ((tapStart || tapEnd) &&
+        minOf(
+          (z.x1 - playerX) * (z.x1 - playerX) + (z.y1 - playerY) * (z.y1 - playerY),
+          (z.x2 - playerX) * (z.x2 - playerX) + (z.y2 - playerY) * (z.y2 - playerY),
+        ) <= 0.48f * 0.48f
+      ) {
+        return handleScreenTapObject("zipline", z.id, wx, wy)
+      }
+    }
+    for (pi in 0 until portals.size) {
+      val por = portals.getOrNull(pi) ?: continue
+      if ((por.x - wx) * (por.x - wx) + (por.y - wy) * (por.y - wy) <= 0.26f * 0.26f &&
+        (por.x - playerX) * (por.x - playerX) + (por.y - playerY) * (por.y - playerY) <= 0.48f * 0.48f
+      ) {
+        return handleScreenTapObject("portal", por.id, wx, wy)
+      }
+    }
+    for (ti in 0 until teleporters.size) {
+      val tp = teleporters.getOrNull(ti) ?: continue
+      if ((tp.x - wx) * (tp.x - wx) + (tp.y - wy) * (tp.y - wy) <= 0.26f * 0.26f &&
+        (tp.x - playerX) * (tp.x - playerX) + (tp.y - playerY) * (tp.y - playerY) <= 0.48f * 0.48f
+      ) {
+        return handleScreenTapObject("teleporter", tp.id, wx, wy)
+      }
+    }
+    for (si in 0 until skyLadders.size) {
+      val sl = skyLadders.getOrNull(si) ?: continue
+      val tapped = (wx - sl.x) * (wx - sl.x) + (wy - sl.y) * (wy - sl.y) <= 0.55f * 0.55f
+      val reachable = (playerX - sl.x) * (playerX - sl.x) + (playerY - sl.y) * (playerY - sl.y) <= 0.95f * 0.95f
+      if (tapped && reachable) {
+        return handleScreenTapObject("sky_ladder", sl.id, wx, wy)
       }
     }
     for (bi in 0 until buildings.size) {
       val b = buildings.getOrNull(bi) ?: continue
-      if (wx in (b.x - 0.14f)..(b.x + b.width + 0.14f) && wy in (b.y - 0.14f)..(b.y + b.height + 0.22f) &&
-        playerX in (b.x - 0.28f)..(b.x + b.width + 0.28f) && playerY in (b.y - 0.28f)..(b.y + b.height + 0.30f)
+      val ladderWx = b.x + b.width * 0.84f
+      val frontLadderWy = b.y + b.height + 0.04f
+      val backLadderWy = b.y - 0.04f
+      val tappedLadder = (wx - ladderWx) * (wx - ladderWx) + minOf(
+        (wy - frontLadderWy) * (wy - frontLadderWy),
+        (wy - backLadderWy) * (wy - backLadderWy),
+      ) <= 0.34f * 0.34f
+      if (tappedLadder &&
+        (playerX - ladderWx) * (playerX - ladderWx) + minOf(
+          (playerY - frontLadderWy) * (playerY - frontLadderWy),
+          (playerY - backLadderWy) * (playerY - backLadderWy),
+        ) <= 0.68f * 0.68f
       ) {
-        return interactNearestWorldObject()
+        return handleScreenTapObject("ladder", b.id, wx, wy)
+      }
+      if (wx in (b.x - 0.14f)..(b.x + b.width + 0.14f) && wy in (b.y - 0.14f)..(b.y + b.height + 0.24f) &&
+        playerX in (b.x - 0.34f)..(b.x + b.width + 0.34f) && playerY in (b.y - 0.34f)..(b.y + b.height + 0.36f)
+      ) {
+        return if (isOnRooftop && rooftopBuildingId == b.id) {
+          handleScreenTapObject("rooftop_down", b.id, wx, wy)
+        } else {
+          handleScreenTapObject("building", b.id, wx, wy)
+        }
+      }
+    }
+    for (ui in 0 until undergroundPortals.size) {
+      val ug = undergroundPortals.getOrNull(ui) ?: continue
+      val tapRad = ug.triggerRadius + 0.30f
+      if ((ug.x - wx) * (ug.x - wx) + (ug.y - wy) * (ug.y - wy) <= tapRad * tapRad &&
+        (ug.x - playerX) * (ug.x - playerX) + (ug.y - playerY) * (ug.y - playerY) <= (tapRad + 0.30f) * (tapRad + 0.30f)
+      ) {
+        return handleScreenTapObject("underground", ug.id, wx, wy)
+      }
+    }
+    for (ri in 0 until restCamps.size) {
+      val camp = restCamps.getOrNull(ri) ?: continue
+      if ((camp.x - wx) * (camp.x - wx) + (camp.y - wy) * (camp.y - wy) <= camp.radius * camp.radius &&
+        (camp.x - playerX) * (camp.x - playerX) + (camp.y - playerY) * (camp.y - playerY) <= (camp.radius + 0.25f) * (camp.radius + 0.25f)
+      ) {
+        return handleScreenTapObject("camp", camp.id, wx, wy)
+      }
+    }
+    for (ti in 0 until traps.size) {
+      val trap = traps.getOrNull(ti) ?: continue
+      if (trap.cooldownTicks <= 0f &&
+        (trap.x - wx) * (trap.x - wx) + (trap.y - wy) * (trap.y - wy) <= 0.22f * 0.22f &&
+        (trap.x - playerX) * (trap.x - playerX) + (trap.y - playerY) * (trap.y - playerY) <= 0.42f * 0.42f
+      ) {
+        activateSingleTrap(trap)
+        return true
+      }
+    }
+    for (pi in 0 until structureProps.size) {
+      val prop = structureProps.getOrNull(pi) ?: continue
+      if (prop.interactCdTicks <= 0f &&
+        (prop.x - wx) * (prop.x - wx) + (prop.y - wy) * (prop.y - wy) <= 0.24f * 0.24f &&
+        (prop.x - playerX) * (prop.x - playerX) + (prop.y - playerY) * (prop.y - playerY) <= 0.45f * 0.45f
+      ) {
+        activateStructureProp(prop)
+        return true
       }
     }
 
     // 4. Tap directly on Player -> context interact or fire
-    if ((playerX - wx) * (playerX - wx) + (playerY - wy) * (playerY - wy) <= 0.14f * 0.14f && hudNearbyPrompt != null) {
+    if ((playerX - wx) * (playerX - wx) + (playerY - wy) * (playerY - wy) <= 0.16f * 0.16f && hudNearbyPrompt != null) {
       return interactNearestWorldObject()
     }
 
@@ -7133,6 +9474,20 @@ class ArenaSimState(
       val dosh = if (h.isBoss) 350L else 85L
       tuuCashEarned += dosh
       postCallout("ZED TIME! SLOW-MO SURGE (+${dosh} DOSH)")
+    }
+    when (collectionLaunch.gameProfile.mechanicKind) {
+      com.example.data.model.CollectionMechanicKind.BIOMASS_CONSUME -> {
+        hudShield = (hudShield + 8).coerceAtMost(effectiveMaxShield())
+      }
+      com.example.data.model.CollectionMechanicKind.BRICK_STUD_MASTER -> {
+        hudShield = (hudShield + 5).coerceAtMost(effectiveMaxShield())
+        hudScore += 35L
+      }
+      com.example.data.model.CollectionMechanicKind.LIBERTY_HEAT_HEIST -> {
+        val cashDrop = if (h.isBoss) 180L else 28L
+        tuuCashEarned += cashDrop
+      }
+      else -> Unit
     }
 
     when (modeId) {
@@ -7479,10 +9834,14 @@ class ArenaSimState(
   fun stepFrame(dtSec: Float) {
     if (hudRunEnded) return
     val dt = (dtSec * 60f).coerceIn(0.1f, 2.5f)
-    // Slightly slower calibrated tactical pacing while preserving user speed multiplier ordering
-    val pace = liveSettings.gameSpeedMultiplier.coerceIn(0.55f, 1.3f) * 0.88f
+    // Crisp, responsive simulation pacing based on user speed multiplier
+    val pace = liveSettings.gameSpeedMultiplier.coerceIn(0.55f, 1.3f)
     val paceDt = dt * pace
     simTimeTicks += dt.toDouble()
+    if (climbAnimTicks > 0f) {
+      climbAnimTicks = (climbAnimTicks - dt).coerceAtLeast(0f)
+      if (climbAnimTicks <= 0f) isClimbing = false
+    }
     elapsedTickFract += dt
     val wholeTicks = elapsedTickFract.toLong()
     if (wholeTicks > 0L) {
@@ -7503,13 +9862,18 @@ class ArenaSimState(
     frameTick = (frameTick + clipRate * dt * animSpeed) % 60f
     botAnimFrame = (botAnimFrame + 1.25f * dt * animSpeed) % 60f
 
-    val cdRate = if (modeId == "onslaught") dt * 1.35f else dt
+    val cdRate = (if (modeId == "onslaught") dt * 1.35f else dt) * collectionLaunch.gameProfile.spiritHasteMult
     if (powerCd > 0f) powerCd = (powerCd - cdRate).coerceAtLeast(0f)
     if (consumableCd > 0f) consumableCd = (consumableCd - cdRate).coerceAtLeast(0f)
     if (interactCd > 0f) interactCd = (interactCd - cdRate).coerceAtLeast(0f)
+    stepCollectionMechanicTick(dt)
     for (si in 0 until worldStations.size) {
       val st = worldStations.getOrNull(si) ?: continue
       if (st.cooldownTicks > 0f) st.cooldownTicks = (st.cooldownTicks - dt).coerceAtLeast(0f)
+    }
+    for (pi in 0 until structureProps.size) {
+      val prop = structureProps.getOrNull(pi) ?: continue
+      if (prop.interactCdTicks > 0f) prop.interactCdTicks = (prop.interactCdTicks - dt).coerceAtLeast(0f)
     }
     if (lethalCd > 0f) {
       lethalCd = (lethalCd - dt).coerceAtLeast(0f)
@@ -7631,9 +9995,7 @@ class ArenaSimState(
           dynamicEventAuxAccum += dt
           if (dynamicEventAuxAccum >= 240f) {
             dynamicEventAuxAccum = 0f
-            val ang = Random.nextFloat() * 2f * PI.toFloat()
-            val sx = (playerX + cos(ang) * 0.42f).coerceIn(0.35f, ARENA_WORLD_SIZE - 0.35f)
-            val sy = (playerY + sin(ang) * 0.42f).coerceIn(0.35f, ARENA_WORLD_SIZE - 0.35f)
+            val (sx, sy) = findSafeSpawnCoords(0.45f, 0.72f, margin = 0.35f, avoidBuildings = false)
             if (lootCrates.count { !it.opened } < 14) {
               lootCrates.add(ArenaLootCrate("crate_ev_${elapsedTicks}", sx, sy, rarity = rollDropRarity(minRank = 3), fromHazard = false))
             } else {
@@ -7770,6 +10132,7 @@ class ArenaSimState(
               damage = (3 + wingmanLevel * 2 + hudEpoch.tier),
               color = Color(0xFFE040FB),
               damageType = ArenaDamageType.ENERGY,
+              elevationZ = playerZ,
             )
           )
         }
@@ -7996,27 +10359,32 @@ class ArenaSimState(
       }
     }
 
-    // Active Elemental Hazards (Ice, Fire, Toxic, Electric, Windy) + Safe Rest Camps
+    // Active Elemental Hazards (Ice, Fire, Toxic, Electric, Windy) + Safe Rest Camps (Surface level only!)
+    val onGroundSurface = !isUnderground && !isOnSkyPlatform && !isOnRooftop && jumpOffsetZ <= 0.16f
     var insideCamp = false
-    for (ri in 0 until restCamps.size) {
-      val camp = restCamps.getOrNull(ri) ?: continue
-      val dx = playerX - camp.x
-      val dy = playerY - camp.y
-      if (dx * dx + dy * dy <= camp.radius * camp.radius) {
-        insideCamp = true
-        break
+    if (onGroundSurface && !isOnRooftop) {
+      for (ri in 0 until restCamps.size) {
+        val camp = restCamps.getOrNull(ri) ?: continue
+        val dx = playerX - camp.x
+        val dy = playerY - camp.y
+        if (dx * dx + dy * dy <= camp.radius * camp.radius) {
+          insideCamp = true
+          break
+        }
       }
     }
     if (hudInRestCamp != insideCamp) hudInRestCamp = insideCamp
 
     var activeHaz: ArenaHazardZone? = null
-    for (hi in 0 until hazards.size) {
-      val hz = hazards.getOrNull(hi) ?: continue
-      val dx = playerX - hz.x
-      val dy = playerY - hz.y
-      if (dx * dx + dy * dy <= hz.radius * hz.radius) {
-        activeHaz = hz
-        break
+    if (onGroundSurface && !isOnRooftop) {
+      for (hi in 0 until hazards.size) {
+        val hz = hazards.getOrNull(hi) ?: continue
+        val dx = playerX - hz.x
+        val dy = playerY - hz.y
+        if (dx * dx + dy * dy <= hz.radius * hz.radius) {
+          activeHaz = hz
+          break
+        }
       }
     }
     val hazLabel = activeHaz?.kind?.label
@@ -8032,7 +10400,8 @@ class ArenaSimState(
         hazardTickAccum += dt
         if (hazardTickAccum >= 48f) {
           hazardTickAccum = 0f
-          val hazDmg = if (activeHaz.kind == ArenaHazardKind.ELECTRIC) 4 else 3
+          val rawHazDmg = if (activeHaz.kind == ArenaHazardKind.ELECTRIC) 4 else 3
+          val hazDmg = (rawHazDmg * (1f - collectionLaunch.gameProfile.hazardResistance).coerceIn(0.35f, 1.0f)).roundToInt().coerceAtLeast(1)
           hudShield = (hudShield - hazDmg).coerceAtLeast(1)
           if (activeHaz.kind == ArenaHazardKind.ELECTRIC) {
             addArcIfAllowed(activeHaz.x, activeHaz.y, playerX, playerY, activeHaz.kind.color, 12f)
@@ -8062,15 +10431,20 @@ class ArenaSimState(
     val activeTransit = ridingTransitUnit
     if (activeZip != null) {
       zipProgress = (zipProgress + 0.018f * dt).coerceAtMost(1f)
-      playerX = activeZip.x1 + (activeZip.x2 - activeZip.x1) * zipProgress
-      playerY = activeZip.y1 + (activeZip.y2 - activeZip.y1) * zipProgress
+      val sx = if (activeZipReverse) activeZip.x2 else activeZip.x1
+      val sy = if (activeZipReverse) activeZip.y2 else activeZip.y1
+      val ex = if (activeZipReverse) activeZip.x1 else activeZip.x2
+      val ey = if (activeZipReverse) activeZip.y1 else activeZip.y2
+      playerX = sx + (ex - sx) * zipProgress
+      playerY = sy + (ey - sy) * zipProgress
       dashInvulnTicks = maxOf(dashInvulnTicks, 12f)
       camX = playerX - 0.5f
       camY = playerY - 0.5f
       if (zipProgress >= 1f) {
         activeZipLine = null
+        activeZipReverse = false
         hudOnZipline = false
-        postCallout("ZIPLINE LANDING! +100 TRAVERSAL XP")
+        postCallout("ZIPLINE LANDING! +10 TRAVERSAL XP")
         grantSurvivalXp(10L)
       }
     } else if (activeTransit != null) {
@@ -8081,8 +10455,8 @@ class ArenaSimState(
       dashInvulnTicks = maxOf(dashInvulnTicks, 8f)
       hudSprinting = false
     } else {
-      // Water Zone wading slow/cooling check
-      val inWaterNow = waterZones.any { wz ->
+      // Water Zone wading slow/cooling check (Surface level only, not underground/sky/rooftop/flying high)
+      val inWaterNow = !isUnderground && !isOnSkyPlatform && !isOnRooftop && jumpOffsetZ <= 0.14f && waterZones.any { wz ->
         val dx = (playerX - wz.x) / wz.rx.coerceAtLeast(0.1f)
         val dy = (playerY - wz.y) / wz.ry.coerceAtLeast(0.1f)
         dx * dx + dy * dy <= 1.0f
@@ -8097,12 +10471,12 @@ class ArenaSimState(
       val sprintingNow = !hudCrouching && joyMagSq > 0.62f
       if (hudSprinting != sprintingNow) hudSprinting = sprintingNow
       val stanceSpeedFactor = when {
-        hudCrouching -> 0.72f
-        sprintingNow -> 1.18f
+        hudCrouching -> 0.75f
+        sprintingNow -> 1.35f
         else -> 1.0f
       }
-      val waterFactor = if (inWaterNow) 0.84f else 1.0f
-      val cryoMoveFactor = (if (activeHaz?.kind == ArenaHazardKind.ICE || playerCryoSlowTicks > 0f) 0.76f else 1.0f)
+      val waterFactor = if (inWaterNow) 0.94f else 1.0f
+      val cryoMoveFactor = (if (activeHaz?.kind == ArenaHazardKind.ICE || playerCryoSlowTicks > 0f) 0.88f else 1.0f)
       val curVeh = activeVehicleSpec
       val vehicleDriveFactor = if (hudInVehicle && curVeh != null) {
         (1.15f + curVeh.speedRating * 0.0022f).coerceIn(1.15f, 1.45f)
@@ -8111,7 +10485,13 @@ class ArenaSimState(
       if (hudCameraPerspective != CameraPerspective.TOP_DOWN && (rightLookX * rightLookX + rightLookY * rightLookY) > 0.02f) {
         adjustCameraLook(rightLookX * 0.055f * dt, -rightLookY * 0.022f * dt)
       }
-      val maxSpd = 0.0052f * loadout.moveBoost * inGameMoveMult * stanceSpeedFactor * waterFactor * cryoMoveFactor * vehicleDriveFactor * playerEventSpeedMult() * liveSettings.moveSensitivity.coerceIn(0.6f, 1.6f)
+      val mobilityBoost = when {
+        isSpiritForm -> 1.50f
+        isFlying -> 1.45f * collectionLaunch.gameProfile.flightBoostMult
+        isGliding -> 1.40f * collectionLaunch.gameProfile.flightBoostMult
+        else -> 1.0f
+      }
+      val maxSpd = 0.0220f * loadout.moveBoost * inGameMoveMult * collectionLaunch.effectiveMoveMult * stanceSpeedFactor * waterFactor * cryoMoveFactor * vehicleDriveFactor * playerEventSpeedMult() * mobilityBoost * liveSettings.moveSensitivity.coerceIn(0.6f, 1.6f)
       if (moving) {
         val len = sqrt(joyMagSq).coerceAtLeast(0.001f)
         val rawNx = joyDx / len
@@ -8145,11 +10525,13 @@ class ArenaSimState(
         }
         val targetVx = nx * maxSpd * len.coerceAtMost(1f)
         val targetVy = ny * maxSpd * len.coerceAtMost(1f)
-        val accelLerp = (1f - kotlin.math.exp(-0.55f * dt)).coerceIn(0.25f, 0.85f)
+        val dirAlignment = playerVelX * targetVx + playerVelY * targetVy
+        val accelRate = if (dirAlignment <= 0f) 8.0f else 6.0f
+        val accelLerp = (1f - kotlin.math.exp(-accelRate * dt)).coerceIn(0.65f, 0.99f)
         playerVelX += (targetVx - playerVelX) * accelLerp
         playerVelY += (targetVy - playerVelY) * accelLerp
       } else {
-        val stopDamp = kotlin.math.exp(-0.446f * dt)
+        val stopDamp = kotlin.math.exp(-6.5f * dt)
         playerVelX *= stopDamp
         playerVelY *= stopDamp
         if (kotlin.math.abs(playerVelX) < 0.00005f) playerVelX = 0f
@@ -8171,6 +10553,38 @@ class ArenaSimState(
         lastBorderWarnTick = elapsedTicks
         postCallout("SECTION BORDER WALL • PASS VIA CHECKPOINT GATEWAY")
       }
+      if (!isFlying && isOnRooftop && climbAnimTicks <= 0f) {
+        val currentRoof = buildings.firstOrNull { b ->
+          playerX in (b.x - 0.78f)..(b.x + b.width + 0.78f) && playerY in (b.y - 0.78f)..(b.y + b.height + 0.78f)
+        }
+        if (currentRoof != null) {
+          rooftopBuildingId = currentRoof.id
+        } else {
+          val oldZ = playerZ
+          isOnRooftop = false
+          rooftopBuildingId = null
+          if (!isGrounded || isGliding) {
+            jumpOffsetZ = (oldZ - baseGroundZ).coerceAtLeast(0f)
+          } else {
+            postCallout("DROPPED DOWN FROM ROOFTOP TO STREET LEVEL")
+          }
+        }
+      }
+      if (!isFlying && isOnSkyPlatform && climbAnimTicks <= 0f) {
+        val currentSky = isCoordOnSkyPlatform(playerX, playerY)
+        if (currentSky != null) {
+          skyPlatformId = currentSky.id
+        } else {
+          val oldZ = playerZ
+          isOnSkyPlatform = false
+          skyPlatformId = null
+          if (!isGrounded || isGliding) {
+            jumpOffsetZ = (oldZ - baseGroundZ).coerceAtLeast(0f)
+          } else {
+            postCallout("GLIDED DOWN FROM SKY PLATFORM TO STREET LEVEL")
+          }
+        }
+      }
 
       val dashDamp = kotlin.math.exp(-0.274f * dt)
       dashVelX *= dashDamp
@@ -8179,11 +10593,114 @@ class ArenaSimState(
       if (kotlin.math.abs(dashVelY) < 0.00004f) dashVelY = 0f
     }
 
-    // Perspective Camera Yaw Steering (Top-Down returns North-up; 1P/3P smoothly steers when locked to aim)
+    // Vertical Mobility (Normal Jump, Free Flight, Glide) & Spiritual Timers Integration
+    val spiritCdMult = collectionLaunch.gameProfile.spiritHasteMult
+    if (spiritFormCd > 0f) spiritFormCd = (spiritFormCd - dt * spiritCdMult).coerceAtLeast(0f)
+    if (spiritStrikeCd > 0f) spiritStrikeCd = (spiritStrikeCd - dt * spiritCdMult).coerceAtLeast(0f)
+    if (spiritPhaseTicks > 0f) spiritPhaseTicks = (spiritPhaseTicks - dt).coerceAtLeast(0f)
+    if (isSpiritForm) {
+      spiritFormTicks -= dt
+      if (spiritFormTicks <= 0f) {
+        isSpiritForm = false
+        postCallout("ASTRAL SPIRIT FORM EXPIRED")
+      } else {
+        spiritManaRegenAccum += dt * spiritCdMult
+        if (spiritManaRegenAccum >= 50f) {
+          spiritManaRegenAccum = 0f
+          hudShield = (hudShield + 2).coerceAtMost(effectiveMaxShield())
+          if (manaCurrent < manaMax) {
+            manaCurrent = (manaCurrent + 3).coerceAtMost(manaMax)
+            hudMana = manaCurrent
+          }
+        }
+      }
+    }
+
+    if (isFlying) {
+      isGrounded = false
+      val minSurfaceZ = if (isUnderground) -0.65f else terrainElevationAt(playerX, playerY)
+      val maxFlightZ = if (isUnderground) -0.10f else 1.65f
+      val climbRate = (if (isSpiritForm) 0.028f else 0.022f) * collectionLaunch.gameProfile.flightBoostMult
+      if (kotlin.math.abs(flyVerticalInput) > 0.05f) {
+        flyTargetZ = (flyTargetZ + flyVerticalInput * climbRate * dt).coerceIn(minSurfaceZ, maxFlightZ)
+      } else {
+        flyTargetZ = flyTargetZ.coerceIn(minSurfaceZ + 0.14f, maxFlightZ)
+      }
+      val floorBeneath = surfaceFloorBeneathPlayerZ(playerX, playerY, flyTargetZ + 0.05f)
+      if (flyVerticalInput < -0.1f && flyTargetZ <= floorBeneath + 0.05f) {
+        landFromFlight()
+      } else {
+        val hoverOsc = if (kotlin.math.abs(flyVerticalInput) <= 0.05f) sin(elapsedTicks * 0.08f) * 0.025f else 0f
+        val desiredOffset = (flyTargetZ + hoverOsc - baseGroundZ).coerceAtLeast(0.05f)
+        val zLerp = (1f - kotlin.math.exp(-0.32f * dt)).coerceIn(0.18f, 0.85f)
+        jumpOffsetZ += (desiredOffset - jumpOffsetZ) * zLerp
+        playerVelZ = flyVerticalInput * climbRate
+        if (flyTargetZ >= 0.86f && isCoordOnSkyPlatform(playerX, playerY) != null) {
+          ensureLayerGarrisonSpawned(0.95f)
+        }
+        if (elapsedTicks % 10L == 0L) {
+          addSparkIfAllowed(playerX, playerY, if (isSpiritForm) Color(0xFF00E5FF) else Color(0xFFFFD54F), 6f)
+        }
+      }
+    } else {
+      if (jumpOffsetZ > 0.001f || playerVelZ != 0f) {
+        isGrounded = false
+        if (isGliding) {
+          playerVelZ = -0.0024f * (1f / collectionLaunch.gameProfile.flightBoostMult.coerceAtLeast(0.8f)).coerceIn(0.60f, 1.0f)
+          if (elapsedTicks % 8L == 0L) {
+            addSparkIfAllowed(playerX, playerY, Color(0xFF80D8FF), 5f)
+          }
+        } else {
+          playerVelZ -= 0.0022f * collectionLaunch.effectiveGravityScale * dt
+        }
+        val prevAbsZ = playerZ
+        val nextAbsZ = prevAbsZ + playerVelZ * dt
+        // Support landing on Sky Platforms or Rooftops when descending from above
+        if (!isUnderground && playerVelZ < 0f && !isOnSkyPlatform && !isOnRooftop) {
+          val skyUnder = if (prevAbsZ >= 0.90f && nextAbsZ <= 0.96f) isCoordOnSkyPlatform(playerX, playerY) else null
+          val roofUnder = if (skyUnder == null && prevAbsZ >= 0.34f && nextAbsZ <= 0.40f) isCoordOnRooftop(playerX, playerY) else null
+          if (skyUnder != null) {
+            isOnSkyPlatform = true
+            skyPlatformId = skyUnder.id
+            jumpOffsetZ = 0f
+            playerVelZ = 0f
+            isGrounded = true
+            isGliding = false
+            ensureLayerGarrisonSpawned(0.95f)
+            postCallout("TOUCHED DOWN ON ${skyUnder.name.uppercase()}!")
+          } else if (roofUnder != null) {
+            isOnRooftop = true
+            rooftopBuildingId = roofUnder.id
+            jumpOffsetZ = 0f
+            playerVelZ = 0f
+            isGrounded = true
+            isGliding = false
+            postCallout("TOUCHED DOWN ON ${roofUnder.name.uppercase()} ROOFTOP!")
+          }
+        }
+        if (!isGrounded) {
+          jumpOffsetZ = (jumpOffsetZ + playerVelZ * dt).coerceAtLeast(0f)
+          if (jumpOffsetZ <= 0.001f) {
+            jumpOffsetZ = 0f
+            playerVelZ = 0f
+            isGrounded = true
+            isGliding = false
+            addSparkIfAllowed(playerX, playerY, Color(0xFFB0BEC5), 8f)
+          }
+        }
+      } else {
+        jumpOffsetZ = 0f
+        playerVelZ = 0f
+        isGrounded = true
+        isGliding = false
+      }
+    }
+
+    // Perspective Camera Yaw Steering (Top-Down returns North-up; 1P/3P supports free camera orbit unless locked to aim)
     if (hudCameraPerspective == CameraPerspective.TOP_DOWN) {
       cameraYawRad = -PI.toFloat() * 0.5f
     } else if (hudCameraPerspective == CameraPerspective.FIRST_PERSON) {
-      if (touchAimActive) {
+      if (hudCameraLockToAim && manualCameraHoldTicks <= 0f && touchAimActive) {
         val targetYaw = atan2(aimY, aimX)
         var diff = targetYaw - cameraYawRad
         while (diff > PI.toFloat()) diff -= 2f * PI.toFloat()
@@ -8200,24 +10717,38 @@ class ArenaSimState(
       while (diff > PI.toFloat()) diff -= 2f * PI.toFloat()
       while (diff < -PI.toFloat()) diff += 2f * PI.toFloat()
       cameraYawRad += diff * (0.05f * dt).coerceAtMost(0.25f)
-    } else if (!touchAimActive) {
-      val effYaw = effectiveCameraYawRad()
-      aimX = cos(effYaw)
-      aimY = sin(effYaw)
     }
 
     // Track current map section & announce section changes
-    val curSection = sectionAt(playerX, playerY)
-    if (hudCurrentSectionName != curSection.name) {
-      hudCurrentSectionName = curSection.name
-    }
-    if (lastAnnouncedSectionId != curSection.id) {
-      lastAnnouncedSectionId = curSection.id
-      hudCurrentPlaceName = "${curSection.biomeTag}: ${curSection.name}"
-      postCallout("ENTERING ${curSection.biomeTag}: ${curSection.name.uppercase()}")
+    if (isUnderground) {
+      val chamber = when {
+        playerX in 10.5f..13.5f && playerY in 10.5f..13.5f -> "Central Command & Holo-Mainframe"
+        playerY < 8.0f -> "North Geothermal Armory"
+        playerY > 16.0f -> "South Power Reactor"
+        playerX < 8.0f -> "West Transit Subway"
+        else -> "East Conduit Terminal"
+      }
+      val ugSecName = "Underground Vault • $chamber"
+      if (hudCurrentSectionName != ugSecName) hudCurrentSectionName = ugSecName
+      hudCurrentPlaceName = "Subterranean: $chamber"
+    } else if (isOnSkyPlatform) {
+      val curSky = isCoordOnSkyPlatform(playerX, playerY)
+      val skyName = "Sky Realm • ${curSky?.name ?: "Aerial Catwalk"}"
+      if (hudCurrentSectionName != skyName) hudCurrentSectionName = skyName
+      hudCurrentPlaceName = "Sky Realm: ${curSky?.name ?: "Catwalk"}"
+    } else {
+      val curSection = sectionAt(playerX, playerY)
+      if (hudCurrentSectionName != curSection.name) {
+        hudCurrentSectionName = curSection.name
+      }
+      if (lastAnnouncedSectionId != curSection.id) {
+        lastAnnouncedSectionId = curSection.id
+        hudCurrentPlaceName = "${curSection.biomeTag}: ${curSection.name}"
+        postCallout("ENTERING ${curSection.biomeTag}: ${curSection.name.uppercase()}")
+      }
     }
 
-    // Tight damped camera tracking with perspective lead/pull
+    // Butter-smooth damped camera tracking with perspective lead/pull and zero lag
     val camLead = when (hudCameraPerspective) {
       CameraPerspective.FIRST_PERSON -> 0.07f
       CameraPerspective.THIRD_PERSON -> -0.04f
@@ -8226,11 +10757,9 @@ class ArenaSimState(
     val leadYaw = effectiveCameraYawRad()
     val targetCamX = playerX - 0.5f + cos(leadYaw) * camLead
     val targetCamY = playerY - 0.5f + sin(leadYaw) * camLead
-    val camFollow = (1f - kotlin.math.exp(-0.42f * dt)).coerceIn(0.05f, 0.72f)
+    val camFollow = (1f - kotlin.math.exp(-0.65f * dt)).coerceIn(0.15f, 0.90f)
     camX += (targetCamX - camX) * camFollow
     camY += (targetCamY - camY) * camFollow
-    camX = camX.coerceIn(targetCamX - 0.14f, targetCamX + 0.14f)
-    camY = camY.coerceIn(targetCamY - 0.14f, targetCamY + 0.14f)
 
     // Outer Frontier Zone near perimeter borders -> high-tier border crates!
     val outer = playerX < 1.25f || playerX > ARENA_WORLD_SIZE - 1.25f || playerY < 1.25f || playerY > ARENA_WORLD_SIZE - 1.25f
@@ -8244,13 +10773,13 @@ class ArenaSimState(
       if (frontierSpawnAccum >= 300f) {
         frontierSpawnAccum = 0f
         if (lootCrates.count { !it.opened } < 12) {
-          val ang = Random.nextFloat() * 2f * PI.toFloat()
+          val (cx, cy) = findSafeSpawnCoords(0.50f, 0.82f, margin = 0.35f, avoidBuildings = false)
           val rarity = rollDropRarity(minRank = 5)
           lootCrates.add(
             ArenaLootCrate(
               id = "crate_dyn_${elapsedTicks}",
-              x = (playerX + cos(ang) * 0.55f).coerceIn(0.35f, ARENA_WORLD_SIZE - 0.35f),
-              y = (playerY + sin(ang) * 0.55f).coerceIn(0.35f, ARENA_WORLD_SIZE - 0.35f),
+              x = cx,
+              y = cy,
               rarity = rarity,
               fromHazard = true,
             )
@@ -8277,41 +10806,128 @@ class ArenaSimState(
       if (!crate.opened && (crate.x - playerX) * (crate.x - playerX) + (crate.y - playerY) * (crate.y - playerY) <= 0.075f * 0.075f) openLootCrate(crate)
     }
 
-    val nearUnbreachedBld = buildings.firstOrNull { b ->
+    val onSurfaceNow = !isUnderground && !isOnSkyPlatform && !isOnRooftop
+    val nearUnbreachedBld = if (onSurfaceNow) buildings.firstOrNull { b ->
       !b.explored && playerX in (b.x - 0.10f)..(b.x + b.width + 0.10f) && playerY in (b.y - 0.10f)..(b.y + b.height + 0.10f)
-    }
-    val nearDoorwayBld = buildings.firstOrNull { b ->
+    } else null
+    val nearDoorwayBld = if (onSurfaceNow) buildings.firstOrNull { b ->
       !(playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)) &&
-        playerX in (b.x - 0.12f)..(b.x + b.width + 0.12f) &&
-        playerY in (b.y + b.height - 0.02f)..(b.y + b.height + 0.24f)
+        playerX in (b.x - 0.14f)..(b.x + b.width * 0.66f) &&
+        playerY in (b.y + b.height - 0.02f)..(b.y + b.height + 0.26f)
+    } else null
+    var bestLadderPromptDistSq = Float.MAX_VALUE
+    val nearLadderBld = if (onSurfaceNow) {
+      var bestB: ArenaBuilding? = null
+      for (bi in 0 until buildings.size) {
+        val b = buildings.getOrNull(bi) ?: continue
+        val insideThis = playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)
+        if (insideThis) continue
+        val ladderWx = b.x + b.width * 0.84f
+        val frontLadderWy = b.y + b.height + 0.04f
+        val backLadderWy = b.y - 0.04f
+        val ldx = playerX - ladderWx
+        val dSq = minOf(
+          ldx * ldx + (playerY - frontLadderWy) * (playerY - frontLadderWy),
+          ldx * ldx + (playerY - backLadderWy) * (playerY - backLadderWy),
+        )
+        if (dSq <= 0.56f * 0.56f && dSq < bestLadderPromptDistSq) {
+          bestLadderPromptDistSq = dSq
+          bestB = b
+        }
+      }
+      bestB
+    } else null
+    var bestUgPromptDistSq = Float.MAX_VALUE
+    val nearUgPortal = run {
+      var bestUg: ArenaUndergroundPortal? = null
+      for (ui in 0 until undergroundPortals.size) {
+        val ug = undergroundPortals.getOrNull(ui) ?: continue
+        val r = if (isUnderground) ug.triggerRadius + 0.50f else ug.triggerRadius + 0.25f
+        val dSq = (playerX - ug.x) * (playerX - ug.x) + (playerY - ug.y) * (playerY - ug.y)
+        if (dSq <= r * r && dSq < bestUgPromptDistSq) {
+          bestUgPromptDistSq = dSq
+          bestUg = ug
+        }
+      }
+      bestUg
     }
-    val insideReadyBld = buildings.firstOrNull { b ->
-      b.explored && b.interiorRestockCdTicks <= 0f &&
-        playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)
+    var bestZipPromptDistSq = Float.MAX_VALUE
+    val nearZipLine = zipLines.firstOrNull { z ->
+      val d1 = (z.x1 - playerX) * (z.x1 - playerX) + (z.y1 - playerY) * (z.y1 - playerY)
+      val d2 = (z.x2 - playerX) * (z.x2 - playerX) + (z.y2 - playerY) * (z.y2 - playerY)
+      val dSq = minOf(d1, d2)
+      if (dSq <= 0.28f * 0.28f) {
+        if (dSq < bestZipPromptDistSq) bestZipPromptDistSq = dSq
+        true
+      } else false
     }
+    val insideExploredBld = if (onSurfaceNow) buildings.firstOrNull { b ->
+      b.explored && playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)
+    } else null
+    val nearSkyLadder = skyLadders.firstOrNull { sl ->
+      (playerX - sl.x) * (playerX - sl.x) + (playerY - sl.y) * (playerY - sl.y) <= 0.85f * 0.85f
+    }
+    val nearGravPad = onSurfaceNow && (
+      ((playerX - 12.0f) * (playerX - 12.0f) + (playerY - 10.1f) * (playerY - 10.1f) <= 0.65f * 0.65f) ||
+        ((playerX - 4.5f) * (playerX - 4.5f) + (playerY - 12.0f) * (playerY - 12.0f) <= 0.65f * 0.65f) ||
+        ((playerX - 19.5f) * (playerX - 19.5f) + (playerY - 12.0f) * (playerY - 12.0f) <= 0.65f * 0.65f)
+      )
     var nearPrompt: String? = null
-    if (nearUnbreachedBld != null) {
-      nearPrompt = "BREACH ${(nearUnbreachedBld.breachProgress * 100f).toInt()}%"
+    if (isOnSkyPlatform) {
+      nearPrompt = when {
+        nearSkyLadder != null -> "DESCEND SKY LADDER ↓"
+        (playerX - 12.0f) * (playerX - 12.0f) + (playerY - 12.0f) * (playerY - 12.0f) <= 0.75f * 0.75f -> "CALIBRATE SKY RADAR"
+        else -> "GLIDE DOWN ↓"
+      }
+    } else if (isOnRooftop) {
+      nearPrompt = "CLIMB DOWN"
+    } else if (isUnderground) {
+      nearPrompt = when {
+        (playerX - 12.0f) * (playerX - 12.0f) + (playerY - 12.0f) * (playerY - 12.0f) <= 0.80f * 0.80f -> "ACCESS MAINFRAME"
+        nearUgPortal != null -> "EXIT SURFACE ↑"
+        kotlin.math.abs(playerX - 12.0f) <= 1.6f && (kotlin.math.abs(playerY - 6.0f) <= 0.9f || kotlin.math.abs(playerY - 18.0f) <= 0.9f) -> "TAP GEOTHERMAL CORE"
+        else -> "FOLLOW TUNNEL TO EXIT"
+      }
+    } else if (nearSkyLadder != null) {
+      nearPrompt = "CLIMB TO SKY PLATFORM ↑"
+    } else if (nearGravPad) {
+      nearPrompt = "GRAV-LAUNCH TO SKY ↑"
+    } else if (insideExploredBld != null) {
+      nearPrompt = when {
+        insideExploredBld.interiorRestockCdTicks <= 0f -> "INTERIOR CACHE"
+        playerY >= insideExploredBld.y + insideExploredBld.height * 0.65f -> "EXIT BUILDING"
+        else -> "CACHE ${(insideExploredBld.interiorRestockCdTicks / 60f).toInt() + 1}S"
+      }
+    } else if (nearUgPortal != null && (nearLadderBld == null || bestUgPromptDistSq <= bestLadderPromptDistSq)) {
+      nearPrompt = "ENTER BUNKER"
+    } else if (nearZipLine != null && (nearLadderBld == null || bestZipPromptDistSq < bestLadderPromptDistSq)) {
+      nearPrompt = "ZIPLINE"
+    } else if (nearDoorwayBld != null && (nearDoorwayBld.explored || nearDoorwayBld.breachProgress >= 1f)) {
+      nearPrompt = "ENTER ${nearDoorwayBld.name.take(9).uppercase()}"
+    } else if (nearLadderBld != null) {
+      nearPrompt = "CLIMB LADDER"
+    } else if (nearUgPortal != null) {
+      nearPrompt = "ENTER BUNKER"
     } else if (nearDoorwayBld != null) {
       nearPrompt = "ENTER ${nearDoorwayBld.name.take(9).uppercase()}"
-    } else if (insideReadyBld != null) {
-      nearPrompt = "INTERIOR CACHE"
-    } else if (zipLines.any { (it.x1 - playerX) * (it.x1 - playerX) + (it.y1 - playerY) * (it.y1 - playerY) <= 0.22f * 0.22f }) {
+    } else if (nearUnbreachedBld != null) {
+      nearPrompt = "BREACH ${(nearUnbreachedBld.breachProgress * 100f).toInt()}%"
+    } else if (nearZipLine != null) {
       nearPrompt = "ZIPLINE"
-    } else if (teleportCooldownTicks <= 0f && portals.any { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.20f * 0.20f }) {
-      nearPrompt = "PORTAL"
-    } else if (teleportCooldownTicks <= 0f && teleporters.any { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.20f * 0.20f }) {
-      nearPrompt = "TELEPORT"
-    } else if (dogEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.18f * 0.18f }) {
+    } else if (portals.any { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.28f * 0.28f }) {
+      nearPrompt = if (teleportCooldownTicks <= 0f) "PORTAL" else "PORTAL CD"
+    } else if (teleporters.any { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.28f * 0.28f }) {
+      nearPrompt = if (teleportCooldownTicks <= 0f) "TELEPORT" else "TELEPORT CD"
+    } else if (dogEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.26f * 0.26f }) {
       nearPrompt = "PET DOG"
-    } else if (drawingEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.18f * 0.18f }) {
+    } else if (drawingEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.26f * 0.26f }) {
       nearPrompt = "RELIC EGG"
-    } else if (catEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.18f * 0.18f }) {
+    } else if (catEasterEggs.any { !it.found && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.26f * 0.26f }) {
       nearPrompt = "PET CAT"
-    } else if (lootCrates.any { !it.opened && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.18f * 0.18f }) {
+    } else if (lootCrates.any { !it.opened && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.26f * 0.26f }) {
       nearPrompt = "OPEN CRATE"
     } else {
-      val st = worldStations.firstOrNull { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.19f * 0.19f }
+      val st = worldStations.firstOrNull { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.26f * 0.26f }
       if (st != null) {
         nearPrompt = when (st.kind) {
           ArenaStationKind.PACK_A_PUNCH -> "PACK MACHINE"
@@ -8323,18 +10939,22 @@ class ArenaSimState(
       } else if (ridingTransitUnit != null) {
         nearPrompt = "EXIT TRANSIT"
       } else {
-        val nearTu = transitUnits.firstOrNull { (it.currentX() - playerX) * (it.currentX() - playerX) + (it.currentY() - playerY) * (it.currentY() - playerY) <= 0.28f * 0.28f }
-        val nearPv = worldParkedVehicles.firstOrNull { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.30f * 0.30f }
+        val nearTu = transitUnits.firstOrNull { (it.currentX() - playerX) * (it.currentX() - playerX) + (it.currentY() - playerY) * (it.currentY() - playerY) <= 0.32f * 0.32f }
+        val nearPv = worldParkedVehicles.firstOrNull { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.32f * 0.32f }
         val nearAmb = ambientNonDrivableVehicles.firstOrNull { (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.24f * 0.24f }
+        val nearTrap = traps.firstOrNull { it.cooldownTicks <= 0f && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.30f * 0.30f }
+        val nearProp = structureProps.firstOrNull { it.interactCdTicks <= 0f && (it.x - playerX) * (it.x - playerX) + (it.y - playerY) * (it.y - playerY) <= 0.32f * 0.32f }
         val curVehPrompt = activeVehicleSpec
         when {
           nearTu != null -> nearPrompt = "RIDE ${nearTu.kind.label.take(7).uppercase()}"
           nearPv != null -> nearPrompt = "BOARD ${nearPv.spec.vehicleType.take(7).uppercase()}"
           insideCamp -> nearPrompt = "REST CAMP"
           !hudInVehicle && curVehPrompt != null &&
-            (vehicleX - playerX) * (vehicleX - playerX) + (vehicleY - playerY) * (vehicleY - playerY) <= 0.28f * 0.28f -> {
+            (vehicleX - playerX) * (vehicleX - playerX) + (vehicleY - playerY) * (vehicleY - playerY) <= 0.30f * 0.30f -> {
             nearPrompt = "DRIVE ${curVehPrompt.name.take(7).uppercase()}"
           }
+          nearTrap != null -> nearPrompt = "ARM ${nearTrap.kind.label.take(5).uppercase()} TRAP"
+          nearProp != null -> nearPrompt = propPromptActionLabel(nearProp.kind)
           nearAmb != null -> nearPrompt = "${nearAmb.kind.label.take(8).uppercase()} (PARKED)"
         }
       }
@@ -8360,20 +10980,21 @@ class ArenaSimState(
       if (b.interiorRestockCdTicks > 0f) {
         b.interiorRestockCdTicks = (b.interiorRestockCdTicks - dt).coerceAtLeast(0f)
       }
-      if (playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)) {
+      val playerOnSurface = !isUnderground && !isOnSkyPlatform
+      if (playerOnSurface && playerX in b.x..(b.x + b.width) && playerY in b.y..(b.y + b.height)) {
         insideId = b.id
         if (!b.explored) {
           if (!b.guardWaveSpawned && hostiles.size < 54) {
             b.guardWaveSpawned = true
-            val gx = b.x + b.width * 0.5f
-            val gy = b.y + b.height + 0.10f
             val guardRoundMult = 1.0f + (hudWave - 1L).coerceAtLeast(0L) * 0.35f + (hudWave * hudWave * 0.03f)
             repeat(2) { gi ->
               val gHp = ((8 + hudWave.toInt() * 4) * guardRoundMult).roundToInt().coerceAtLeast(8)
               val gArmor = if (gi == 0) (4 + hudWave.toInt()).coerceAtLeast(4) else 0
+              val prefAng = if (gi == 0) 0.45f else (PI.toFloat() - 0.45f)
+              val (gx, gy) = findSafeSpawnCoords(0.52f, 0.84f, margin = 0.30f, preferredAngle = prefAng, avoidBuildings = true)
               hostiles.add(
                 ArenaHostile(
-                  x = gx + (if (gi == 0) -0.10f else 0.10f),
+                  x = gx,
                   y = gy,
                   hp = gHp,
                   maxHp = gHp,
@@ -8545,69 +11166,124 @@ class ArenaSimState(
 
     // Auto-fire / Touch-drag fire
     if ((hudAutoFire && hostiles.isNotEmpty()) || touchAimActive) {
-      fireAutoTicker -= dt * playerEventFireRateMult()
+      fireAutoTicker -= dt * playerEventFireRateMult() * collectionLaunch.effectiveFireRateMult
       if (fireAutoTicker <= 0f) {
         fireVolley()
-        val effCadence = (loadout.fireCadenceTicks / inGameFireRateMult.coerceAtLeast(1.0f)).coerceAtLeast(1.4f)
+        val effCadence = (loadout.fireCadenceTicks / (inGameFireRateMult * collectionLaunch.effectiveFireRateMult).coerceAtLeast(0.75f)).coerceAtLeast(1.4f)
         fireAutoTicker = if (overdriveTicks > 0f) effCadence * 0.65f else effCadence
       }
     }
 
-    // AI Squad & Lobby Bots Movement and Tactical Fire
+    // AI Squad & Lobby Bots Movement and Tactical Fire (section-aware + spatially throttled for 100-250P lobbies)
     if (arenaBots.isNotEmpty()) {
       val botDiff = progression.lobbyConfig.botDifficulty
       val hardcoreBotScale = if (matchRules.friendlyFire) 1.35f else 1.0f
       val botDmgMult = botDiff.damageScale * (1f + (progression.botDamageBoostPct + progression.clan.botDamageBoost) / 100f) * hardcoreBotScale
+      val botLerp = (1f - kotlin.math.exp(-0.085f * dt)).coerceIn(0.015f, 0.72f)
+      val farLerp = (1f - kotlin.math.exp(-0.085f * dt * 5f)).coerceIn(0.05f, 0.85f)
+      val activeRadiusSq = 5.2f * 5.2f
+      val combatRadiusSq = 3.2f * 3.2f
+      val sepRangeSq = 4.2f * 4.2f
       for (bi in 0 until arenaBots.size) {
         val bot = arenaBots.getOrNull(bi) ?: continue
-        bot.roamAngle = (bot.roamAngle + 0.015f * dt) % (2f * PI.toFloat())
-        val targetX: Float
-        val targetY: Float
-        var nearestHostile: ArenaHostile? = null
-        var bestDistSq = Float.MAX_VALUE
-        for (hi in 0 until hostiles.size) {
-          val h = hostiles.getOrNull(hi) ?: continue
-          val dx = h.x - bot.x
-          val dy = h.y - bot.y
-          val dSq = dx * dx + dy * dy
-          if (dSq < bestDistSq) {
-            bestDistSq = dSq
-            nearestHostile = h
-          }
-        }
-        if (bot.isAllied) {
-          targetX = playerX + cos(bot.roamAngle + bi) * 0.16f
-          targetY = playerY + sin(bot.roamAngle + bi) * 0.16f
-        } else {
-          targetX = playerX + cos(bot.roamAngle + bi) * 0.38f
-          targetY = playerY + sin(bot.roamAngle + bi) * 0.38f
-        }
+        if (bot.hp <= 0) continue
+        val dpx = bot.x - playerX
+        val dpy = bot.y - playerY
+        val dPlayerSq = dpx * dpx + dpy * dpy
+        val isFar = !bot.isAllied && dPlayerSq > activeRadiusSq
+        if (isFar && (elapsedTicks + bi) % 5L != 0L) continue
+
+        val stepDt = if (isFar) dt * 5f else dt
+        bot.roamAngle = (bot.roamAngle + 0.018f * stepDt) % (2f * PI.toFloat())
+        val anchorX = if (bot.isAllied) playerX else bot.homeX
+        val anchorY = if (bot.isAllied) playerY else bot.homeY
+        val orbitR = if (bot.isAllied) 0.24f + (bi % 3) * 0.06f else 0.55f + (bi % 4) * 0.14f
+        val targetX = anchorX + cos(bot.roamAngle + bi * 0.9f) * orbitR
+        val targetY = anchorY + sin(bot.roamAngle + bi * 0.9f) * orbitR
         val moveDx = targetX - bot.x
         val moveDy = targetY - bot.y
-        val botLerp = (1f - kotlin.math.exp(-0.0305f * dt)).coerceIn(0.005f, 0.65f)
-        bot.x = (bot.x + moveDx * botLerp).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
-        bot.y = (bot.y + moveDy * botLerp).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+        val lerpFac = if (isFar) farLerp else botLerp
+        var stepBx = moveDx * lerpFac
+        var stepBy = moveDy * lerpFac
 
-        bot.fireCdTicks -= dt * botDiff.fireRateScale
-        if (bot.fireCdTicks <= 0f && nearestHostile != null && bolts.size < 75) {
-          bot.fireCdTicks = 34f
-          val aimDx = nearestHostile.x - bot.x
-          val aimDy = nearestHostile.y - bot.y
-          val dist = sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.001f)
-          addBoltIfAllowed(
-            ArenaBolt(
-              x = bot.x,
-              y = bot.y,
-              vx = (aimDx / dist) * 0.022f,
-              vy = (aimDy / dist) * 0.022f,
-              life = 52f,
-              isSupercharged = bot.isAllied,
-              pierceLeft = 0,
-              damage = (2f * botDmgMult).roundToInt().coerceAtLeast(1),
-              color = bot.color,
-              damageType = if (bot.isAllied) ArenaDamageType.ENERGY else ArenaDamageType.KINETIC,
-            )
-          )
+        // Soft separation only for bots within active arena neighborhood (eliminates 250x250 O(N^2) overhead)
+        if (dPlayerSq <= sepRangeSq) {
+          val minPlayerSep = 0.15f
+          if (dPlayerSq < minPlayerSep * minPlayerSep && dPlayerSq > 0.00001f) {
+            val pDist = sqrt(dPlayerSq)
+            val push = (minPlayerSep - pDist) * 0.45f
+            stepBx += (dpx / pDist) * push
+            stepBy += (dpy / pDist) * push
+          }
+          val minBotSep = 0.11f
+          val minBotSepSq = minBotSep * minBotSep
+          for (bj in 0 until arenaBots.size) {
+            if (bj == bi) continue
+            val other = arenaBots.getOrNull(bj) ?: continue
+            val odx = bot.x - other.x
+            if (odx > minBotSep || odx < -minBotSep) continue
+            val ody = bot.y - other.y
+            if (ody > minBotSep || ody < -minBotSep) continue
+            val oDistSq = odx * odx + ody * ody
+            if (oDistSq < minBotSepSq) {
+              if (oDistSq > 0.00001f) {
+                val oDist = sqrt(oDistSq)
+                val push = (minBotSep - oDist) * 0.35f
+                stepBx += (odx / oDist) * push
+                stepBy += (ody / oDist) * push
+              } else {
+                val ang = (bi * 2.094f) + bj * 0.7f
+                stepBx += cos(ang) * (minBotSep * 0.25f)
+                stepBy += sin(ang) * (minBotSep * 0.25f)
+              }
+            }
+          }
+        }
+        val (nxB, nyB) = moveNpcWithWalls(bot.x, bot.y, stepBx, stepBy, margin = 0.20f)
+        bot.x = nxB
+        bot.y = nyB
+
+        // Only run target scan & fire bolts for nearby/allied bots within visible combat range
+        if (dPlayerSq <= combatRadiusSq || bot.isAllied) {
+          bot.fireCdTicks -= dt * botDiff.fireRateScale
+          if (bot.fireCdTicks <= 0f && bolts.size < 75 && hostiles.isNotEmpty()) {
+            var nearestHostile: ArenaHostile? = null
+            var bestDistSq = 2.6f * 2.6f
+            for (hi in 0 until hostiles.size) {
+              val h = hostiles.getOrNull(hi) ?: continue
+              val dx = h.x - bot.x
+              if (dx > 2.6f || dx < -2.6f) continue
+              val dy = h.y - bot.y
+              if (dy > 2.6f || dy < -2.6f) continue
+              val dSq = dx * dx + dy * dy
+              if (dSq < bestDistSq) {
+                bestDistSq = dSq
+                nearestHostile = h
+              }
+            }
+            if (nearestHostile != null) {
+              bot.fireCdTicks = 34f
+              val aimDx = nearestHostile.x - bot.x
+              val aimDy = nearestHostile.y - bot.y
+              val dist = sqrt(aimDx * aimDx + aimDy * aimDy).coerceAtLeast(0.001f)
+              addBoltIfAllowed(
+                ArenaBolt(
+                  x = bot.x,
+                  y = bot.y,
+                  vx = (aimDx / dist) * 0.022f,
+                  vy = (aimDy / dist) * 0.022f,
+                  life = 52f,
+                  isSupercharged = bot.isAllied,
+                  pierceLeft = 0,
+                  damage = (2f * botDmgMult).roundToInt().coerceAtLeast(1),
+                  color = bot.color,
+                  damageType = if (bot.isAllied) ArenaDamageType.ENERGY else ArenaDamageType.KINETIC,
+                )
+              )
+            } else {
+              bot.fireCdTicks = 12f
+            }
+          }
         }
       }
     }
@@ -8622,9 +11298,17 @@ class ArenaSimState(
         val orbitAng = animRad(0.042f, ci * (2f * PI.toFloat() / catCount.coerceAtLeast(1)))
         val targetCatX = (playerX + cos(orbitAng) * 0.145f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
         val targetCatY = (playerY + sin(orbitAng) * 0.145f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
-        val catFollow = (1f - kotlin.math.exp(-0.15f * dt)).coerceIn(0.02f, 0.75f)
-        cat.x += (targetCatX - cat.x) * catFollow
-        cat.y += (targetCatY - cat.y) * catFollow
+        val catFollow = (1f - kotlin.math.exp(-0.22f * dt)).coerceIn(0.04f, 0.80f)
+        cat.x = (cat.x + (targetCatX - cat.x) * catFollow).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
+        cat.y = (cat.y + (targetCatY - cat.y) * catFollow).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
+        val cpdx = cat.x - playerX
+        val cpdy = cat.y - playerY
+        val cpdSq = cpdx * cpdx + cpdy * cpdy
+        if (cpdSq < 0.11f * 0.11f && cpdSq > 0.00001f) {
+          val cpd = sqrt(cpdSq)
+          cat.x = (playerX + (cpdx / cpd) * 0.11f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
+          cat.y = (playerY + (cpdy / cpd) * 0.11f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
+        }
 
         cat.healCooldownTicks -= dt * supportRateMult
         if (cat.healCooldownTicks <= 0f) {
@@ -8637,15 +11321,18 @@ class ArenaSimState(
           hudShield = (hudShield + rawHeal).coerceAtMost(maxShd)
           var healedTotal = (hudShield - prevShd).coerceAtLeast(rawHeal / 2)
 
-          // Jeffery cleanses fire & frost; Tom repairs Citadel Base HP; Felix boosts Mana regen
+          // Jeffery cleanses fire & frost; Tom & Tom's Twin repair Citadel Base HP; Zeena (Orange Cat) sparks Overdrive Surge; Felix boosts Mana regen
           if (cat.spec.id == "cat_jeffery_bobtail") {
             playerBurnTicks = 0f
             playerCryoSlowTicks = 0f
           }
-          if (cat.spec.id == "cat_tom_tabby" && hudBaseHp < hudBaseMaxHp) {
+          if ((cat.spec.id == "cat_tom_tabby" || cat.spec.id == "cat_tom_twin") && hudBaseHp < hudBaseMaxHp) {
             val baseFix = (12 + catLv * 4).coerceAtMost(hudBaseMaxHp - hudBaseHp)
             hudBaseHp += baseFix
             healedTotal += baseFix
+          }
+          if (cat.spec.id == "cat_zeena_orange" || cat.spec.id == "cat_zeena_tabby") {
+            overdriveTicks = maxOf(overdriveTicks, (90f + catLv * 3f).coerceAtMost(210f))
           }
           if (cat.spec.id == "cat_felix_tuxedo" && manaCurrent < manaMax) {
             manaCurrent = (manaCurrent + 14f + catLv * 2f).coerceAtMost(manaMax)
@@ -8689,9 +11376,17 @@ class ArenaSimState(
         val dogOrbitAng = animRad(0.052f, (di * PI.toFloat()) + (PI.toFloat() * 0.5f))
         val targetDogX = (playerX + cos(dogOrbitAng) * 0.175f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
         val targetDogY = (playerY + sin(dogOrbitAng) * 0.175f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
-        val dogFollow = (1f - kotlin.math.exp(-0.174f * dt)).coerceIn(0.03f, 0.85f)
-        dog.x += (targetDogX - dog.x) * dogFollow
-        dog.y += (targetDogY - dog.y) * dogFollow
+        val dogFollow = (1f - kotlin.math.exp(-0.22f * dt)).coerceIn(0.04f, 0.85f)
+        dog.x = (dog.x + (targetDogX - dog.x) * dogFollow).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
+        dog.y = (dog.y + (targetDogY - dog.y) * dogFollow).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
+        val dpdx = dog.x - playerX
+        val dpdy = dog.y - playerY
+        val dpdSq = dpdx * dpdx + dpdy * dpdy
+        if (dpdSq < 0.12f * 0.12f && dpdSq > 0.00001f) {
+          val dpd = sqrt(dpdSq)
+          dog.x = (playerX + (dpdx / dpd) * 0.12f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
+          dog.y = (playerY + (dpdy / dpd) * 0.12f).coerceIn(0.22f, ARENA_WORLD_SIZE - 0.22f)
+        }
 
         dog.actionCooldownTicks -= dt * supportRateMult
         if (dog.actionCooldownTicks <= 0f) {
@@ -8991,8 +11686,64 @@ class ArenaSimState(
         val dSq = dx * dx + dy * dy
         val d = sqrt(dSq).coerceAtLeast(0.001f)
         val enemySpdEvent = enemyEventSpeedMult()
-        h.x = (h.x + (dx / d) * h.speed * slowMult * enemySpdEvent * paceDt).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
-        h.y = (h.y + (dy / d) * h.speed * slowMult * enemySpdEvent * paceDt).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+        val standoffR = when {
+          h.isBoss -> 0.120f
+          h.isElite -> 0.095f
+          else -> 0.082f
+        }
+        val sameSection = ((h.x / ARENA_SECTION_SIZE).toInt().coerceIn(0, 2) == (playerX / ARENA_SECTION_SIZE).toInt().coerceIn(0, 2)) &&
+          ((h.y / ARENA_SECTION_SIZE).toInt().coerceIn(0, 2) == (playerY / ARENA_SECTION_SIZE).toInt().coerceIn(0, 2))
+        val shouldEngage = h.isBoss || sameSection || d <= 4.6f || hostiles.size <= 5
+        if (shouldEngage) {
+          if (d > standoffR) {
+            val stepH = h.speed * slowMult * enemySpdEvent * paceDt
+            val (nxH, nyH) = moveNpcWithWalls(h.x, h.y, (dx / d) * stepH, (dy / d) * stepH, margin = 0.20f)
+            h.x = nxH
+            h.y = nyH
+          } else if (d < standoffR * 0.92f) {
+            val push = (standoffR - d) * 0.45f
+            h.x = (h.x - (dx / d) * push).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+            h.y = (h.y - (dy / d) * push).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+          }
+        } else {
+          // Distant outer-section hostiles patrol inside their own sector until the player approaches or <= 5 remain
+          h.patrolAngle = (h.patrolAngle + 0.014f * paceDt) % (2f * PI.toFloat())
+          val stepH = h.speed * slowMult * 0.65f * paceDt
+          val (nxH, nyH) = moveNpcWithWalls(h.x, h.y, cos(h.patrolAngle) * stepH, sin(h.patrolAngle) * stepH, margin = 0.25f)
+          h.x = nxH
+          h.y = nyH
+        }
+
+        // Fast bbox-culled hostile separation (skips distant pairs to avoid O(N^2) overhead)
+        val minHostileSep = if (h.isBoss) 0.12f else 0.072f
+        val minHostileSepSq = minHostileSep * minHostileSep
+        if (d <= 6.5f || elapsedTicks % 3L == 0L) {
+          for (hj in 0 until hostiles.size) {
+            val other = hostiles.getOrNull(hj) ?: continue
+            if (other === h) continue
+            val sdx = h.x - other.x
+            if (sdx > minHostileSep || sdx < -minHostileSep) continue
+            val sdy = h.y - other.y
+            if (sdy > minHostileSep || sdy < -minHostileSep) continue
+            val sDistSq = sdx * sdx + sdy * sdy
+            if (sDistSq < minHostileSepSq) {
+              val push = if (sDistSq > 0.00001f) (minHostileSep - sqrt(sDistSq)) * 0.25f else minHostileSep * 0.22f
+              val dirX: Float
+              val dirY: Float
+              if (sDistSq > 0.00001f) {
+                val sDist = sqrt(sDistSq)
+                dirX = sdx / sDist
+                dirY = sdy / sDist
+              } else {
+                val ang = (hj % 7) * 0.9f
+                dirX = cos(ang)
+                dirY = sin(ang)
+              }
+              h.x = (h.x + dirX * push).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+              h.y = (h.y + dirY * push).coerceIn(0.20f, ARENA_WORLD_SIZE - 0.20f)
+            }
+          }
+        }
 
         // Expanded frequent hostile ranged attacks carrying the player's own active damage type!
         if (d > 0.14f && d < 1.65f && bolts.size < 160) {
@@ -9029,6 +11780,7 @@ class ArenaSimState(
                     color = shotColor,
                     damageType = enemyShotType,
                     isMirroredElemental = mirrorPlayerTypeNow,
+                    elevationZ = h.elevationZ,
                   )
                 )
               }
@@ -9044,6 +11796,7 @@ class ArenaSimState(
                   color = shotColor,
                   damageType = enemyShotType,
                   isMirroredElemental = mirrorPlayerTypeNow,
+                  elevationZ = h.elevationZ,
                 )
               )
             }
@@ -9051,7 +11804,7 @@ class ArenaSimState(
         }
 
         val contactThreshold = if (liveSettings.assistShieldBoost) 30f else 18f
-        if (dSq < 0.062f * 0.062f && dashInvulnTicks <= 0f && modeId != "sandbox") {
+        if (dSq < 0.098f * 0.098f && kotlin.math.abs(playerZ - h.elevationZ) <= 0.38f && dashInvulnTicks <= 0f && modeId != "sandbox") {
           meleeDamageAccum += paceDt
           if (meleeDamageAccum >= contactThreshold) {
             meleeDamageAccum = 0f
@@ -9271,6 +12024,17 @@ class ArenaSimState(
     if (hudDashReady != dReady) hudDashReady = dReady
     val ov = overdriveTicks > 0f
     if (hudOverdriveActive != ov) hudOverdriveActive = ov
+    val jumpingNow = !isGrounded && !isFlying && !isGliding
+    if (hudJumping != jumpingNow) hudJumping = jumpingNow
+    if (hudFlying != isFlying) hudFlying = isFlying
+    if (hudGliding != isGliding) hudGliding = isGliding
+    val altNow = (playerZ - (if (isUnderground) -0.65f else 0f)).coerceAtLeast(0f)
+    if (kotlin.math.abs(hudPlayerAltitude - altNow) > 0.005f) hudPlayerAltitude = altNow
+    if (hudSpiritFormActive != isSpiritForm) hudSpiritFormActive = isSpiritForm
+    val spFormSec = if (spiritFormCd <= 0f) 0 else (spiritFormCd / 60f).toInt() + 1
+    if (hudSpiritFormCdSec != spFormSec) hudSpiritFormCdSec = spFormSec
+    val spStrikeSec = if (spiritStrikeCd <= 0f) 0 else (spiritStrikeCd / 60f).toInt() + 1
+    if (hudSpiritStrikeCdSec != spStrikeSec) hudSpiritStrikeCdSec = spStrikeSec
 
     val dropTag = when {
       instaKillTicks > 0f && doubleEssenceTicks > 0f -> "2X BLUE ESSENCE • INSTA-KILL"
@@ -9319,5 +12083,227 @@ class ArenaSimState(
     }
 
     renderNonce++
+  }
+
+  private fun stepCollectionMechanicTick(dt: Float) {
+    val profile = collectionLaunch.gameProfile
+    collectionPassiveAccum += dt * profile.spiritHasteMult
+    if (collectionPassiveAccum < profile.passiveTickIntervalTicks) return
+    collectionPassiveAccum = 0f
+
+    val accent = Color(profile.accentHex)
+    when (profile.mechanicKind) {
+      com.example.data.model.CollectionMechanicKind.ARC_CONDUIT_OVERLOAD -> {
+        var hits = 0
+        val hIter = hostiles.iterator()
+        while (hIter.hasNext() && hits < 3) {
+          val h = hIter.next()
+          val dx = h.x - playerX
+          val dy = h.y - playerY
+          if (dx * dx + dy * dy <= 0.55f * 0.55f) {
+            applyDamageToHostile(h, (4f * collectionLaunch.effectiveDamageMult).roundToInt().coerceAtLeast(3), ArenaDamageType.ENERGY)
+            addArcIfAllowed(playerX, playerY, h.x, h.y, Color(0xFF38BDF8), 16f)
+            hits++
+            if (h.hp <= 0) {
+              hIter.remove()
+              onHostileDefeated(h, if (doubleEssenceTicks > 0f) 2L else 1L)
+            }
+          }
+        }
+        hudShield = (hudShield + 3).coerceAtMost(effectiveMaxShield())
+        addSparkIfAllowed(playerX, playerY, Color(0xFF38BDF8), 14f)
+      }
+
+      com.example.data.model.CollectionMechanicKind.FREEFLOW_COUNTER -> {
+        var stunned = false
+        for (i in 0 until hostiles.size) {
+          val h = hostiles.getOrNull(i) ?: continue
+          val dx = h.x - playerX
+          val dy = h.y - playerY
+          if (dx * dx + dy * dy <= 0.48f * 0.48f) {
+            h.cryoSlowTicks = maxOf(h.cryoSlowTicks, 90f)
+            addSparkIfAllowed(h.x, h.y, Color(0xFFFFD54F), 14f)
+            stunned = true
+          }
+        }
+        if (stunned) {
+          addSparkIfAllowed(playerX, playerY, accent, 12f)
+        }
+      }
+
+      com.example.data.model.CollectionMechanicKind.WEB_ZIP_MOMENTUM -> {
+        if (!isGrounded) {
+          dashInvulnTicks = maxOf(dashInvulnTicks, 18f)
+          hudScore += 12L
+          addSparkIfAllowed(playerX, playerY, accent, 14f)
+        }
+      }
+
+      com.example.data.model.CollectionMechanicKind.KRYPTONIAN_SOLAR -> {
+        hudShield = (hudShield + 4).coerceAtMost(effectiveMaxShield())
+        if (progression.magicState.unlocked) {
+          manaCurrent = (manaCurrent + 4f).coerceAtMost(manaMax)
+          hudMana = manaCurrent
+        }
+        addSparkIfAllowed(playerX, playerY, Color(0xFF29B6F6), 12f)
+      }
+
+      com.example.data.model.CollectionMechanicKind.RIG_STASIS_PIERCE -> {
+        var nearest: ArenaHostile? = null
+        var bestDistSq = 0.52f * 0.52f
+        for (i in 0 until hostiles.size) {
+          val h = hostiles.getOrNull(i) ?: continue
+          val dx = h.x - playerX
+          val dy = h.y - playerY
+          val dSq = dx * dx + dy * dy
+          if (dSq <= bestDistSq) {
+            bestDistSq = dSq
+            nearest = h
+          }
+        }
+        nearest?.let { h ->
+          h.cryoSlowTicks = maxOf(h.cryoSlowTicks, 120f)
+          addArcIfAllowed(playerX, playerY, h.x, h.y, Color(0xFF00E5FF), 16f)
+        }
+      }
+
+      com.example.data.model.CollectionMechanicKind.GUARDIAN_LIGHT_WELL -> {
+        hudShield = (hudShield + 5).coerceAtMost(effectiveMaxShield())
+        if (progression.magicState.unlocked) {
+          manaCurrent = (manaCurrent + 6f).coerceAtMost(manaMax)
+          hudMana = manaCurrent
+        }
+        addSparkIfAllowed(playerX, playerY, Color(0xFF00E5FF), 16f)
+      }
+
+      com.example.data.model.CollectionMechanicKind.MARVEL_HERO_FUSION -> {
+        var nearest: ArenaHostile? = null
+        var bestDistSq = 0.70f * 0.70f
+        for (i in 0 until hostiles.size) {
+          val h = hostiles.getOrNull(i) ?: continue
+          val dx = h.x - playerX
+          val dy = h.y - playerY
+          val dSq = dx * dx + dy * dy
+          if (dSq <= bestDistSq) {
+            bestDistSq = dSq
+            nearest = h
+          }
+        }
+        nearest?.let { target ->
+          val angle = atan2(target.y - playerY, target.x - playerX)
+          addPlayerBolt(
+            ArenaBolt(
+              x = playerX,
+              y = playerY,
+              vx = cos(angle) * 0.025f,
+              vy = sin(angle) * 0.025f,
+              life = 48f,
+              isSupercharged = true,
+              pierceLeft = 1,
+              damage = (4f * collectionLaunch.effectiveDamageMult).roundToInt().coerceAtLeast(3),
+              color = accent,
+              damageType = ArenaDamageType.ENERGY,
+            )
+          )
+        }
+      }
+
+      com.example.data.model.CollectionMechanicKind.CHRONO_CHEVRON_FLUX -> {
+        stasisTicks = maxOf(stasisTicks, 32f)
+        if (progression.magicState.unlocked) {
+          manaCurrent = (manaCurrent + 5f).coerceAtMost(manaMax)
+          hudMana = manaCurrent
+        }
+        addSparkIfAllowed(playerX, playerY, Color(0xFF00E676), 14f)
+      }
+
+      com.example.data.model.CollectionMechanicKind.SPARTAN_RAGE_CRUCIBLE -> {
+        if (hudShield < effectiveMaxShield() * 0.65f) {
+          val hIter = hostiles.iterator()
+          var pulsed = false
+          while (hIter.hasNext()) {
+            val h = hIter.next()
+            val dx = h.x - playerX
+            val dy = h.y - playerY
+            if (dx * dx + dy * dy <= 0.40f * 0.40f) {
+              applyDamageToHostile(h, (3f * collectionLaunch.effectiveDamageMult).roundToInt().coerceAtLeast(3), ArenaDamageType.THERMAL)
+              addSparkIfAllowed(h.x, h.y, Color(0xFFFF5252), 14f)
+              pulsed = true
+              if (h.hp <= 0) {
+                hIter.remove()
+                onHostileDefeated(h, if (doubleEssenceTicks > 0f) 2L else 1L)
+              }
+            }
+          }
+          if (pulsed) addSparkIfAllowed(playerX, playerY, Color(0xFFFF5252), 16f)
+        }
+      }
+
+      com.example.data.model.CollectionMechanicKind.KYBER_FORCE_DEFLECT -> {
+        for (i in 0 until bolts.size) {
+          val b = bolts.getOrNull(i) ?: continue
+          if (!b.isEnemyShot || b.life <= 0f) continue
+          val dx = b.x - playerX
+          val dy = b.y - playerY
+          if (dx * dx + dy * dy <= 0.38f * 0.38f) {
+            b.life = 0f
+            addSparkIfAllowed(b.x, b.y, accent, 12f)
+          }
+        }
+        for (i in 0 until hostiles.size) {
+          val h = hostiles.getOrNull(i) ?: continue
+          val dx = h.x - playerX
+          val dy = h.y - playerY
+          val dSq = dx * dx + dy * dy
+          if (dSq in 0.0001f..(0.38f * 0.38f)) {
+            val d = sqrt(dSq)
+            h.knockVelX += (dx / d) * 0.012f
+            h.knockVelY += (dy / d) * 0.012f
+            h.hitStaggerTicks = maxOf(h.hitStaggerTicks, 18f)
+          }
+        }
+      }
+
+      com.example.data.model.CollectionMechanicKind.TOXIC_SURVIVAL_AIRDROP -> {
+        hudShield = (hudShield + 4).coerceAtMost(effectiveMaxShield())
+        playerBurnTicks = (playerBurnTicks - 40f).coerceAtLeast(0f)
+        playerCryoSlowTicks = (playerCryoSlowTicks - 40f).coerceAtLeast(0f)
+        addSparkIfAllowed(playerX, playerY, Color(0xFF69F0AE), 12f)
+      }
+
+      com.example.data.model.CollectionMechanicKind.ABYSS_TORCH_DELVE -> {
+        hudShield = (hudShield + 3).coerceAtMost(effectiveMaxShield())
+        if (progression.magicState.unlocked) {
+          manaCurrent = (manaCurrent + 2f).coerceAtMost(manaMax)
+          hudMana = manaCurrent
+        }
+        addSparkIfAllowed(playerX, playerY, Color(0xFFFF8F00), 16f)
+      }
+
+      com.example.data.model.CollectionMechanicKind.AETHER_PACK_PUNCH -> {
+        hudScore += 15L
+        if (progression.magicState.unlocked) {
+          manaCurrent = (manaCurrent + 2f).coerceAtMost(manaMax)
+          hudMana = manaCurrent
+        }
+        addSparkIfAllowed(playerX, playerY, Color(0xFF7C4DFF), 14f)
+      }
+
+      com.example.data.model.CollectionMechanicKind.BIOMASS_CONSUME -> {
+        hudShield = (hudShield + 3).coerceAtMost(effectiveMaxShield())
+        addSparkIfAllowed(playerX, playerY, Color(0xFFFF1744), 12f)
+      }
+
+      com.example.data.model.CollectionMechanicKind.BRICK_STUD_MASTER -> {
+        hudScore += 15L
+        addSparkIfAllowed(playerX, playerY, Color(0xFFFFD54F), 14f)
+      }
+
+      com.example.data.model.CollectionMechanicKind.LIBERTY_HEAT_HEIST -> {
+        tuuCashEarned += 12L
+        hudScore += 12L
+        addSparkIfAllowed(playerX, playerY, Color(0xFFFFAB40), 12f)
+      }
+    }
   }
 }

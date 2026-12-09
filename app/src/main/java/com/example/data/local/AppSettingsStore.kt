@@ -501,12 +501,21 @@ data class AppSettings(
   val controllerButtonShape: String = "gamepad_circle", // "gamepad_circle", "tactical_hex", "pill"
   val controllerActionA: String = "fire",
   val controllerActionB: String = "melee",
-  val controllerActionX: String = "interact",
-  val controllerActionY: String = "power",
+  val controllerActionX: String = "power",
+  val controllerActionY: String = "interact",
   val controllerActionL1: String = "dash",
   val controllerActionR1: String = "magic",
   val controllerActionL2: String = "tactical",
   val controllerActionR2: String = "lethal",
+
+  // 10. UnknownOS Desktop & Free Browser Customization
+  val osPreferredBrowser: String = "firefox",
+  val osDesktopTheme: String = "tactical_noir",
+  val osDockPosition: String = "bottom",
+  val osWindowBlur: Boolean = true,
+  val osClock24H: Boolean = true,
+  val osSoundScheme: String = "tactical",
+  val osDisplayScaling: Float = 1.0f,
 ) {
   fun shouldHideSystemBars(inArena: Boolean): Boolean =
     immersiveFullscreen && when (fullscreenMode) {
@@ -765,12 +774,19 @@ class AppSettingsStore(context: Context) {
       controllerButtonShape = s.controllerButtonShape.takeIf { it in setOf("gamepad_circle", "tactical_hex", "pill") } ?: "gamepad_circle",
       controllerActionA = s.controllerActionA.ifBlank { "fire" },
       controllerActionB = s.controllerActionB.ifBlank { "melee" },
-      controllerActionX = s.controllerActionX.ifBlank { "interact" },
-      controllerActionY = s.controllerActionY.ifBlank { "power" },
+      controllerActionX = s.controllerActionX.ifBlank { "power" },
+      controllerActionY = s.controllerActionY.ifBlank { "interact" },
       controllerActionL1 = s.controllerActionL1.ifBlank { "dash" },
       controllerActionR1 = s.controllerActionR1.ifBlank { "magic" },
       controllerActionL2 = s.controllerActionL2.ifBlank { "tactical" },
       controllerActionR2 = s.controllerActionR2.ifBlank { "lethal" },
+      osPreferredBrowser = s.osPreferredBrowser.ifBlank { "firefox" },
+      osDesktopTheme = s.osDesktopTheme.ifBlank { "tactical_noir" },
+      osDockPosition = s.osDockPosition.ifBlank { "bottom" },
+      osWindowBlur = s.osWindowBlur,
+      osClock24H = s.osClock24H,
+      osSoundScheme = s.osSoundScheme.ifBlank { "tactical" },
+      osDisplayScaling = sanitizeFloat(s.osDisplayScaling, 0.75f, 1.50f, 1.0f),
     )
   }
 
@@ -864,6 +880,13 @@ class AppSettingsStore(context: Context) {
         controllerActionR1 = prefs.getString("controller_action_r1", d.controllerActionR1) ?: d.controllerActionR1,
         controllerActionL2 = prefs.getString("controller_action_l2", d.controllerActionL2) ?: d.controllerActionL2,
         controllerActionR2 = prefs.getString("controller_action_r2", d.controllerActionR2) ?: d.controllerActionR2,
+        osPreferredBrowser = prefs.getString("os_preferred_browser", d.osPreferredBrowser) ?: d.osPreferredBrowser,
+        osDesktopTheme = prefs.getString("os_desktop_theme", d.osDesktopTheme) ?: d.osDesktopTheme,
+        osDockPosition = prefs.getString("os_dock_position", d.osDockPosition) ?: d.osDockPosition,
+        osWindowBlur = prefs.getBoolean("os_window_blur", d.osWindowBlur),
+        osClock24H = prefs.getBoolean("os_clock_24h", d.osClock24H),
+        osSoundScheme = prefs.getString("os_sound_scheme", d.osSoundScheme) ?: d.osSoundScheme,
+        osDisplayScaling = prefs.getFloat("os_display_scaling", d.osDisplayScaling),
       )
     )
   }
@@ -933,6 +956,13 @@ class AppSettingsStore(context: Context) {
       putString("controller_action_r1", s.controllerActionR1)
       putString("controller_action_l2", s.controllerActionL2)
       putString("controller_action_r2", s.controllerActionR2)
+      putString("os_preferred_browser", s.osPreferredBrowser)
+      putString("os_desktop_theme", s.osDesktopTheme)
+      putString("os_dock_position", s.osDockPosition)
+      putBoolean("os_window_blur", s.osWindowBlur)
+      putBoolean("os_clock_24h", s.osClock24H)
+      putString("os_sound_scheme", s.osSoundScheme)
+      putFloat("os_display_scaling", s.osDisplayScaling)
     }
   }
 

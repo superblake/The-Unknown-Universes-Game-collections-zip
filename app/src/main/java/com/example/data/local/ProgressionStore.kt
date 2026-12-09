@@ -19,8 +19,15 @@ import com.example.data.model.CuratedCustomMapsCatalog
 import com.example.data.model.CustomMapGameCategory
 import com.example.data.model.EquipmentSlotType
 import com.example.data.model.EquipmentState
+import com.example.data.model.ClaimedGiftCardRecord
+import com.example.data.model.GameCollectionConsoleCatalog
+import com.example.data.model.GameCollectionRewardsCatalog
 import com.example.data.model.GearSlot
 import com.example.data.model.GearState
+import com.example.data.model.GiftCardAvailabilityStatus
+import com.example.data.model.GiftCardPlace
+import com.example.data.model.ImportedCollectionGameFile
+import com.example.data.model.RedeemAmountTier
 import com.example.data.model.LevelCustomization
 import com.example.data.model.LobbyConfig
 import com.example.data.model.LobbyPartyMode
@@ -680,6 +687,49 @@ class ProgressionStore(
       isSystemMessage = true,
     )
     save(current.copy(clan = defaultClan, chatMessages = (current.chatMessages + announce).takeLast(250)))
+  }
+
+  fun renameOperatorCallsign(oldCallsign: String?, newCallsign: String) {
+    val cleanNew = newCallsign
+      .replace(Regex("[\\p{Cntrl}]"), "")
+      .replace(Regex("\\s+"), " ")
+      .trim()
+      .take(30)
+    if (cleanNew.length < 2) return
+    val cleanOld = oldCallsign?.trim()?.takeIf { it.isNotBlank() }
+    val cur = current
+    val curClan = cur.clan
+    val matchesOld: (String) -> Boolean = { candidate ->
+      (cleanOld != null && candidate.equals(cleanOld, ignoreCase = true)) ||
+        candidate.equals("VanguardPrime", ignoreCase = true)
+    }
+    var changed = false
+    val nextLeader = if (matchesOld(curClan.leaderCallsign) && curClan.leaderCallsign != cleanNew) {
+      changed = true
+      cleanNew
+    } else {
+      curClan.leaderCallsign
+    }
+    val nextMembers = curClan.members.map { member ->
+      val shouldRename = (matchesOld(member.callsign) || (member.id == "cm_1" && cleanOld != null && member.callsign.equals(cleanOld, ignoreCase = true))) &&
+        member.callsign != cleanNew
+      if (shouldRename) {
+        changed = true
+        member.copy(callsign = cleanNew)
+      } else {
+        member
+      }
+    }
+    if (changed) {
+      save(
+        cur.copy(
+          clan = curClan.copy(
+            leaderCallsign = nextLeader,
+            members = nextMembers,
+          )
+        )
+      )
+    }
   }
 
   fun upgradeGear(slot: GearSlot) {
@@ -2827,23 +2877,25 @@ class ProgressionStore(
   }
 
   fun toggleHealingCatCompanion(catId: String): Boolean {
-    if (HealingCatCatalog.byId(catId) == null) return false
+    val normId = HealingCatCatalog.normalizeId(catId)
+    if (HealingCatCatalog.byId(normId) == null) return false
     val cur = current
-    val currentlyActive = cur.activeHealingCatIds.contains(catId)
+    val currentlyActive = cur.activeHealingCatIds.contains(normId)
     val nextSet = if (currentlyActive) {
-      cur.activeHealingCatIds - catId
+      cur.activeHealingCatIds - normId
     } else {
-      cur.activeHealingCatIds + catId
+      cur.activeHealingCatIds + normId
     }
     save(cur.copy(activeHealingCatIds = nextSet))
     return !currentlyActive
   }
 
   fun upgradeHealingCatCompanion(catId: String, currency: String = "gold"): Result<Int> {
-    val spec = HealingCatCatalog.byId(catId)
+    val normId = HealingCatCatalog.normalizeId(catId)
+    val spec = HealingCatCatalog.byId(normId)
       ?: return Result.failure(IllegalArgumentException("Unknown cat companion"))
     val cur = current
-    val level = cur.catCompanionLevel(catId)
+    val level = cur.catCompanionLevel(normId)
     if (level >= 50) return Result.failure(IllegalStateException("${spec.name} is already Max Heal Level 50!"))
     val cost = 220L * level
     if (currency == "diamonds") {
@@ -2851,7 +2903,7 @@ class ProgressionStore(
       save(
         cur.copy(
           diamonds = cur.diamonds - cost,
-          catCompanionLevels = cur.catCompanionLevels + (catId to (level + 1)),
+          catCompanionLevels = cur.catCompanionLevels + (normId to (level + 1)),
         )
       )
     } else {
@@ -2859,7 +2911,7 @@ class ProgressionStore(
       save(
         cur.copy(
           gold = cur.gold - cost,
-          catCompanionLevels = cur.catCompanionLevels + (catId to (level + 1)),
+          catCompanionLevels = cur.catCompanionLevels + (normId to (level + 1)),
         )
       )
     }
@@ -2984,6 +3036,127 @@ class ProgressionStore(
         voiceActingBindings = cur.voiceActingBindings - slotId,
       )
     )
+  }
+
+  fun importCollectionGameFile(file: ImportedCollectionGameFile) {
+    val cur = current
+    val profile = GameCollectionConsoleCatalog.forWorld(file.gameId)
+    val console = GameCollectionConsoleCatalog.consoleById(file.consoleId)
+    save(
+      cur.copy(
+        importedGameFiles = cur.importedGameFiles + (profile.gameId to file.copy(gameId = profile.gameId, consoleId = console.id)),
+        collectionConsoleMap = cur.collectionConsoleMap + (profile.gameId to console.id),
+      )
+    )
+  }
+
+  fun clearImportedCollectionGameFile(gameId: String) {
+    val cur = current
+    val profile = GameCollectionConsoleCatalog.forWorld(gameId)
+    if (!cur.importedGameFiles.containsKey(profile.gameId)) return
+    save(
+      cur.copy(
+        importedGameFiles = cur.importedGameFiles - profile.gameId,
+      )
+    )
+  }
+
+  fun clearAllImportedGameFiles() {
+    val cur = current
+    if (cur.importedGameFiles.isEmpty()) return
+    save(cur.copy(importedGameFiles = emptyMap()))
+  }
+
+  fun selectConsoleForGame(gameId: String, consoleId: String) {
+    val cur = current
+    val profile = GameCollectionConsoleCatalog.forWorld(gameId)
+    val console = GameCollectionConsoleCatalog.consoleById(consoleId)
+    save(
+      cur.copy(
+        collectionConsoleMap = cur.collectionConsoleMap + (profile.gameId to console.id),
+      )
+    )
+  }
+
+  fun claimCollectionGiftCardReward(
+    rewardId: String,
+    placeId: String,
+    redeemSizeId: String,
+  ): Result<ClaimedGiftCardRecord> {
+    val spec = GameCollectionRewardsCatalog.byId(rewardId)
+      ?: return Result.failure(IllegalArgumentException("Unknown collection gift card reward"))
+    val cur = current
+    val eval = GameCollectionRewardsCatalog.evaluateReward(spec, cur)
+    return when (eval.status) {
+      GiftCardAvailabilityStatus.CLAIMED ->
+        Result.failure(IllegalStateException("Reward already CLAIMED (${eval.claimedRecord?.claimCode})."))
+      GiftCardAvailabilityStatus.NOT_AVAILABLE_STOCK ->
+        Result.failure(IllegalStateException("Reward is NOT AVAILABLE: Out of stock."))
+      GiftCardAvailabilityStatus.NOT_AVAILABLE_TASK ->
+        Result.failure(IllegalStateException("Reward is NOT AVAILABLE yet: ${eval.statusDetail}"))
+      GiftCardAvailabilityStatus.AVAILABLE -> {
+        val resolvedPlaceId = if (spec.supportsPlace(placeId)) placeId else spec.defaultPlaceId
+        val tier = RedeemAmountTier.fromId(redeemSizeId)
+        val offer = spec.offerForTier(tier)
+        val now = System.currentTimeMillis()
+        val exactKey = GameCollectionRewardsCatalog.stockKey(resolvedPlaceId, offer.tier.id)
+        val stockedExact = cur.stockedGiftCardCodes[exactKey]?.trim().orEmpty()
+        val stockedPlace = cur.stockedGiftCardCodes[resolvedPlaceId]?.trim().orEmpty()
+        val (usedKey, finalCode, isLoaded) = when {
+          stockedExact.isNotBlank() -> Triple(exactKey, stockedExact, true)
+          stockedPlace.isNotBlank() -> Triple(resolvedPlaceId, stockedPlace, true)
+          else -> Triple(
+            null,
+            GameCollectionRewardsCatalog.generateVoucherCode(
+              rewardId = spec.id,
+              placeId = resolvedPlaceId,
+              tier = offer.tier,
+              amountUsd = offer.amountUsd,
+              timestampMillis = now,
+            ),
+            false,
+          )
+        }
+        val nextStockMap = if (usedKey != null) cur.stockedGiftCardCodes - usedKey else cur.stockedGiftCardCodes
+        val record = ClaimedGiftCardRecord(
+          rewardId = spec.id,
+          placeId = resolvedPlaceId,
+          redeemSizeId = offer.tier.id,
+          amountUsd = offer.amountUsd,
+          claimCode = finalCode,
+          claimedAtMillis = now,
+          isUserLoadedCode = isLoaded,
+        )
+        save(
+          cur.copy(
+            claimedGiftCardRewards = cur.claimedGiftCardRewards + (spec.id to record),
+            stockedGiftCardCodes = nextStockMap,
+          )
+        )
+        Result.success(record)
+      }
+    }
+  }
+
+  fun saveStockedGiftCardCode(
+    placeId: String,
+    redeemSizeId: String,
+    rawCode: String,
+  ): Result<String> {
+    val cleanCode = rawCode.trim()
+    if (cleanCode.length < 4) {
+      return Result.failure(IllegalArgumentException("Enter a valid gift card code (at least 4 characters)."))
+    }
+    val place = GiftCardPlace.fromId(placeId)
+    val tier = RedeemAmountTier.fromId(redeemSizeId)
+    val key = GameCollectionRewardsCatalog.stockKey(place.id, tier.id)
+    val cur = current
+    save(
+      cur.copy(
+        stockedGiftCardCodes = cur.stockedGiftCardCodes + (key to cleanCode),
+      )
+    )
+    return Result.success(key)
   }
 
   fun socketCrystal(crystalId: String, slot: String?): CrystalItem? {
@@ -3720,6 +3893,7 @@ class ProgressionStore(
       systemShards = nextSystemShards,
       playerBaseState = nextBase,
       stuffedAnimalsCollected = nextPlushies,
+      collectionWavesClearedTotal = cur.collectionWavesClearedTotal + report.waveReached.coerceAtLeast(0L),
     )
     save(nextState)
 
@@ -4414,6 +4588,49 @@ class ProgressionStore(
             put("enabled", binding.enabled)
           })
         }
+      })
+      put("importedGameFiles", JSONObject().apply {
+        next.importedGameFiles.forEach { (gameId, f) ->
+          put(gameId, JSONObject().apply {
+            put("gameId", f.gameId)
+            put("consoleId", f.consoleId)
+            put("fileName", f.fileName)
+            put("fileExtension", f.fileExtension)
+            put("fileFormat", f.fileFormat)
+            put("fileSizeBytes", f.fileSizeBytes)
+            put("checksumHex", f.checksumHex)
+            put("detectedSignature", f.detectedSignature)
+            put("detectedTitle", f.detectedTitle)
+            if (!f.uriString.isNullOrBlank()) put("uriString", f.uriString)
+            put("overrideDamageMult", f.overrideDamageMult.toDouble())
+            put("overrideSpeedMult", f.overrideSpeedMult.toDouble())
+            put("overrideGravityScale", f.overrideGravityScale.toDouble())
+            put("overrideFireRateMult", f.overrideFireRateMult.toDouble())
+            put("overrideEssenceMult", f.overrideEssenceMult.toDouble())
+            put("overrideStartingWave", f.overrideStartingWave)
+            put("importedAtMillis", f.importedAtMillis)
+          })
+        }
+      })
+      put("collectionConsoleMap", JSONObject().apply {
+        next.collectionConsoleMap.forEach { (k, v) -> put(k, v) }
+      })
+      put("collectionWavesClearedTotal", next.collectionWavesClearedTotal)
+      put("claimedGiftCardRewards", JSONObject().apply {
+        next.claimedGiftCardRewards.forEach { (k, rec) ->
+          put(k, JSONObject().apply {
+            put("rewardId", rec.rewardId)
+            put("placeId", rec.placeId)
+            put("redeemSizeId", rec.redeemSizeId)
+            put("amountUsd", rec.amountUsd)
+            put("claimCode", rec.claimCode)
+            put("claimedAtMillis", rec.claimedAtMillis)
+            put("isUserLoadedCode", rec.isUserLoadedCode)
+          })
+        }
+      })
+      put("stockedGiftCardCodes", JSONObject().apply {
+        next.stockedGiftCardCodes.forEach { (k, v) -> put(k, v) }
       })
     }
   }
@@ -5452,7 +5669,7 @@ class ProgressionStore(
       root.optJSONArray("activeHealingCatIds")?.let { arr ->
         val set = mutableSetOf<String>()
         for (i in 0 until arr.length()) {
-          val id = arr.optString(i)
+          val id = HealingCatCatalog.normalizeId(arr.optString(i))
           if (HealingCatCatalog.byId(id) != null) set.add(id)
         }
         set
@@ -5462,7 +5679,11 @@ class ProgressionStore(
     val parsedCatLevels = safeParse(fallback.catCompanionLevels) {
       root.optJSONObject("catCompanionLevels")?.let { obj ->
         val map = fallback.catCompanionLevels.toMutableMap()
-        obj.keys().forEach { k -> map[k] = obj.optInt(k, 1).coerceIn(1, 50) }
+        obj.keys().forEach { k ->
+          val normId = HealingCatCatalog.normalizeId(k)
+          val lvl = obj.optInt(k, 1).coerceIn(1, 50)
+          map[normId] = maxOf(map[normId] ?: 1, lvl)
+        }
         map
       } ?: fallback.catCompanionLevels
     }
@@ -5513,6 +5734,84 @@ class ProgressionStore(
         }
         map
       } ?: fallback.voiceActingBindings
+    }
+
+    val parsedImportedGameFiles = safeParse(fallback.importedGameFiles) {
+      root.optJSONObject("importedGameFiles")?.let { obj ->
+        val map = mutableMapOf<String, ImportedCollectionGameFile>()
+        obj.keys().forEach { gameId ->
+          val fObj = obj.optJSONObject(gameId) ?: return@forEach
+          val fileName = fObj.optString("fileName", "").trim()
+          if (fileName.isNotEmpty()) {
+            map[gameId] = ImportedCollectionGameFile(
+              gameId = fObj.optString("gameId", gameId).ifBlank { gameId },
+              consoleId = fObj.optString("consoleId", "universal_web").ifBlank { "universal_web" },
+              fileName = fileName,
+              fileExtension = fObj.optString("fileExtension", "gcol").ifBlank { "gcol" },
+              fileFormat = fObj.optString("fileFormat", "Game Collection File"),
+              fileSizeBytes = fObj.optLong("fileSizeBytes", 1024L).coerceAtLeast(1L),
+              checksumHex = fObj.optString("checksumHex", "00000000"),
+              detectedSignature = fObj.optString("detectedSignature", "GCOL_COLLECTION_FILE"),
+              detectedTitle = fObj.optString("detectedTitle", fileName),
+              uriString = fObj.optString("uriString", "").ifBlank { null },
+              overrideDamageMult = fObj.optDouble("overrideDamageMult", 1.08).toFloat().coerceIn(0.6f, 2.5f),
+              overrideSpeedMult = fObj.optDouble("overrideSpeedMult", 1.04).toFloat().coerceIn(0.75f, 1.8f),
+              overrideGravityScale = fObj.optDouble("overrideGravityScale", 1.0).toFloat().coerceIn(0.45f, 1.4f),
+              overrideFireRateMult = fObj.optDouble("overrideFireRateMult", 1.06).toFloat().coerceIn(0.65f, 2.2f),
+              overrideEssenceMult = fObj.optDouble("overrideEssenceMult", 1.15).toFloat().coerceIn(0.75f, 3.0f),
+              overrideStartingWave = fObj.optInt("overrideStartingWave", 1).coerceIn(1, 50),
+              importedAtMillis = fObj.optLong("importedAtMillis", 0L).coerceAtLeast(0L),
+            )
+          }
+        }
+        map
+      } ?: fallback.importedGameFiles
+    }
+
+    val parsedCollectionConsoleMap = safeParse(fallback.collectionConsoleMap) {
+      root.optJSONObject("collectionConsoleMap")?.let { obj ->
+        val map = mutableMapOf<String, String>()
+        obj.keys().forEach { k ->
+          val v = obj.optString(k, "").trim()
+          if (v.isNotEmpty()) map[k] = v
+        }
+        map
+      } ?: fallback.collectionConsoleMap
+    }
+
+    val parsedClaimedGiftCards = safeParse(fallback.claimedGiftCardRewards) {
+      root.optJSONObject("claimedGiftCardRewards")?.let { obj ->
+        val map = mutableMapOf<String, ClaimedGiftCardRecord>()
+        obj.keys().forEach { k ->
+          val rObj = obj.optJSONObject(k) ?: return@forEach
+          val rawRewardId = rObj.optString("rewardId", k).ifBlank { k }
+          val rewardId = GameCollectionRewardsCatalog.byId(rawRewardId)?.id ?: rawRewardId
+          val code = rObj.optString("claimCode", "")
+          if (code.isNotBlank()) {
+            map[rewardId] = ClaimedGiftCardRecord(
+              rewardId = rewardId,
+              placeId = GiftCardPlace.fromId(rObj.optString("placeId", "")).id,
+              redeemSizeId = RedeemAmountTier.fromId(rObj.optString("redeemSizeId", "")).id,
+              amountUsd = rObj.optInt("amountUsd", 25).coerceAtLeast(1),
+              claimCode = code,
+              claimedAtMillis = rObj.optLong("claimedAtMillis", 0L).coerceAtLeast(0L),
+              isUserLoadedCode = rObj.optBoolean("isUserLoadedCode", false),
+            )
+          }
+        }
+        map
+      } ?: fallback.claimedGiftCardRewards
+    }
+
+    val parsedStockedGiftCardCodes = safeParse(fallback.stockedGiftCardCodes) {
+      root.optJSONObject("stockedGiftCardCodes")?.let { obj ->
+        val map = mutableMapOf<String, String>()
+        obj.keys().forEach { k ->
+          val code = obj.optString(k, "").trim()
+          if (code.isNotEmpty()) map[k] = code
+        }
+        map
+      } ?: fallback.stockedGiftCardCodes
     }
 
     return OperatorProgressionState(
@@ -5625,6 +5924,11 @@ class ProgressionStore(
       meleeCustom = mc,
       abilityCustom = ac,
       specialEditionMap = specialEditionMap,
+      importedGameFiles = parsedImportedGameFiles,
+      collectionConsoleMap = parsedCollectionConsoleMap,
+      collectionWavesClearedTotal = root.optLong("collectionWavesClearedTotal", fallback.collectionWavesClearedTotal).coerceAtLeast(0L),
+      claimedGiftCardRewards = parsedClaimedGiftCards,
+      stockedGiftCardCodes = parsedStockedGiftCardCodes,
     )
   }
 
@@ -5837,6 +6141,11 @@ class ProgressionStore(
       dogCompanionLevels = mergeIntMap(base.dogCompanionLevels, incoming.dogCompanionLevels, 1),
       stuffedAnimalsCollected = mergeIntMap(base.stuffedAnimalsCollected, incoming.stuffedAnimalsCollected, 0),
       voiceActingBindings = incoming.voiceActingBindings + base.voiceActingBindings,
+      importedGameFiles = incoming.importedGameFiles + base.importedGameFiles,
+      collectionConsoleMap = incoming.collectionConsoleMap + base.collectionConsoleMap,
+      collectionWavesClearedTotal = maxOf(base.collectionWavesClearedTotal, incoming.collectionWavesClearedTotal),
+      claimedGiftCardRewards = incoming.claimedGiftCardRewards + base.claimedGiftCardRewards,
+      stockedGiftCardCodes = incoming.stockedGiftCardCodes + base.stockedGiftCardCodes,
     )
   }
 
@@ -5859,9 +6168,15 @@ class ProgressionStore(
           ?: p.getString("progression_state", null)
         if (!s.isNullOrBlank()) {
           raw = s
+          val srcSeal = p.getString(KEY_STATE_HASH, null)
           prefs.edit(commit = true) {
             putString(KEY_STATE_JSON, s)
             putString(KEY_STATE_JSON_LEGACY, s)
+            if (!srcSeal.isNullOrBlank()) {
+              putString(KEY_STATE_HASH, srcSeal)
+            } else {
+              remove(KEY_STATE_HASH)
+            }
           }
           break
         }

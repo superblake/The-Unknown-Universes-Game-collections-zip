@@ -1575,12 +1575,31 @@ data class OperatorProgressionState(
   val dogCompanionLevels: Map<String, Int> = DogCompanionCatalog.dogs.associate { it.id to 1 },
   val stuffedAnimalsCollected: Map<String, Int> = mapOf("plush_tom" to 1),
   val voiceActingBindings: Map<String, VoiceBindingSpec> = emptyMap(),
+  val importedGameFiles: Map<String, ImportedCollectionGameFile> = emptyMap(),
+  val collectionConsoleMap: Map<String, String> = emptyMap(),
+  val collectionWavesClearedTotal: Long = 0L,
+  val claimedGiftCardRewards: Map<String, ClaimedGiftCardRecord> = emptyMap(),
+  val stockedGiftCardCodes: Map<String, String> = emptyMap(),
 ) {
   val playerLevel: Int
     get() = ProgressionCatalog.levelForXp(playerXp)
 
   fun gameLevel(gameId: String): Int = (gameLevels[gameId] ?: 1).coerceIn(1, 100)
   fun collectionLevel(collectionId: String): Int = (collectionMasteryLevels[collectionId] ?: 1).coerceIn(1, 100)
+  fun importedGameFile(gameId: String): ImportedCollectionGameFile? = importedGameFiles[gameId]
+  fun preferredConsoleForWorld(worldId: String, profileConsolePreset: String = "universal_web"): String {
+    val game = GameCollectionConsoleCatalog.forWorld(worldId)
+    val explicit = collectionConsoleMap[game.gameId]
+    if (!explicit.isNullOrBlank()) return GameCollectionConsoleCatalog.consoleById(explicit).id
+    val importedConsole = importedGameFiles[game.gameId]?.consoleId
+    if (!importedConsole.isNullOrBlank()) return GameCollectionConsoleCatalog.consoleById(importedConsole).id
+    val presetConsole = GameCollectionConsoleCatalog.consoleById(profileConsolePreset)
+    return if (presetConsole.id != "universal_web" && presetConsole.supportsWorld(game.gameId)) {
+      presetConsole.id
+    } else {
+      game.defaultConsoleId
+    }
+  }
   fun catCompanionLevel(catId: String): Int = (catCompanionLevels[catId] ?: 1).coerceIn(1, 50)
   fun dogCompanionLevel(dogId: String): Int = (dogCompanionLevels[dogId] ?: 1).coerceIn(1, 50)
   fun stuffedTotals(): StuffedAnimalTotals = StuffedAnimalCatalog.computeTotals(stuffedAnimalsCollected)
@@ -3082,6 +3101,39 @@ object ProgressionCatalog {
       shieldMult = 1.28f,
       visualTrailTag = "maker",
     ),
+    SpecialEditionSpec(
+      id = "lego_brick_minifig",
+      name = "Lego Brick Minifig Outfit",
+      shortTag = "MINIFIG",
+      summary = "+35% Damage • +20% Speed • Molded yellow plastic sheen & interlocking stud headpiece for characters & enemies",
+      accentHex = 0xFFFFD54F,
+      damageMult = 1.35f,
+      speedOrHasteMult = 1.20f,
+      shieldMult = 1.15f,
+      visualTrailTag = "brick",
+    ),
+    SpecialEditionSpec(
+      id = "lego_stud_armored",
+      name = "Stud-Plate Interlocked Armor",
+      shortTag = "STUD",
+      summary = "+40% Damage • +25% Shield • Reinforced interlocking brick plates and snap-fit durability",
+      accentHex = 0xFFFF1744,
+      damageMult = 1.40f,
+      speedOrHasteMult = 1.15f,
+      shieldMult = 1.25f,
+      visualTrailTag = "stud",
+    ),
+    SpecialEditionSpec(
+      id = "lego_master_builder",
+      name = "Master Builder Creator Suit",
+      shortTag = "MASTER",
+      summary = "+52% All Stats • +30% Haste • Multicolored master builder aura with instant snap-build mechanics",
+      accentHex = 0xFF00E5FF,
+      damageMult = 1.52f,
+      speedOrHasteMult = 1.30f,
+      shieldMult = 1.30f,
+      visualTrailTag = "builder",
+    ),
   )
 
   fun specialEditionById(id: String): SpecialEditionSpec =
@@ -3344,8 +3396,32 @@ object ProgressionCatalog {
       )
     )
 
-    if (config.autoFillBots && totalSlots > 1) {
-      for (slotIdx in 1 until totalSlots) {
+    val onlineHumans = config.humanPlayersOnline.coerceIn(1, totalSlots)
+    for (slotIdx in 1 until onlineHumans) {
+      val squadIdx = (slotIdx / squadSize) + 1
+      val isAllied = squadIdx == 1
+      val baseName = botCallsigns[(slotIdx - 1) % botCallsigns.size]
+      val suffixCycle = (slotIdx - 1) / botCallsigns.size
+      val peerName = if (suffixCycle == 0) "OP-$baseName" else "OP-$baseName-${suffixCycle + 1}"
+      val peerLvl = (playerLevel + ((slotIdx * 5) % 22) - 4).coerceIn(1, MAX_PLAYER_LEVEL)
+      val peerPrestige = (slotIdx % 5)
+      members.add(
+        LobbyBotMember(
+          id = "peer_player_$slotIdx",
+          callsign = peerName,
+          squadIndex = squadIdx,
+          isAlliedSquadmate = isAllied,
+          isHumanPlayer = true,
+          archetype = botArchetypes[slotIdx % botArchetypes.size],
+          accentHex = if (isAllied) 0xFF00E676L else botAccents[slotIdx % botAccents.size],
+          level = peerLvl,
+          prestige = peerPrestige,
+        )
+      )
+    }
+
+    if (config.autoFillBots && totalSlots > onlineHumans) {
+      for (slotIdx in onlineHumans until totalSlots) {
         val squadIdx = (slotIdx / squadSize) + 1
         val isAllied = squadIdx == 1
         val baseName = botCallsigns[(slotIdx - 1) % botCallsigns.size]

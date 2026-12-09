@@ -207,6 +207,9 @@ private const val KEY_LAST_CALLSIGN = "last_callsign"
 private const val KEY_VAULT_WALLPAPER = "vault_wallpaper_path"
 private const val LOCAL_OPERATOR_ID = "local_operator"
 
+private fun userCallsignPrefKey(userId: String): String =
+  "last_callsign_${userId.replace(Regex("[^a-zA-Z0-9_-]"), "_")}"
+
 private tailrec fun Context.findActivity(): Activity? =
   this as? Activity ?: (this as? ContextWrapper)?.baseContext?.findActivity()
 
@@ -264,17 +267,21 @@ fun AppNavigation(
       ?: "Connected"
   }
 
+  val currentUserId = signedInGoogleUid ?: LOCAL_OPERATOR_ID
+
   var isSessionActive by remember(signedInGoogleUid) {
     mutableStateOf(prefs.getBoolean(KEY_SESSION_ACTIVE, false) || signedInGoogleUid != null)
   }
-  var activeCallsign by remember(signedInGoogleUid) {
+  var activeCallsign by remember(currentUserId) {
     mutableStateOf(
-      firebaseUser?.displayName?.takeIf { it.length >= 2 }?.take(30)
+      prefs.getString(userCallsignPrefKey(currentUserId), null)?.takeIf { it.length >= 2 }?.take(30)
+        ?: prefs.getString(KEY_LAST_CALLSIGN, null)?.takeIf { it.length >= 2 }?.take(30)
+        ?: firebaseUser?.displayName?.takeIf { it.length >= 2 }?.take(30)
         ?: googleSessionUser?.displayName?.takeIf { it.length >= 2 }?.take(30)
-        ?: prefs.getString(KEY_LAST_CALLSIGN, "VanguardPrime")
         ?: "VanguardPrime"
     )
   }
+  var pendingExplicitCallsign by remember { mutableStateOf<String?>(null) }
   var activeWallpaperPath by remember {
     mutableStateOf(prefs.getString(KEY_VAULT_WALLPAPER, null))
   }
@@ -330,8 +337,6 @@ fun AppNavigation(
   val gameStrings = remember(activeLanguage) { GameStringsCatalog.forLanguage(activeLanguage) }
   val layoutDirection = if (activeLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
-  val currentUserId = signedInGoogleUid ?: LOCAL_OPERATOR_ID
-
   val providedLocals = buildList {
     add(LocalContext provides localizedContext)
     add(LocalConfiguration provides localizedResources.configuration)
@@ -361,9 +366,13 @@ fun AppNavigation(
           prefs.edit {
             putBoolean(KEY_SESSION_ACTIVE, true)
             putString(KEY_LAST_CALLSIGN, callsign)
+            putString(userCallsignPrefKey(currentUserId), callsign)
           }
           isPinUnlocked = !AppSecurityManager.isPinEnabled(context)
           isSessionActive = true
+        },
+        onExplicitCallsignBoot = { explicitCallsign ->
+          pendingExplicitCallsign = explicitCallsign
         },
       )
     } else if (!isPinUnlocked && AppSecurityManager.isPinEnabled(context)) {
@@ -386,6 +395,17 @@ fun AppNavigation(
         UnknownOsShell(
           currentUserId = currentUserId,
           displayName = activeCallsign,
+          pendingExplicitCallsign = pendingExplicitCallsign,
+          onConsumeExplicitCallsign = { pendingExplicitCallsign = null },
+          onProfileCallsignSynced = { synced ->
+            if (synced.length >= 2 && synced != activeCallsign) {
+              activeCallsign = synced
+            }
+            prefs.edit {
+              putString(KEY_LAST_CALLSIGN, synced)
+              putString(userCallsignPrefKey(currentUserId), synced)
+            }
+          },
           googleAccountLabel = googleAccountLabel,
           activeWallpaperPath = activeWallpaperPath,
           appSettings = appSettings,
@@ -447,6 +467,9 @@ fun AppNavigation(
 fun UnknownOsShell(
   currentUserId: String,
   displayName: String?,
+  pendingExplicitCallsign: String? = null,
+  onConsumeExplicitCallsign: () -> Unit = {},
+  onProfileCallsignSynced: (String) -> Unit = {},
   googleAccountLabel: String?,
   activeWallpaperPath: String?,
   appSettings: AppSettings = AppSettings(),
@@ -518,6 +541,19 @@ fun UnknownOsShell(
       viewModel.verifyProgressionIntegrity(),
       viewModel::verifyProgressionIntegrity,
     )
+  }
+
+  LaunchedEffect(pendingExplicitCallsign, viewModel) {
+    val explicitName = pendingExplicitCallsign ?: return@LaunchedEffect
+    viewModel.applyExplicitBootCallsign(explicitName)
+    onConsumeExplicitCallsign()
+  }
+
+  val loadedCallsign = (uiState as? UniverseUiState.Ready)?.profile?.callsign
+  LaunchedEffect(loadedCallsign, currentUserId) {
+    if (!loadedCallsign.isNullOrBlank()) {
+      onProfileCallsignSynced(loadedCallsign)
+    }
   }
 
   val handleDesktopGoogleSuccess: (String?) -> Unit = { name ->
@@ -808,6 +844,13 @@ fun UnknownOsShell(
                   appSettings = appSettings,
                   onUpdateSettings = onUpdateSettings,
                   onSelectLanguage = onSelectLanguage,
+                  onSelectConsolePreset = viewModel::selectConsolePreset,
+                  onSelectConsoleForGame = viewModel::selectConsoleForGame,
+                  onImportCollectionGameFile = viewModel::importCollectionGameFile,
+                  onClearImportedGameFile = viewModel::clearImportedCollectionGameFile,
+                  onLaunchCollectionGame = viewModel::launchCollectionGame,
+                  onClaimGiftCardReward = viewModel::claimCollectionGiftCardReward,
+                  onLoadGiftCardStockCode = viewModel::saveStockedGiftCardCode,
                   onSignOut = onLockSession,
                 )
 
@@ -1018,6 +1061,12 @@ fun UnknownOsShell(
                   onStatusMessage = viewModel::showBanner,
                   progression = progression,
                   onConfirmWorkshopImport = viewModel::importSteamWorkshopPreview,
+                  onSelectConsoleForGame = viewModel::selectConsoleForGame,
+                  onImportCollectionGameFile = viewModel::importCollectionGameFile,
+                  onClearImportedGameFile = viewModel::clearImportedCollectionGameFile,
+                  onLaunchCollectionGame = viewModel::launchCollectionGame,
+                  onClaimGiftCardReward = viewModel::claimCollectionGiftCardReward,
+                  onLoadGiftCardStockCode = viewModel::saveStockedGiftCardCode,
                 )
               }
             }
