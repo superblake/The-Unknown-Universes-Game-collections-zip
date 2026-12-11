@@ -9,9 +9,9 @@ enum class RedeemAmountTier(
   val shortTag: String,
   val minAmountUsd: Int,
 ) {
-  SMALL("small", "Small ($25–$75)", "SMALL", 25),
-  NORMAL("normal", "Normal ($100–$200)", "NORMAL", 100),
-  BIG("big", "Big ($310–$350)", "BIG", 310),
+  SMALL("small", "Small ($25–$75 • 25–75 Intell)", "SMALL", 25),
+  NORMAL("normal", "Normal ($100–$200 • 100–200 Intell)", "NORMAL", 100),
+  BIG("big", "Big ($310–$350 • 310–350 Intell)", "BIG", 310),
   ;
 
   companion object {
@@ -27,154 +27,185 @@ enum class GiftCardPlace(
   val categoryLabel: String,
   val usableOnLabel: String,
   val redeemInstructions: String,
-  val redeemUrl: String,
+  val artworkAssetPath: String,
+  val artworkTitle: String,
+  val codeFormatHint: String,
   val codePrefix: String,
   val accentHex: Long,
 ) {
-  STEAM(
-    id = "steam",
-    displayName = "Steam",
-    shortTag = "STEAM",
-    categoryLabel = "PC & Steam Deck",
-    usableOnLabel = "Steam PC Store, Steam Deck & Steam Mobile",
-    redeemInstructions = "Open Steam -> Games -> Redeem a Steam Wallet Code",
-    redeemUrl = "https://store.steampowered.com/account/redeemwalletcode",
-    codePrefix = "STM",
+  ORIGINS_HYDRA(
+    id = "origins_hydra",
+    displayName = "Origins Map & Hydra",
+    shortTag = "ORIGINS",
+    categoryLabel = "Hand-Drawn Notebook Blueprint",
+    usableOnLabel = "Unknown Universes Intell Vault • Origins & Prototype Loadouts",
+    redeemInstructions = "Claim coupon to add Intell directly to your Unknown Universes Intell Vault.",
+    artworkAssetPath = "vault_art/20250924_211302_8827b06e.jpg",
+    artworkTitle = "The Origins Map & Water Hydra",
+    codeFormatHint = "UU-INT-ORG-XXXX-XXXX",
+    codePrefix = "ORG",
     accentHex = 0xFF38BDF8L,
   ),
-  PLAYSTATION(
-    id = "playstation",
-    displayName = "PlayStation",
-    shortTag = "PLAYSTATION",
-    categoryLabel = "PS5 / PS4 / PS Store",
-    usableOnLabel = "PlayStation 5, PlayStation 4 & PlayStation Store",
-    redeemInstructions = "Open PlayStation Store -> Profile -> Redeem Code",
-    redeemUrl = "https://www.playstation.com/en-us/playstation-network/redeem-code/",
-    codePrefix = "PSN",
+  ARKHAM_HARBOR(
+    id = "arkham_harbor",
+    displayName = "Arkham Harbor Edition",
+    shortTag = "ARKHAM",
+    categoryLabel = "PENUP Harbor Glide Art",
+    usableOnLabel = "Unknown Universes Intell Vault • Gotham & Arkham Sector",
+    redeemInstructions = "Claim coupon to unlock Intell rewards and Gotham Arsenal boosts.",
+    artworkAssetPath = "vault_art/penup_20260306_155445_76d15631.jpg",
+    artworkTitle = "Batman Arkham — Harbor Glide IV (Final)",
+    codeFormatHint = "UU-INT-ARK-XXXX-XXXX",
+    codePrefix = "ARK",
     accentHex = 0xFF3B82F6L,
   ),
-  XBOX(
-    id = "xbox",
-    displayName = "Xbox",
-    shortTag = "XBOX",
-    categoryLabel = "Xbox Series X|S / One / PC",
-    usableOnLabel = "Xbox Series X|S, Xbox One, Xbox PC & Microsoft Store",
-    redeemInstructions = "Open Xbox Store -> Redeem or visit redeem.microsoft.com",
-    redeemUrl = "https://redeem.microsoft.com/",
-    codePrefix = "XBX",
+  ZOMBIES_STORIES(
+    id = "zombies_stories",
+    displayName = "Call of Duty Stories",
+    shortTag = "ZOMBIES",
+    categoryLabel = "PENUP Zombies Cover Art",
+    usableOnLabel = "Unknown Universes Intell Vault • Sector Zero & Mystery Box",
+    redeemInstructions = "Claim coupon to add Intell for Call of Duty Stories & Mystery Box upgrades.",
+    artworkAssetPath = "vault_art/penup_20260307_145637_811c1e56.jpg",
+    artworkTitle = "TUU Call of Duty Stories — Final Zombies Cover",
+    codeFormatHint = "UU-INT-ZMB-XXXX-XXXX",
+    codePrefix = "ZMB",
     accentHex = 0xFF22C55EL,
   ),
-  AMAZON(
-    id = "amazon",
-    displayName = "Amazon",
-    shortTag = "AMAZON",
-    categoryLabel = "Online Store & Digital",
-    usableOnLabel = "Amazon.com Games, Consoles, Digital Codes & Accessories",
-    redeemInstructions = "Open Amazon -> Gift Cards -> Redeem a Gift Card",
-    redeemUrl = "https://www.amazon.com/gc/redeem",
-    codePrefix = "AMZ",
+  CONTINUATION_WHEEL(
+    id = "continuation_wheel",
+    displayName = "Master Radial Wheel",
+    shortTag = "WHEEL",
+    categoryLabel = "Krita Master Multiverse Cover",
+    usableOnLabel = "Unknown Universes Intell Vault • All 8 Continuation Sectors",
+    redeemInstructions = "Claim coupon to redeem Intell across every Unknown Universes sector.",
+    artworkAssetPath = "vault_art/Screenshot_20251019_002034_a45c916b.jpg",
+    artworkTitle = "The Unknown Universes — Master Radial Cover",
+    codeFormatHint = "UU-INT-WHL-XXXX-XXXX",
+    codePrefix = "WHL",
     accentHex = 0xFFFF9900L,
   ),
-  NINTENDO(
-    id = "nintendo",
-    displayName = "Nintendo eShop",
-    shortTag = "NINTENDO",
-    categoryLabel = "Switch / Switch 2",
-    usableOnLabel = "Nintendo Switch, Nintendo eShop & My Nintendo Store",
-    redeemInstructions = "Open Nintendo eShop -> Enter Code or ec.nintendo.com/redeem",
-    redeemUrl = "https://ec.nintendo.com/redeem",
-    codePrefix = "NSW",
+  TUU_DC_HEROES(
+    id = "tuu_dc_heroes",
+    displayName = "TUU DC Squad Poster",
+    shortTag = "TUU DC",
+    categoryLabel = "PENUP Team Cover Art",
+    usableOnLabel = "Unknown Universes Intell Vault • Crossover Nexus Heroes",
+    redeemInstructions = "Claim coupon to collect Intell for hero rigs and Crossover upgrades.",
+    artworkAssetPath = "vault_art/penup_20260305_171343_c47477e3.jpg",
+    artworkTitle = "TUU DC — Finished Team Poster",
+    codeFormatHint = "UU-INT-TDC-XXXX-XXXX",
+    codePrefix = "TDC",
     accentHex = 0xFFEF4444L,
   ),
-  GOOGLE_PLAY(
-    id = "google_play",
-    displayName = "Google Play",
-    shortTag = "GOOGLE PLAY",
-    categoryLabel = "Android & Google Store",
-    usableOnLabel = "Google Play Apps, Games, Movies & In-App Store",
-    redeemInstructions = "Open Play Store -> Payments & subscriptions -> Redeem code",
-    redeemUrl = "https://play.google.com/redeem",
-    codePrefix = "GPL",
+  MR_CROSSOVER_BLACKGATE(
+    id = "mr_crossover_blackgate",
+    displayName = "Mr. Crossover 4-Panel",
+    shortTag = "CROSSOVER",
+    categoryLabel = "PENUP Comic Splash Page",
+    usableOnLabel = "Unknown Universes Intell Vault • Blackgate, Joker & Electro",
+    redeemInstructions = "Claim coupon to earn Intell inside Mr. Crossover challenges.",
+    artworkAssetPath = "vault_art/penup_20260312_235229_5e03870a.jpg",
+    artworkTitle = "4-Panel Crossover — Blackgate, Joker & Electro Final",
+    codeFormatHint = "UU-INT-MRC-XXXX-XXXX",
+    codePrefix = "MRC",
     accentHex = 0xFF00E676L,
   ),
-  APPLE(
-    id = "apple",
-    displayName = "Apple",
-    shortTag = "APPLE",
-    categoryLabel = "App Store & Apple Devices",
-    usableOnLabel = "App Store, iPhone, iPad, Mac & Apple Store",
-    redeemInstructions = "Open App Store -> Account -> Redeem Gift Card or Code",
-    redeemUrl = "https://apps.apple.com/redeem",
-    codePrefix = "APL",
-    accentHex = 0xFFE2E8F0L,
-  ),
-  EPIC_GAMES(
-    id = "epic_games",
-    displayName = "Epic Games",
-    shortTag = "EPIC GAMES",
-    categoryLabel = "PC Digital Store",
-    usableOnLabel = "Epic Games Store PC, Fortnite & Digital Library",
-    redeemInstructions = "Open Epic Games Store -> Account -> Redeem Code",
-    redeemUrl = "https://store.epicgames.com/redeem",
-    codePrefix = "EPC",
+  DUP_MECH_SPLASH(
+    id = "dup_mech_splash",
+    displayName = "DUP vs Prototype & Mech",
+    shortTag = "DUP MECH",
+    categoryLabel = "PENUP Multi-Franchise Comic",
+    usableOnLabel = "Unknown Universes Intell Vault • Empire City & Conduit Mods",
+    redeemInstructions = "Claim coupon to add Intell for Conduit and Mech progression.",
+    artworkAssetPath = "vault_art/penup_20260316_180633_3093f214.jpg",
+    artworkTitle = "DUP vs Prototype, Necromorph & Mech",
+    codeFormatHint = "UU-INT-DUP-XXXX-XXXX",
+    codePrefix = "DUP",
     accentHex = 0xFFA855F7L,
   ),
-  BEST_BUY(
-    id = "best_buy",
-    displayName = "Best Buy",
-    shortTag = "BEST BUY",
-    categoryLabel = "Electronics & Gaming Retail",
-    usableOnLabel = "BestBuy.com & Best Buy Stores (Consoles, PC & Games)",
-    redeemInstructions = "Apply Gift Card Number & PIN at BestBuy.com checkout",
-    redeemUrl = "https://www.bestbuy.com/gift-card-balance",
-    codePrefix = "BBY",
+  GENTEK_FACILITY(
+    id = "gentek_facility",
+    displayName = "Gentek Red-Zone Lab",
+    shortTag = "GENTEK",
+    categoryLabel = "PENUP Story Frame",
+    usableOnLabel = "Unknown Universes Intell Vault • Blacklight & Red-Zone",
+    redeemInstructions = "Claim coupon to add Intell to your Unknown Universes balance.",
+    artworkAssetPath = "vault_art/Screenshot_20260331_233454_PENUP_791c3579.jpg",
+    artworkTitle = "TUU Prototype — Gentek Facility",
+    codeFormatHint = "UU-INT-GEN-XXXX-XXXX",
+    codePrefix = "GEN",
+    accentHex = 0xFFE2E8F0L,
+  ),
+  SPIKED_BIOWEAPON(
+    id = "spiked_bioweapon",
+    displayName = "Spiked Bioweapon Sketch",
+    shortTag = "BIOWEAPON",
+    categoryLabel = "Hand-Drawn Paper Layout",
+    usableOnLabel = "Unknown Universes Intell Vault • Spiked Vanguard Armory",
+    redeemInstructions = "Claim coupon to earn Intell for weapons and melee upgrades.",
+    artworkAssetPath = "vault_art/20251112_223040_07ba833b.jpg",
+    artworkTitle = "Origins Spiked Bioweapon Sketch",
+    codeFormatHint = "UU-INT-BIO-XXXX-XXXX",
+    codePrefix = "BIO",
     accentHex = 0xFFFFD54FL,
   ),
-  GAMESTOP(
-    id = "gamestop",
-    displayName = "GameStop",
-    shortTag = "GAMESTOP",
-    categoryLabel = "Gaming Retail & Digital",
-    usableOnLabel = "GameStop.com & Stores (Games, Consoles & Merch)",
-    redeemInstructions = "Enter Gift Card at GameStop.com Checkout or In-Store",
-    redeemUrl = "https://www.gamestop.com/giftcards",
-    codePrefix = "GMS",
+  SHIP_OF_HEROES(
+    id = "ship_of_heroes",
+    displayName = "Ship of Heroes Draft",
+    shortTag = "SOH AEGIS",
+    categoryLabel = "Pencil Radial Draft",
+    usableOnLabel = "Unknown Universes Intell Vault • Aegis Starblade Sector",
+    redeemInstructions = "Claim coupon to earn Intell for Aegis Starblade & Hero rigs.",
+    artworkAssetPath = "vault_art/20251102_041156_3e2581e5.jpg",
+    artworkTitle = "TUU SOH — Continuation Radial Cover Draft",
+    codeFormatHint = "UU-INT-SOH-XXXX-XXXX",
+    codePrefix = "SOH",
     accentHex = 0xFFFF5252L,
   ),
-  WALMART(
-    id = "walmart",
-    displayName = "Walmart",
-    shortTag = "WALMART",
-    categoryLabel = "Supercenter & Online",
-    usableOnLabel = "Walmart.com & Walmart Stores (Gaming, Tech & Retail)",
-    redeemInstructions = "Walmart App or Website -> Account -> Gift Cards -> Add Card",
-    redeemUrl = "https://www.walmart.com/account/giftcards",
-    codePrefix = "WMT",
+  MULTIVERSE_COVER(
+    id = "multiverse_cover",
+    displayName = "Multiverse Cover Spread",
+    shortTag = "MULTIVERSE",
+    categoryLabel = "Krita Composition I",
+    usableOnLabel = "Unknown Universes Intell Vault • Chrono & Multiverse Tiers",
+    redeemInstructions = "Claim coupon to unlock Intell for NG+ and Tier boosts.",
+    artworkAssetPath = "vault_art/Screenshot_20251011_204621_1fbed338.jpg",
+    artworkTitle = "Multiverse Cover Composition I",
+    codeFormatHint = "UU-INT-MVC-XXXX-XXXX",
+    codePrefix = "MVC",
     accentHex = 0xFF00B0FFL,
   ),
-  TARGET(
-    id = "target",
-    displayName = "Target",
-    shortTag = "TARGET",
-    categoryLabel = "Retail & Gaming Store",
-    usableOnLabel = "Target.com & Target Stores (Consoles, Games & Retail)",
-    redeemInstructions = "Target App -> Wallet -> Save GiftCard",
-    redeemUrl = "https://www.target.com/account/giftcards",
-    codePrefix = "TGT",
+  CONTINUATION_NOTES(
+    id = "continuation_notes",
+    displayName = "Continuation Map Notes",
+    shortTag = "NOTES",
+    categoryLabel = "Notebook Design Sheet",
+    usableOnLabel = "Unknown Universes Intell Vault • Cat & Dog Companion Care",
+    redeemInstructions = "Claim coupon to earn Intell for Tom, Tom's Twin, Zeena & Dogs.",
+    artworkAssetPath = "vault_art/20260605_220627_7f0e7bb6.jpg",
+    artworkTitle = "Origins Notebook — Continuation Draft IV",
+    codeFormatHint = "UU-INT-CNT-XXXX-XXXX",
+    codePrefix = "CNT",
     accentHex = 0xFFFF4081L,
   ),
   ;
 
   companion object {
     fun fromId(id: String?): GiftCardPlace = when (id) {
-      "playstation_vault" -> PLAYSTATION
-      "xbox_locker" -> XBOX
-      "nintendo_eshop" -> NINTENDO
-      "steam_workshop" -> STEAM
-      "android_arcade" -> GOOGLE_PLAY
-      "plush_merch_outlet" -> AMAZON
-      "universal_multiplace" -> AMAZON
-      else -> entries.firstOrNull { it.id == id } ?: STEAM
+      "steam", "steam_workshop" -> ORIGINS_HYDRA
+      "playstation", "playstation_vault" -> ARKHAM_HARBOR
+      "xbox", "xbox_locker" -> ZOMBIES_STORIES
+      "amazon", "plush_merch_outlet", "universal_multiplace" -> CONTINUATION_WHEEL
+      "nintendo", "nintendo_eshop" -> TUU_DC_HEROES
+      "google_play", "android_arcade" -> MR_CROSSOVER_BLACKGATE
+      "apple" -> MULTIVERSE_COVER
+      "epic_games" -> DUP_MECH_SPLASH
+      "best_buy" -> GENTEK_FACILITY
+      "gamestop" -> SPIKED_BIOWEAPON
+      "walmart" -> SHIP_OF_HEROES
+      "target" -> CONTINUATION_NOTES
+      else -> entries.firstOrNull { it.id == id } ?: ORIGINS_HYDRA
     }
   }
 }
@@ -208,8 +239,13 @@ data class RedeemTierOffer(
   val tier: RedeemAmountTier,
   val amountUsd: Int,
 ) {
+  val intellAmount: Int get() = amountUsd
+  val priceAmount: Int get() = amountUsd
+  val priceTag: String get() = "$$amountUsd"
+  val tuuCashValue: Long get() = amountUsd * 200L
+
   init {
-    require(amountUsd > 0) { "Gift card redeem amount must be positive (was $amountUsd)" }
+    require(amountUsd > 0) { "Intell coupon amount must be positive (was $amountUsd)" }
   }
 }
 
@@ -244,7 +280,11 @@ data class ClaimedGiftCardRecord(
   val claimCode: String,
   val claimedAtMillis: Long,
   val isUserLoadedCode: Boolean = false,
-)
+) {
+  val intellAmount: Int get() = amountUsd
+  val priceAmount: Int get() = amountUsd
+  val priceTag: String get() = "$$amountUsd"
+}
 
 @Immutable
 data class EvaluatedGiftCardReward(
@@ -269,17 +309,17 @@ object GameCollectionRewardsCatalog {
   val rewards: List<GameCollectionRewardTaskSpec> = listOf(
     GameCollectionRewardTaskSpec(
       id = "gc_steam",
-      title = "Steam Gift Card",
-      challengeDescription = "Complete the Steam PC Vanguard Challenge: reach 60 eliminations across Game Collections worlds.",
-      collectionTag = "Steam Wallet • Can swap to Xbox / PlayStation / Amazon",
+      title = "Unknown Universes Intell Coupon: Origins & Hydra",
+      challengeDescription = "Complete the Origins Vanguard Challenge: reach 60 eliminations across Game Collections worlds.",
+      collectionTag = "In-Game Intell Reward • Backed by Origins Map Drawing",
       placeIds = listOf(
-        GiftCardPlace.STEAM.id,
-        GiftCardPlace.AMAZON.id,
-        GiftCardPlace.PLAYSTATION.id,
-        GiftCardPlace.XBOX.id,
-        GiftCardPlace.EPIC_GAMES.id,
+        GiftCardPlace.ORIGINS_HYDRA.id,
+        GiftCardPlace.CONTINUATION_WHEEL.id,
+        GiftCardPlace.ARKHAM_HARBOR.id,
+        GiftCardPlace.ZOMBIES_STORIES.id,
+        GiftCardPlace.DUP_MECH_SPLASH.id,
       ),
-      defaultPlaceId = GiftCardPlace.STEAM.id,
+      defaultPlaceId = GiftCardPlace.ORIGINS_HYDRA.id,
       offers = listOf(
         RedeemTierOffer(RedeemAmountTier.SMALL, 25),
         RedeemTierOffer(RedeemAmountTier.NORMAL, 100),
@@ -293,17 +333,17 @@ object GameCollectionRewardsCatalog {
     ),
     GameCollectionRewardTaskSpec(
       id = "gc_playstation",
-      title = "PlayStation Store Gift Card",
-      challengeDescription = "Conquer 3 Sector Bosses across rebuilt PlayStation, Arkham, or inFAMOUS collection worlds.",
-      collectionTag = "PS5 / PS4 Store • Multi-Platform Choice",
+      title = "Unknown Universes Intell Coupon: Arkham Harbor",
+      challengeDescription = "Conquer 3 Sector Bosses across Arkham, Empire City, or Collection worlds.",
+      collectionTag = "In-Game Intell Reward • Backed by Batman Arkham Drawing",
       placeIds = listOf(
-        GiftCardPlace.PLAYSTATION.id,
-        GiftCardPlace.AMAZON.id,
-        GiftCardPlace.GAMESTOP.id,
-        GiftCardPlace.STEAM.id,
-        GiftCardPlace.XBOX.id,
+        GiftCardPlace.ARKHAM_HARBOR.id,
+        GiftCardPlace.CONTINUATION_WHEEL.id,
+        GiftCardPlace.SPIKED_BIOWEAPON.id,
+        GiftCardPlace.ORIGINS_HYDRA.id,
+        GiftCardPlace.ZOMBIES_STORIES.id,
       ),
-      defaultPlaceId = GiftCardPlace.PLAYSTATION.id,
+      defaultPlaceId = GiftCardPlace.ARKHAM_HARBOR.id,
       offers = listOf(
         RedeemTierOffer(RedeemAmountTier.SMALL, 25),
         RedeemTierOffer(RedeemAmountTier.NORMAL, 100),
@@ -317,17 +357,17 @@ object GameCollectionRewardsCatalog {
     ),
     GameCollectionRewardTaskSpec(
       id = "gc_xbox",
-      title = "Xbox Gift Card",
-      challengeDescription = "Clear 25 cumulative Collection Arena waves across Halo/CoD Zombies/Metropolis worlds.",
-      collectionTag = "Xbox Series X|S / Xbox PC / Microsoft Store",
+      title = "Unknown Universes Intell Coupon: Call of Duty Stories",
+      challengeDescription = "Clear 25 cumulative Collection Arena waves across Zombies & Multiverse worlds.",
+      collectionTag = "In-Game Intell Reward • Backed by CoD Stories Drawing",
       placeIds = listOf(
-        GiftCardPlace.XBOX.id,
-        GiftCardPlace.AMAZON.id,
-        GiftCardPlace.STEAM.id,
-        GiftCardPlace.PLAYSTATION.id,
-        GiftCardPlace.BEST_BUY.id,
+        GiftCardPlace.ZOMBIES_STORIES.id,
+        GiftCardPlace.CONTINUATION_WHEEL.id,
+        GiftCardPlace.ORIGINS_HYDRA.id,
+        GiftCardPlace.ARKHAM_HARBOR.id,
+        GiftCardPlace.GENTEK_FACILITY.id,
       ),
-      defaultPlaceId = GiftCardPlace.XBOX.id,
+      defaultPlaceId = GiftCardPlace.ZOMBIES_STORIES.id,
       offers = listOf(
         RedeemTierOffer(RedeemAmountTier.SMALL, 50),
         RedeemTierOffer(RedeemAmountTier.NORMAL, 150),
@@ -341,17 +381,17 @@ object GameCollectionRewardsCatalog {
     ),
     GameCollectionRewardTaskSpec(
       id = "gc_amazon",
-      title = "Amazon Gift Card",
+      title = "Unknown Universes Intell Coupon: Master Radial Wheel",
       challengeDescription = "Train your Tom, Tom's Twin, Orange Zeena, Felix, Jeffery & Dogs to 9 combined companion levels.",
-      collectionTag = "Amazon.com • Digital Codes, Consoles & Store",
+      collectionTag = "In-Game Intell Reward • Backed by Master Radial Cover",
       placeIds = listOf(
-        GiftCardPlace.AMAZON.id,
-        GiftCardPlace.WALMART.id,
-        GiftCardPlace.TARGET.id,
-        GiftCardPlace.BEST_BUY.id,
-        GiftCardPlace.STEAM.id,
+        GiftCardPlace.CONTINUATION_WHEEL.id,
+        GiftCardPlace.SHIP_OF_HEROES.id,
+        GiftCardPlace.CONTINUATION_NOTES.id,
+        GiftCardPlace.GENTEK_FACILITY.id,
+        GiftCardPlace.ORIGINS_HYDRA.id,
       ),
-      defaultPlaceId = GiftCardPlace.AMAZON.id,
+      defaultPlaceId = GiftCardPlace.CONTINUATION_WHEEL.id,
       offers = listOf(
         RedeemTierOffer(RedeemAmountTier.SMALL, 50),
         RedeemTierOffer(RedeemAmountTier.NORMAL, 150),
@@ -365,17 +405,17 @@ object GameCollectionRewardsCatalog {
     ),
     GameCollectionRewardTaskSpec(
       id = "gc_nintendo",
-      title = "Nintendo eShop Gift Card",
-      challengeDescription = "Reach 6 total Game Collection mastery or imported ROM/file points across Nintendo & console worlds.",
-      collectionTag = "Nintendo Switch & eShop • Multi-Platform",
+      title = "Unknown Universes Intell Coupon: TUU DC Poster",
+      challengeDescription = "Reach 6 total Game Collection mastery or imported ROM/file points across console worlds.",
+      collectionTag = "In-Game Intell Reward • Backed by TUU DC Poster Art",
       placeIds = listOf(
-        GiftCardPlace.NINTENDO.id,
-        GiftCardPlace.AMAZON.id,
-        GiftCardPlace.TARGET.id,
-        GiftCardPlace.GAMESTOP.id,
-        GiftCardPlace.WALMART.id,
+        GiftCardPlace.TUU_DC_HEROES.id,
+        GiftCardPlace.CONTINUATION_WHEEL.id,
+        GiftCardPlace.CONTINUATION_NOTES.id,
+        GiftCardPlace.SPIKED_BIOWEAPON.id,
+        GiftCardPlace.SHIP_OF_HEROES.id,
       ),
-      defaultPlaceId = GiftCardPlace.NINTENDO.id,
+      defaultPlaceId = GiftCardPlace.TUU_DC_HEROES.id,
       offers = listOf(
         RedeemTierOffer(RedeemAmountTier.SMALL, 25),
         RedeemTierOffer(RedeemAmountTier.NORMAL, 100),
@@ -389,16 +429,16 @@ object GameCollectionRewardsCatalog {
     ),
     GameCollectionRewardTaskSpec(
       id = "gc_google_apple",
-      title = "Google Play & Apple Gift Card",
+      title = "Unknown Universes Intell Coupon: Mr. Crossover Comic",
       challengeDescription = "Open 12 Loot Crates or collect Wonder Weapons inside Game Collections missions.",
-      collectionTag = "Mobile & App Store Choice (Google Play / Apple / Amazon)",
+      collectionTag = "In-Game Intell Reward • Backed by 4-Panel Crossover Art",
       placeIds = listOf(
-        GiftCardPlace.GOOGLE_PLAY.id,
-        GiftCardPlace.APPLE.id,
-        GiftCardPlace.AMAZON.id,
-        GiftCardPlace.BEST_BUY.id,
+        GiftCardPlace.MR_CROSSOVER_BLACKGATE.id,
+        GiftCardPlace.MULTIVERSE_COVER.id,
+        GiftCardPlace.CONTINUATION_WHEEL.id,
+        GiftCardPlace.GENTEK_FACILITY.id,
       ),
-      defaultPlaceId = GiftCardPlace.GOOGLE_PLAY.id,
+      defaultPlaceId = GiftCardPlace.MR_CROSSOVER_BLACKGATE.id,
       offers = listOf(
         RedeemTierOffer(RedeemAmountTier.SMALL, 50),
         RedeemTierOffer(RedeemAmountTier.NORMAL, 125),
@@ -412,11 +452,11 @@ object GameCollectionRewardsCatalog {
     ),
     GameCollectionRewardTaskSpec(
       id = "gc_multi_mega_retail",
-      title = "Universal Multi-Platform Choice Card (Steam / PSN / Xbox / Amazon / Retail)",
+      title = "Unknown Universes Intell Coupon: Universal Drawing Edition",
       challengeDescription = "Master 5 New Game+ completions across any rebuilt console collection.",
-      collectionTag = "Usable on Any Listed Store (12 Places)",
+      collectionTag = "In-Game Intell Reward • Choose Any of 12 Original Drawings",
       placeIds = GiftCardPlace.entries.map { it.id },
-      defaultPlaceId = GiftCardPlace.AMAZON.id,
+      defaultPlaceId = GiftCardPlace.CONTINUATION_WHEEL.id,
       offers = listOf(
         RedeemTierOffer(RedeemAmountTier.SMALL, 75),
         RedeemTierOffer(RedeemAmountTier.NORMAL, 200),
@@ -430,16 +470,16 @@ object GameCollectionRewardsCatalog {
     ),
     GameCollectionRewardTaskSpec(
       id = "gc_gamestop_retail_drop",
-      title = "GameStop / Best Buy / Walmart Collector Card",
-      challengeDescription = "Complete 3 Collection matches for the limited GameStop, Best Buy & Walmart batch.",
-      collectionTag = "Retail Batch • Currently Out of Stock",
+      title = "Unknown Universes Intell Coupon: Collector Sketch Vault",
+      challengeDescription = "Complete 3 Collection matches for the limited Sketch Archive Intell batch.",
+      collectionTag = "Archive Sketch Batch • Currently Out of Stock",
       placeIds = listOf(
-        GiftCardPlace.GAMESTOP.id,
-        GiftCardPlace.BEST_BUY.id,
-        GiftCardPlace.WALMART.id,
-        GiftCardPlace.TARGET.id,
+        GiftCardPlace.SPIKED_BIOWEAPON.id,
+        GiftCardPlace.GENTEK_FACILITY.id,
+        GiftCardPlace.SHIP_OF_HEROES.id,
+        GiftCardPlace.CONTINUATION_NOTES.id,
       ),
-      defaultPlaceId = GiftCardPlace.GAMESTOP.id,
+      defaultPlaceId = GiftCardPlace.SPIKED_BIOWEAPON.id,
       offers = listOf(
         RedeemTierOffer(RedeemAmountTier.SMALL, 50),
         RedeemTierOffer(RedeemAmountTier.NORMAL, 150),
@@ -449,7 +489,7 @@ object GameCollectionRewardsCatalog {
       metric = RewardChallengeMetric.MATCHES_PLAYED,
       targetValue = 3L,
       vaultStockRemaining = 0,
-      unavailableReasonOverride = "This GameStop / Best Buy / Walmart allocation is currently NOT AVAILABLE (0 stock remaining).",
+      unavailableReasonOverride = "This Collector Sketch Archive batch is currently NOT AVAILABLE (0 stock remaining).",
       accentHex = 0xFF94A3B8L,
     ),
   )
@@ -492,16 +532,17 @@ object GameCollectionRewardsCatalog {
     val current = progressForMetric(spec.metric, progression)
     val claimed = progression.claimedGiftCardRewards[spec.id]
     if (claimed != null) {
-      val placeName = GiftCardPlace.fromId(claimed.placeId).displayName
+      val place = GiftCardPlace.fromId(claimed.placeId)
       val sizeLabel = RedeemAmountTier.fromId(claimed.redeemSizeId).shortTag
-      val sourceTag = if (claimed.isUserLoadedCode) "Verified Stock Code" else "Local Reward Preview Code"
+      val headline = "CLAIMED • $${claimed.priceAmount} (${claimed.intellAmount} Intell) • ${place.displayName} ($sizeLabel)"
+      val detail = "Unknown Universes Intell Coupon (${claimed.claimCode}) priced at $${claimed.priceAmount} credited +${claimed.intellAmount} Intell to your in-game vault using '${place.artworkTitle}'."
       return EvaluatedGiftCardReward(
         spec = spec,
         status = GiftCardAvailabilityStatus.CLAIMED,
         currentProgress = current,
         targetValue = spec.targetValue,
-        statusHeadline = "CLAIMED • $${claimed.amountUsd} $placeName Gift Card ($sizeLabel)",
-        statusDetail = "Usable on ${GiftCardPlace.fromId(claimed.placeId).usableOnLabel} • $sourceTag: ${claimed.claimCode}",
+        statusHeadline = headline,
+        statusDetail = detail,
         claimedRecord = claimed,
       )
     }
@@ -514,7 +555,7 @@ object GameCollectionRewardsCatalog {
         targetValue = spec.targetValue,
         statusHeadline = "NOT AVAILABLE • OUT OF STOCK",
         statusDetail = spec.unavailableReasonOverride
-          ?: "This gift card batch is currently NOT AVAILABLE (0 remaining in stock).",
+          ?: "This Unknown Universes Intell coupon batch is currently NOT AVAILABLE (0 remaining in stock).",
       )
     }
 
@@ -526,7 +567,7 @@ object GameCollectionRewardsCatalog {
         currentProgress = current,
         targetValue = spec.targetValue,
         statusHeadline = "NOT AVAILABLE • COMPLETE CHALLENGE FIRST",
-        statusDetail = "Need $remaining more ${spec.metric.unitLabel} ($current/${spec.targetValue}) to unlock this gift card.",
+        statusDetail = "Need $remaining more ${spec.metric.unitLabel} ($current/${spec.targetValue}) to unlock this Unknown Universes Intell Coupon.",
       )
     }
 
@@ -535,8 +576,8 @@ object GameCollectionRewardsCatalog {
       status = GiftCardAvailabilityStatus.AVAILABLE,
       currentProgress = current,
       targetValue = spec.targetValue,
-      statusHeadline = "AVAILABLE • READY TO CLAIM (SMALL / NORMAL / BIG $300+)",
-      statusDetail = "Challenge complete ($current/${spec.targetValue})! Choose your platform (Steam, PlayStation, Xbox, Amazon, etc.) and Small, Normal, or Big amount.",
+      statusHeadline = "AVAILABLE • READY TO CLAIM ($25–$350 / SMALL–BIG INTELL)",
+      statusDetail = "Challenge complete ($current/${spec.targetValue})! Choose your drawing artwork edition and coupon price amount (Small, Normal, or Big Intell).",
     )
   }
 
@@ -561,6 +602,6 @@ object GameCollectionRewardsCatalog {
       .uppercase()
       .padStart(4, '0')
       .take(4)
-    return "${place.codePrefix}-${tier.shortTag.take(1)}$amountUsd-$hashA-$hashB"
+    return "UU-INT-${place.codePrefix}-${tier.shortTag.take(1)}$amountUsd-$hashA-$hashB"
   }
 }

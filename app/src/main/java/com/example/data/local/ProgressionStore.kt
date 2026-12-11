@@ -3131,11 +3131,33 @@ class ProgressionStore(
           cur.copy(
             claimedGiftCardRewards = cur.claimedGiftCardRewards + (spec.id to record),
             stockedGiftCardCodes = nextStockMap,
+            intellPoints = cur.intellPoints + offer.amountUsd.toLong(),
           )
         )
         Result.success(record)
       }
     }
+  }
+
+  fun redeemIntellForInGameBundle(intellCost: Long = 25L): Result<Long> {
+    val cur = current
+    if (intellCost <= 0L) {
+      return Result.failure(IllegalArgumentException("Intell spend amount must be positive."))
+    }
+    if (cur.intellPoints < intellCost) {
+      return Result.failure(IllegalStateException("Need $intellCost Intell (you have ${cur.intellPoints} Intell)."))
+    }
+    val cashBonus = intellCost * 200L
+    val gemBonus = intellCost * 10L
+    save(
+      cur.copy(
+        intellPoints = cur.intellPoints - intellCost,
+        tuuCash = cur.tuuCash + cashBonus,
+        gold = cur.gold + gemBonus,
+        diamonds = cur.diamonds + gemBonus,
+      )
+    )
+    return Result.success(cur.intellPoints - intellCost)
   }
 
   fun saveStockedGiftCardCode(
@@ -3145,7 +3167,10 @@ class ProgressionStore(
   ): Result<String> {
     val cleanCode = rawCode.trim()
     if (cleanCode.length < 4) {
-      return Result.failure(IllegalArgumentException("Enter a valid gift card code (at least 4 characters)."))
+      return Result.failure(IllegalArgumentException("Enter an Unknown Universes Intell coupon code (at least 4 characters)."))
+    }
+    if (cleanCode.uppercase().startsWith("PREVIEW-")) {
+      return Result.failure(IllegalArgumentException("Use an Unknown Universes Intell code (e.g. UU-INT-...) rather than a legacy PREVIEW code."))
     }
     val place = GiftCardPlace.fromId(placeId)
     val tier = RedeemAmountTier.fromId(redeemSizeId)
@@ -3157,6 +3182,24 @@ class ProgressionStore(
       )
     )
     return Result.success(key)
+  }
+
+  fun clearPreviewGiftCardClaim(rewardId: String): Result<Unit> {
+    val spec = GameCollectionRewardsCatalog.byId(rewardId)
+      ?: return Result.failure(IllegalArgumentException("Unknown collection Intell coupon reward"))
+    val cur = current
+    val existing = cur.claimedGiftCardRewards[spec.id]
+      ?: return Result.failure(IllegalStateException("Reward has not been claimed yet."))
+    if (existing.isUserLoadedCode) {
+      return Result.failure(IllegalStateException("Cannot reset a custom loaded Intell coupon claim."))
+    }
+    save(
+      cur.copy(
+        claimedGiftCardRewards = cur.claimedGiftCardRewards - spec.id,
+        intellPoints = (cur.intellPoints - existing.amountUsd.toLong()).coerceAtLeast(0L),
+      )
+    )
+    return Result.success(Unit)
   }
 
   fun socketCrystal(crystalId: String, slot: String?): CrystalItem? {
@@ -4632,6 +4675,7 @@ class ProgressionStore(
       put("stockedGiftCardCodes", JSONObject().apply {
         next.stockedGiftCardCodes.forEach { (k, v) -> put(k, v) }
       })
+      put("intellPoints", next.intellPoints)
     }
   }
 
@@ -5929,6 +5973,7 @@ class ProgressionStore(
       collectionWavesClearedTotal = root.optLong("collectionWavesClearedTotal", fallback.collectionWavesClearedTotal).coerceAtLeast(0L),
       claimedGiftCardRewards = parsedClaimedGiftCards,
       stockedGiftCardCodes = parsedStockedGiftCardCodes,
+      intellPoints = root.optLong("intellPoints", fallback.intellPoints).coerceAtLeast(0L),
     )
   }
 
@@ -6146,6 +6191,7 @@ class ProgressionStore(
       collectionWavesClearedTotal = maxOf(base.collectionWavesClearedTotal, incoming.collectionWavesClearedTotal),
       claimedGiftCardRewards = incoming.claimedGiftCardRewards + base.claimedGiftCardRewards,
       stockedGiftCardCodes = incoming.stockedGiftCardCodes + base.stockedGiftCardCodes,
+      intellPoints = maxOf(base.intellPoints, incoming.intellPoints),
     )
   }
 

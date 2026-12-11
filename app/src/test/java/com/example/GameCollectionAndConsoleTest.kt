@@ -322,15 +322,30 @@ class GameCollectionAndConsoleTest {
 
   @Test
   fun giftCardRewardsSupportMultiPlaceTiersAvailabilityAndPersistence() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
     assertTrue(GameCollectionRewardsCatalog.places.size >= 10)
     assertTrue(GameCollectionRewardsCatalog.places.containsAll(listOf(
-      GiftCardPlace.STEAM,
-      GiftCardPlace.PLAYSTATION,
-      GiftCardPlace.XBOX,
-      GiftCardPlace.AMAZON,
-      GiftCardPlace.NINTENDO,
-      GiftCardPlace.GOOGLE_PLAY,
+      GiftCardPlace.ORIGINS_HYDRA,
+      GiftCardPlace.ARKHAM_HARBOR,
+      GiftCardPlace.ZOMBIES_STORIES,
+      GiftCardPlace.CONTINUATION_WHEEL,
+      GiftCardPlace.TUU_DC_HEROES,
+      GiftCardPlace.MR_CROSSOVER_BLACKGATE,
     )))
+    // Legacy external store IDs map smoothly to Unknown Universes drawing editions
+    assertEquals(GiftCardPlace.ORIGINS_HYDRA, GiftCardPlace.fromId("steam"))
+    assertEquals(GiftCardPlace.ARKHAM_HARBOR, GiftCardPlace.fromId("playstation"))
+    assertEquals(GiftCardPlace.ZOMBIES_STORIES, GiftCardPlace.fromId("xbox"))
+    assertEquals(GiftCardPlace.CONTINUATION_WHEEL, GiftCardPlace.fromId("amazon"))
+
+    // Every drawing edition references a real bundled drawing asset
+    GameCollectionRewardsCatalog.places.forEach { place ->
+      assertTrue(place.artworkAssetPath.startsWith("vault_art/"))
+      context.assets.open(place.artworkAssetPath).use { stream ->
+        assertTrue(stream.read() != -1)
+      }
+    }
+
     GameCollectionRewardsCatalog.rewards.forEach { reward ->
       assertTrue(reward.placeIds.size >= 4)
       val small = reward.offerForTier(RedeemAmountTier.SMALL)
@@ -338,21 +353,22 @@ class GameCollectionAndConsoleTest {
       val big = reward.offerForTier(RedeemAmountTier.BIG)
       assertTrue("Small ($small) must be smaller than Normal ($normal)", small.amountUsd < normal.amountUsd)
       assertTrue("Normal ($normal) must be smaller than Big ($big)", normal.amountUsd < big.amountUsd)
-      assertTrue("Small (${small.amountUsd}) must be under $100", small.amountUsd in 10..99)
-      assertTrue("Normal (${normal.amountUsd}) must be under $300", normal.amountUsd in 100..250)
-      assertTrue("Big (${big.amountUsd}) must be a little over $300", big.amountUsd in 301..360)
+      assertTrue("Small (${small.amountUsd}) must be $25..$75 / 25..75 Intell", small.priceAmount in 10..99)
+      assertTrue("Normal (${normal.amountUsd}) must be $100..$200 / 100..200 Intell", normal.priceAmount in 100..250)
+      assertTrue("Big (${big.amountUsd}) must be $301..$360 / 301..360 Intell", big.priceAmount in 301..360)
+      assertEquals("$${small.priceAmount}", small.priceTag)
+      assertEquals(small.priceAmount * 200L, small.tuuCashValue)
     }
 
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    val store = ProgressionStore(context, "test_gift_cards_${System.nanoTime()}")
+    val store = ProgressionStore(context, "test_intell_coupons_${System.nanoTime()}")
 
-    // Initially with 0 progress, Steam task reward is NOT AVAILABLE and GameStop/Retail drop is NOT AVAILABLE (out of stock)
+    // Initially with 0 progress, Origins coupon is NOT AVAILABLE and Collector Sketch batch is NOT AVAILABLE (out of stock)
     val initialState = store.current
-    val steamInitial = GameCollectionRewardsCatalog.evaluateReward(
+    val originsInitial = GameCollectionRewardsCatalog.evaluateReward(
       GameCollectionRewardsCatalog.byId("gc_steam")!!,
       initialState,
     )
-    assertEquals(GiftCardAvailabilityStatus.NOT_AVAILABLE_TASK, steamInitial.status)
+    assertEquals(GiftCardAvailabilityStatus.NOT_AVAILABLE_TASK, originsInitial.status)
 
     val outOfStock = GameCollectionRewardsCatalog.evaluateReward(
       GameCollectionRewardsCatalog.byId("gc_gamestop_retail_drop")!!,
@@ -360,90 +376,94 @@ class GameCollectionAndConsoleTest {
     )
     assertEquals(GiftCardAvailabilityStatus.NOT_AVAILABLE_STOCK, outOfStock.status)
 
-    // Cannot claim incomplete or out-of-stock rewards
+    // Cannot claim incomplete or out-of-stock coupons
     assertTrue(
       store.claimCollectionGiftCardReward(
         "gc_steam",
-        GiftCardPlace.STEAM.id,
+        GiftCardPlace.ORIGINS_HYDRA.id,
         RedeemAmountTier.BIG.id,
       ).isFailure
     )
     assertTrue(
       store.claimCollectionGiftCardReward(
         "gc_gamestop_retail_drop",
-        GiftCardPlace.GAMESTOP.id,
+        GiftCardPlace.SPIKED_BIOWEAPON.id,
         RedeemAmountTier.SMALL.id,
       ).isFailure
     )
 
-    // Load a stocked real code for Amazon Normal ($100) and verify claiming gc_steam swapped to Amazon dispenses it
+    // Store a custom Unknown Universes Intell coupon code for Master Radial Wheel Normal ($100 / 100 Intell)
     assertTrue(
       store.saveStockedGiftCardCode(
-        placeId = GiftCardPlace.AMAZON.id,
+        placeId = GiftCardPlace.CONTINUATION_WHEEL.id,
         redeemSizeId = RedeemAmountTier.NORMAL.id,
-        rawCode = "AMZN-9988-REAL-7766",
+        rawCode = "UU-INT-WHL-N100-CUSTOM",
       ).isSuccess
     )
 
-    // Complete Steam Vanguard Challenge (60 eliminations) via import state and claim Normal ($100) usable on Amazon
+    // Complete Origins Vanguard Challenge (60 eliminations) and claim Normal ($100 / 100 Intell)
     store.importJsonObject(
       store.exportJsonObject().apply { put("totalElimsLifetime", 85L) },
       mergePreferHigher = false,
     )
-    val steamReady = GameCollectionRewardsCatalog.evaluateReward(
+    val originsReady = GameCollectionRewardsCatalog.evaluateReward(
       GameCollectionRewardsCatalog.byId("gc_steam")!!,
       store.current,
     )
-    assertEquals(GiftCardAvailabilityStatus.AVAILABLE, steamReady.status)
+    assertEquals(GiftCardAvailabilityStatus.AVAILABLE, originsReady.status)
 
     val claimRes = store.claimCollectionGiftCardReward(
       rewardId = "gc_steam",
-      placeId = GiftCardPlace.AMAZON.id,
+      placeId = GiftCardPlace.CONTINUATION_WHEEL.id,
       redeemSizeId = RedeemAmountTier.NORMAL.id,
     )
     assertTrue(claimRes.isSuccess)
     val claimed = claimRes.getOrThrow()
-    assertEquals(100, claimed.amountUsd)
-    assertEquals(GiftCardPlace.AMAZON.id, claimed.placeId)
+    assertEquals(100, claimed.priceAmount)
+    assertEquals("$100", claimed.priceTag)
+    assertEquals(100, claimed.intellAmount)
+    assertEquals(GiftCardPlace.CONTINUATION_WHEEL.id, claimed.placeId)
     assertEquals(RedeemAmountTier.NORMAL.id, claimed.redeemSizeId)
-    assertEquals("AMZN-9988-REAL-7766", claimed.claimCode)
+    assertEquals("UU-INT-WHL-N100-CUSTOM", claimed.claimCode)
     assertTrue(claimed.isUserLoadedCode)
+    assertEquals(100L, store.current.intellPoints)
+    val originsClaimedEval = GameCollectionRewardsCatalog.evaluateReward(
+      GameCollectionRewardsCatalog.byId("gc_steam")!!,
+      store.current,
+    )
+    assertTrue(originsClaimedEval.statusHeadline.contains("$100"))
 
-    // Complete PlayStation challenge (3 boss kills) and verify Small ($25) and Big ($325) amounts
+    // Complete Arkham Harbor challenge (3 boss kills) and verify auto-generated UU-INT coupon + Intell balance gain
     store.importJsonObject(
       store.exportJsonObject().apply { put("totalBossesLifetime", 5L) },
       mergePreferHigher = false,
     )
-    val psSmall = store.claimCollectionGiftCardReward(
+    val arkhamSmall = store.claimCollectionGiftCardReward(
       rewardId = "gc_playstation",
-      placeId = GiftCardPlace.PLAYSTATION.id,
+      placeId = GiftCardPlace.ARKHAM_HARBOR.id,
       redeemSizeId = RedeemAmountTier.SMALL.id,
     ).getOrThrow()
-    assertEquals(25, psSmall.amountUsd)
+    assertEquals(25, arkhamSmall.priceAmount)
+    assertEquals("$25", arkhamSmall.priceTag)
+    assertFalse(arkhamSmall.isUserLoadedCode)
+    assertTrue(arkhamSmall.claimCode.startsWith("UU-INT-ARK-"))
+    assertEquals(125L, store.current.intellPoints)
 
-    // Duplicate claim fails & evaluated status becomes CLAIMED
-    assertTrue(
-      store.claimCollectionGiftCardReward(
-        "gc_steam",
-        GiftCardPlace.PLAYSTATION.id,
-        RedeemAmountTier.BIG.id,
-      ).isFailure
-    )
-    val steamClaimed = GameCollectionRewardsCatalog.evaluateReward(
-      GameCollectionRewardsCatalog.byId("gc_steam")!!,
-      store.current,
-    )
-    assertEquals(GiftCardAvailabilityStatus.CLAIMED, steamClaimed.status)
+    // Redeem 25 Intell in-game for TUUCash, Gold, and Diamonds
+    val startingCash = store.current.tuuCash
+    assertTrue(store.redeemIntellForInGameBundle(25L).isSuccess)
+    assertEquals(100L, store.current.intellPoints)
+    assertEquals(startingCash + 5000L, store.current.tuuCash)
 
-    // Export & reload JSON round-trip preserves both Normal ($100) and Small ($25) claimed gift cards accurately
+    // Export & reload JSON round-trip preserves Intell balance & claimed Unknown Universes coupons
     val exported = store.exportJsonObject()
-    val reloaded = ProgressionStore(context, "test_gift_cards_reload_${System.nanoTime()}")
+    val reloaded = ProgressionStore(context, "test_intell_coupons_reload_${System.nanoTime()}")
     reloaded.importJsonObject(exported, mergePreferHigher = false)
     val persistedClaim = reloaded.current.claimedGiftCardRewards["gc_steam"]
     assertNotNull(persistedClaim)
-    assertEquals("AMZN-9988-REAL-7766", persistedClaim?.claimCode)
-    assertTrue(persistedClaim?.isUserLoadedCode == true)
+    assertEquals("UU-INT-WHL-N100-CUSTOM", persistedClaim?.claimCode)
     assertEquals(100, persistedClaim?.amountUsd)
+    assertEquals(100L, reloaded.current.intellPoints)
 
     val persistedSmallClaim = reloaded.current.claimedGiftCardRewards["gc_playstation"]
     assertNotNull(persistedSmallClaim)

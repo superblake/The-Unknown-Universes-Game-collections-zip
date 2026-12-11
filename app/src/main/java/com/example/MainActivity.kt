@@ -851,6 +851,8 @@ fun UnknownOsShell(
                   onLaunchCollectionGame = viewModel::launchCollectionGame,
                   onClaimGiftCardReward = viewModel::claimCollectionGiftCardReward,
                   onLoadGiftCardStockCode = viewModel::saveStockedGiftCardCode,
+                  onClearPreviewGiftCardClaim = viewModel::clearPreviewGiftCardClaim,
+                  onRedeemIntellBundle = viewModel::redeemIntellBundle,
                   onSignOut = onLockSession,
                 )
 
@@ -1067,6 +1069,8 @@ fun UnknownOsShell(
                   onLaunchCollectionGame = viewModel::launchCollectionGame,
                   onClaimGiftCardReward = viewModel::claimCollectionGiftCardReward,
                   onLoadGiftCardStockCode = viewModel::saveStockedGiftCardCode,
+                  onClearPreviewGiftCardClaim = viewModel::clearPreviewGiftCardClaim,
+                  onRedeemIntellBundle = viewModel::redeemIntellBundle,
                 )
               }
             }

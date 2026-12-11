@@ -174,6 +174,8 @@ fun OsDesktopScreen(
   onLaunchCollectionGame: (String, String?) -> Unit = { wid, _ -> onSelectUniverse(wid); onLaunchArena() },
   onClaimGiftCardReward: (String, String, String) -> Unit = { _, _, _ -> },
   onLoadGiftCardStockCode: (String, String, String) -> Unit = { _, _, _ -> },
+  onClearPreviewGiftCardClaim: (String) -> Unit = {},
+  onRedeemIntellBundle: (Long) -> Unit = {},
   onSignOut: () -> Unit,
 ) {
   val gameStrings = LocalGameStrings.current
@@ -738,6 +740,8 @@ fun OsDesktopScreen(
         onStatusMessage = onStatusMessage,
         onClaimGiftCardReward = onClaimGiftCardReward,
         onLoadGiftCardStockCode = onLoadGiftCardStockCode,
+        onClearPreviewGiftCardClaim = onClearPreviewGiftCardClaim,
+        onRedeemIntellBundle = onRedeemIntellBundle,
       )
     }
 

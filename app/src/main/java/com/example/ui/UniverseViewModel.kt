@@ -2047,9 +2047,29 @@ class UniverseViewModel(
       onSuccess = { rec ->
         val placeName = com.example.data.model.GiftCardPlace.fromId(rec.placeId).displayName
         val tierTag = com.example.data.model.RedeemAmountTier.fromId(rec.redeemSizeId).shortTag
-        "CLAIMED $${rec.amountUsd} ($tierTag) $placeName Gift Card! Code: ${rec.claimCode}"
+        "CLAIMED $${rec.priceAmount} (${rec.intellAmount} Intell • $tierTag) Unknown Universes Coupon • $placeName (${rec.claimCode})!"
       },
-      onFailure = { err -> err.message ?: "Reward is NOT AVAILABLE yet." },
+      onFailure = { err -> err.message ?: "Coupon is NOT AVAILABLE yet." },
+    )
+  }
+
+  fun redeemIntellBundle(intellCost: Long = 25L) {
+    val store = progressionStore ?: return
+    val res = store.redeemIntellForInGameBundle(intellCost)
+    _statusBanner.value = res.fold(
+      onSuccess = { remaining ->
+        "Redeemed $intellCost Intell for +${intellCost * 200L} TUUCash, +${intellCost * 10L} Gold & Diamonds! ($remaining Intell left)"
+      },
+      onFailure = { err -> err.message ?: "Need more Intell to redeem." },
+    )
+  }
+
+  fun clearPreviewGiftCardClaim(rewardId: String) {
+    val store = progressionStore ?: return
+    val res = store.clearPreviewGiftCardClaim(rewardId)
+    _statusBanner.value = res.fold(
+      onSuccess = { "Intell coupon claim reset — pick a new drawing edition or tier." },
+      onFailure = { err -> err.message ?: "Could not reset claim." },
     )
   }
 
@@ -2062,11 +2082,11 @@ class UniverseViewModel(
     val res = store.saveStockedGiftCardCode(placeId, redeemSizeId, rawCode)
     _statusBanner.value = res.fold(
       onSuccess = {
-        val placeName = com.example.data.model.GiftCardPlace.fromId(placeId).displayName
+        val place = com.example.data.model.GiftCardPlace.fromId(placeId)
         val tierTag = com.example.data.model.RedeemAmountTier.fromId(redeemSizeId).label
-        "Loaded $placeName ($tierTag) gift card code into Rewards Stock!"
+        "Saved custom ${place.displayName} ($tierTag) Intell coupon code!"
       },
-      onFailure = { err -> err.message ?: "Could not save gift card code." },
+      onFailure = { err -> err.message ?: "Could not save coupon code." },
     )
   }
 

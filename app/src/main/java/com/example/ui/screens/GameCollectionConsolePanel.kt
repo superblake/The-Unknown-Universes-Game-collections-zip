@@ -133,6 +133,8 @@ fun GameCollectionConsoleCard(
   onStatusMessage: (String) -> Unit,
   onClaimGiftCardReward: (rewardId: String, placeId: String, redeemSizeId: String) -> Unit = { _, _, _ -> },
   onLoadGiftCardStockCode: (placeId: String, redeemSizeId: String, rawCode: String) -> Unit = { _, _, _ -> },
+  onClearPreviewGiftCardClaim: (rewardId: String) -> Unit = {},
+  onRedeemIntellBundle: (intellCost: Long) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -295,9 +297,9 @@ fun GameCollectionConsoleCard(
           label = {
             Text(
               text = if (availableRewardCount > 0) {
-                "Gift Cards ($availableRewardCount Ready)"
+                "Intell Coupons ($availableRewardCount Ready)"
               } else {
-                "Gift Cards (${progression.claimedGiftCardRewards.size} Claimed)"
+                "Intell Coupons (${progression.intellPoints} Intell)"
               },
               style = MaterialTheme.typography.labelMedium,
               fontWeight = FontWeight.Bold,
@@ -317,6 +319,8 @@ fun GameCollectionConsoleCard(
           progression = progression,
           onClaimGiftCardReward = onClaimGiftCardReward,
           onLoadGiftCardStockCode = onLoadGiftCardStockCode,
+          onClearPreviewGiftCardClaim = onClearPreviewGiftCardClaim,
+          onRedeemIntellBundle = onRedeemIntellBundle,
           onStatusMessage = onStatusMessage,
         )
       } else {

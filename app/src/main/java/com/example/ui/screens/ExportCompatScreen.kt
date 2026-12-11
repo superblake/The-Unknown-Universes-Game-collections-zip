@@ -81,6 +81,8 @@ fun ExportCompatScreen(
   onLaunchCollectionGame: (String, String?) -> Unit = { _, _ -> },
   onClaimGiftCardReward: (String, String, String) -> Unit = { _, _, _ -> },
   onLoadGiftCardStockCode: (String, String, String) -> Unit = { _, _, _ -> },
+  onClearPreviewGiftCardClaim: (String) -> Unit = {},
+  onRedeemIntellBundle: (Long) -> Unit = {},
 ) {
   val context = LocalContext.current
   val activeRig = rigs.firstOrNull { it.id == profile.activeRigId } ?: rigs.firstOrNull()
@@ -277,6 +279,8 @@ fun ExportCompatScreen(
         onStatusMessage = onStatusMessage,
         onClaimGiftCardReward = onClaimGiftCardReward,
         onLoadGiftCardStockCode = onLoadGiftCardStockCode,
+        onClearPreviewGiftCardClaim = onClearPreviewGiftCardClaim,
+        onRedeemIntellBundle = onRedeemIntellBundle,
       )
 
     // Console / iOS / PC Target Presets

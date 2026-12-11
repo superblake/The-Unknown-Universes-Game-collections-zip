@@ -1580,6 +1580,7 @@ data class OperatorProgressionState(
   val collectionWavesClearedTotal: Long = 0L,
   val claimedGiftCardRewards: Map<String, ClaimedGiftCardRecord> = emptyMap(),
   val stockedGiftCardCodes: Map<String, String> = emptyMap(),
+  val intellPoints: Long = 0L,
 ) {
   val playerLevel: Int
     get() = ProgressionCatalog.levelForXp(playerXp)

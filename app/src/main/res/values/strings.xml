@@ -42,8 +42,8 @@
     <string name="collections_export_gcol_btn">Export .GCOL</string>
     <string name="collections_play_btn">Play</string>
     <string name="cd_collections_console_card">Select rebuilt hardware console environment</string>
-    <string name="collections_rewards_title">MULTI-PLATFORM GIFT CARDS (STEAM, PLAYSTATION, XBOX, AMAZON &amp; MORE)</string>
-    <string name="collections_rewards_subtitle">Complete challenging Game Collections tasks to unlock gift cards usable on Steam, PlayStation, Xbox, Amazon, Nintendo eShop, Google Play, Apple, Best Buy, GameStop, Walmart &amp; Target in Small ($25–$75), Normal ($100–$200), and Big ($310–$350) amounts.</string>
-    <string name="collections_rewards_disclaimer">Note: Offline devices cannot generate live third-party currency balances for free. Rewards without a creator-loaded platform code dispense a local preview certificate; load real purchased gift card codes in the Stock Manager below to dispense live codes upon challenge completion.</string>
-    <string name="cd_collections_rewards_vault">Multi-platform gift card rewards section</string>
+    <string name="collections_rewards_title">UNKNOWN UNIVERSES INTELL GIFT CARD COUPONS</string>
+    <string name="collections_rewards_subtitle">Complete Game Collections challenges to claim illustrated Unknown Universes Intell Gift Card Coupons with Small ($25–$75 / 25–75 Intell), Normal ($100–$200 / 100–200 Intell), and Big ($310–$350 / 310–350 Intell) price amounts—paired with your original drawings and redeemable in-game for Intell Rewards &amp; TUUCash.</string>
+    <string name="collections_rewards_disclaimer">Unknown Universes Intell Gift Card Coupons and their price amounts are strictly in-game Intell &amp; TUUCash rewards paired with your original artwork—not real-world money, external currency, or third-party store cards.</string>
+    <string name="cd_collections_rewards_vault">Unknown Universes Intell gift card coupons section</string>
 </resources>
